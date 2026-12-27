@@ -4,9 +4,13 @@ import { call, CallError, errorText, onServerEvent, WS_METHODS, type ArgsOf, typ
 import type { ServerEvent } from '../api-types'
 import { t, useLang } from '../i18n'
 import { toast } from '@tting-task-manager/ui'
+import { callOn, changedOn, paced, useOnComputer } from './on-computer'
 import { useWorkspace } from './workspace'
 
 const OFFLINE_RETRY_MS = 2000
+/** 다른 컴퓨터의 자료를 이벤트마다 다시 읽는 간격. 명령은 계정마다 1분 120번이고 폰 · 웹과 나눠 쓴다 */
+const AWAY_DELAY_MS = 300
+const AWAY_GAP_MS = 4000
 
 export interface Latest<T> {
   data: T | undefined
@@ -19,9 +23,10 @@ export interface Latest<T> {
 export function useLatest<M extends Method>(
   method: M,
   args: ArgsOf<M>,
-  opts: { active?: boolean; scopes?: string[]; skip?: boolean; pollMs?: number } = {},
+  opts: { active?: boolean; scopes?: string[]; skip?: boolean; pollMs?: number; /** 다른 컴퓨터일 때 다시 읽는 간격 */ awayGapMs?: number } = {},
 ): Latest<ResultOf<M>> {
-  const { active = true, scopes = [], skip = false, pollMs } = opts
+  const { active = true, scopes = [], skip = false, pollMs, awayGapMs = AWAY_GAP_MS } = opts
+  const computer = useOnComputer()
   const [data, setData] = React.useState<ResultOf<M>>()
   const [error, setError] = React.useState<string | null>(null)
   const [loading, setLoading] = React.useState(!skip)
@@ -30,7 +35,7 @@ export function useLatest<M extends Method>(
   // 서버는 이름 · 문구를 요청 언어로 적어 준다. 언어가 바뀌면 다시 부른다
   const lang = useLang()
   // workspace 를 받는 RPC 는 workspace 가 바뀌면 다시 부른다
-  const key = JSON.stringify(WS_METHODS.has(method) ? { workspace: workspace ?? undefined, ...args } : args)
+  const key = JSON.stringify(computer === null && WS_METHODS.has(method) ? { workspace: workspace ?? undefined, ...args } : args)
   const stale = React.useRef(true)
   const seq = React.useRef(0)
 
@@ -38,7 +43,7 @@ export function useLatest<M extends Method>(
     if (skip) return
     const my = ++seq.current
     setLoading(true)
-    call(method, JSON.parse(key) as ArgsOf<M>)
+    callOn(computer, method, JSON.parse(key) as ArgsOf<M>)
       .then((v) => {
         if (my !== seq.current) return
         setData(v)
@@ -54,11 +59,11 @@ export function useLatest<M extends Method>(
       .finally(() => {
         if (my === seq.current) setLoading(false)
       })
-  }, [method, key, skip, lang])
+  }, [computer, method, key, skip, lang])
 
   React.useEffect(() => {
     stale.current = true
-  }, [key, lang])
+  }, [computer, key, lang])
 
   React.useEffect(() => {
     if (active && stale.current) load()
@@ -68,12 +73,18 @@ export function useLatest<M extends Method>(
   React.useEffect(() => {
     if (!scopeKey) return
     const want = scopeKey.split(',')
-    return onServerEvent((e) => {
-      if (e.kind !== 'changed' || !want.includes(e.data.scope)) return
+    const again = computer === null ? null : paced(load, AWAY_DELAY_MS, awayGapMs)
+    const off = onServerEvent((e) => {
+      const scope = changedOn(computer, e)
+      if (scope === null || (scope !== '*' && !want.includes(scope))) return
       stale.current = true
-      if (active) load()
+      if (active) (again ?? load)()
     })
-  }, [scopeKey, active, load])
+    return () => {
+      off()
+      again?.cancel()
+    }
+  }, [scopeKey, active, load, computer, awayGapMs])
 
   React.useEffect(() => {
     if (!pollMs || !active) return
@@ -101,6 +112,12 @@ export async function act(target: Method | Promise<unknown>, args?: unknown): Pr
     toast(t('common.error', { message: errorText(e) }), { level: 'error' })
     return undefined
   }
+}
+
+/** `act` 와 같고, `OnComputer` 아래에서는 그 컴퓨터에 보낸다 */
+export function useAct(): <M extends Method>(method: M, args: ArgsOf<M>) => Promise<ResultOf<M> | undefined> {
+  const computer = useOnComputer()
+  return React.useCallback((method, args) => act(callOn(computer, method, args)), [computer])
 }
 
 /** 서버 이벤트 구독. 처리기는 늘 최신 것을 부른다 */

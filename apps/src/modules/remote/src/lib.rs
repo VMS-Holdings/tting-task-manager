@@ -1,10 +1,11 @@
 //! 리모트: 켜 두면 tting 으로 WebSocket 을 열어, 폰 · 웹이 보낸 명령을 허용 목록 안에서 실행하고 대화가 나아가는 것을 올린다.
-//! 꺼져 있으면 tting 으로 아무 연결도 열지 않는다.
+//! 꺼져 있으면 tting 으로 아무 연결도 열지 않는다. 같은 계정의 다른 컴퓨터를 보고 시키는 쪽은 `others` 이고, 켜고 끄기와 상관없다.
 
 mod allow;
 mod calls;
 mod events;
 mod link;
+mod others;
 mod wire;
 
 /// 통합 시험이 연결 루프를 짧은 시간값으로 바로 돌리는 것.
@@ -62,6 +63,8 @@ struct Service {
     link: Mutex<State>,
     /// 방 → 자세한 이벤트를 올리는 끝 시각.
     watching: Mutex<HashMap<String, Instant>>,
+    /// 다른 컴퓨터 → 그 이벤트를 받는 끝 시각.
+    following: Mutex<HashMap<String, Instant>>,
 }
 
 static SERVICES: OnceLock<Mutex<Vec<(usize, Arc<Service>)>>> = OnceLock::new();
@@ -79,6 +82,7 @@ fn service(ctx: &Arc<Ctx>) -> Arc<Service> {
         ctx: ctx.clone(),
         link: Mutex::new(State::Off),
         watching: Mutex::default(),
+        following: Mutex::default(),
     });
     all.push((key, s.clone()));
     s
@@ -154,6 +158,7 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     r.handle(&ctx, "remote.status", |c, _: NoArgs| async move {
         Ok(service(&c).status().await)
     });
+    others::rpc(&ctx, &mut r);
     r
 }
 

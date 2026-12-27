@@ -21,6 +21,7 @@ import market from './market'
 import './plugin-tools'
 import note from './note'
 import notes from './notes'
+import remote from './remote'
 import runs from './runs'
 import previews from './previews'
 import skillhub from './skillhub'
@@ -30,7 +31,7 @@ import trigger from './trigger'
 import work from './work'
 import { FixtureError, type Handlers } from './types'
 
-const handlers = { ...app, ...assistant, ...files, ...find, ...folders, ...projects, ...chat, ...topics, ...runs, ...previews, ...knowledge, ...note, ...notes, ...trigger, ...system, ...work, ...jobs, ...accounts, ...messenger, ...mail, ...plugins, ...market, ...skillhub, ...lab, ...dataIo } satisfies Required<Handlers>
+const handlers = { ...app, ...assistant, ...files, ...find, ...folders, ...projects, ...chat, ...topics, ...runs, ...previews, ...knowledge, ...note, ...notes, ...trigger, ...system, ...work, ...jobs, ...accounts, ...messenger, ...mail, ...plugins, ...market, ...remote, ...skillhub, ...lab, ...dataIo } satisfies Required<Handlers>
 const table = handlers as Record<string, ((a: unknown) => unknown) | undefined>
 
 /** `?fail=note.tree,app.capture`: 적은 RPC 가 실패한 상태 (오류 화면을 보는 데 쓴다) */

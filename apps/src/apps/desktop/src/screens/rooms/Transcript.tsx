@@ -10,7 +10,8 @@ import { runRequestTask } from '../../parts/place'
 import { WorkPlaceLine } from '../../parts/work-place'
 import { hhmm, useT } from '../../i18n'
 import { roleLabel } from '../../parts/roles'
-import { act, useLatest } from '../../shell/data'
+import { useAct, useLatest } from '../../shell/data'
+import { useOnComputer } from '../../shell/on-computer'
 import { approvalView } from './approval'
 import { autoOf, type Block, blocksOf, cardSlots, type Made } from './blocks'
 import { stepOf, traceView } from './steps'
@@ -57,7 +58,8 @@ function StepLine({ m, kids, session, live }: { m: Message; kids: Map<string, Me
   const children = (id && kids.get(id)) || []
   const running = background === true || (live && !done)
   const tone: Tone = running ? 'warn' : error ? 'danger' : 'idle'
-  const expandable = id !== null && name !== 'Agent' && name !== 'Task'
+  const away = useOnComputer() !== null
+  const expandable = !away && id !== null && name !== 'Agent' && name !== 'Task'
   const t = useT()
   return (
     <StepRow
@@ -117,16 +119,20 @@ export function Transcript<T extends Made>({
   openInApp?: (path: string) => boolean
 }) {
   const t = useT()
+  const act = useAct()
+  /** 다른 컴퓨터의 대화: 그쪽 파일은 여기서 열 수 없다 */
+  const away = useOnComputer() !== null
   // 메시지 속 로컬 파일 경로 링크 (마크다운 부품을 다시 만들지 않게 고정한다)
   const inApp = React.useRef(openInApp)
   React.useEffect(() => {
     inApp.current = openInApp
   })
-  const onFile = React.useCallback((ref: FileRef) => {
+  const openFile = React.useCallback((ref: FileRef) => {
     if (!inApp.current?.(ref.path)) void openChatPath(ref.path)
   }, [])
+  const onFile = away ? undefined : openFile
   const fileTitle = React.useCallback((path: string) => t('chat.path_open', { path }), [t])
-  const findFile = useWrittenFiles(session)
+  const findFile = useWrittenFiles(away ? null : session)
   const answeredBy = answerer ?? t('common.app.name')
   const blocks = React.useMemo(() => blocksOf(messages), [messages])
   const kids = React.useMemo(() => childrenOf(messages), [messages])
@@ -142,7 +148,7 @@ export function Transcript<T extends Made>({
   )
   // 지운 첨부는 지웠다고 보인다
   const withFiles = messages.some((m) => filesOf(m).length)
-  const kept = useLatest('files.list', { session }, { skip: !withFiles, scopes: ['files', 'chat'] }).data
+  const kept = useLatest('files.list', { session }, { skip: !withFiles || away, scopes: ['files', 'chat'] }).data
   const have = React.useMemo(() => (kept ? new Set(kept.items.map((f) => f.id)) : null), [kept])
   const hlRef = React.useRef<HTMLDivElement>(null)
   // 찾아온 말이 그려질 때 한 번만 간다: 새 줄이 올 때마다 가면 읽던 자리를 잃는다
@@ -200,7 +206,7 @@ export function Transcript<T extends Made>({
             >
               {m.role === 'user' ? (
                 <div className="flex flex-col gap-2">
-                  {commentsOf(m) ? (
+                  {!away && commentsOf(m) ? (
                     <>
                       {typeof m.meta.said === 'string' && m.meta.said.trim() ? (
                         <Markdown compact htmlAsText className="[&_p]:whitespace-pre-wrap" onLink={(h) => void openUrl(h)} onFile={onFile} findFile={findFile(m.seq)} fileTitle={fileTitle}>
@@ -221,6 +227,7 @@ export function Transcript<T extends Made>({
                   {m.text ?? ''}
                 </Markdown>
               )}
+              {m.truncated ? <p className="mt-1 text-meta text-ink2">{t('computers.truncated')}</p> : null}
             </ChatMessage>
           </div>
         )
@@ -258,7 +265,8 @@ export function Transcript<T extends Made>({
 
 /** 승인 카드 글. 새 Run 을 청하는 것이면 그 Run 이 일할 곳을 함께 보인다 */
 function ApprovalText({ approval }: { approval: Approval }) {
-  const task = runRequestTask(approval.tool, approval.input)
+  const away = useOnComputer() !== null
+  const task = away ? null : runRequestTask(approval.tool, approval.input)
   if (!approval.description && !task) return null
   return (
     <div className="flex flex-col gap-1.5">

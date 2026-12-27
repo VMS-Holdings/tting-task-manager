@@ -518,6 +518,8 @@ export interface Message {
   /** role 이 tool 이면 `meta.tool: { id, name, parent, input, done?, isError?, background? }`, 글은 `<이름>: <요약>` 한 줄 */
   meta: Meta
   at: string
+  /** 다른 컴퓨터가 긴 글을 잘라 보냈다 */
+  truncated?: boolean
 }
 
 export type ChatEvent =
@@ -1307,6 +1309,7 @@ export type ServerEvent =
   | { kind: 'plugin_ask'; data: PluginAsk }
   /** 대화가 `open_screen` 도구로 화면을 열었다 */
   | { kind: 'open_screen'; data: { route: RouteTarget } }
+  | { kind: 'remote_event'; data: RemoteEvent }
 
 type NoticeLevel = 'info' | 'warn' | 'error' | 'ok'
 export const NOTICE_KINDS = ['approval', 'question', 'result', 'mail', 'account', 'work', 'tting', 'system'] as const
@@ -1791,6 +1794,26 @@ export interface RemoteStatus {
   enabled: boolean
   state: 'off' | 'login_required' | 'connecting' | 'online' | 'unavailable'
   name: string | null
+}
+
+/** 같은 계정으로 로그인한 내 다른 컴퓨터. 이 컴퓨터는 들지 않는다 */
+export interface Computer {
+  id: string
+  name: string | null
+  platform: string | null
+  /** 리모트를 켜 두어 지금 닿는다 */
+  online: boolean
+  lastSeenAt: string | null
+}
+
+/** 다른 컴퓨터에서 온 이벤트. `open` 은 새로 이어졌다는 뜻이라 그 사이에 놓친 것이 있을 수 있다 */
+export interface RemoteEvent {
+  computer: string
+  id: string | null
+  type: ChatEvent['type'] | 'changed' | 'open'
+  session: string | null
+  data: Record<string, unknown> | null
+  at: string | null
 }
 
 /** 주소 하나가 살아 있는가. 대답이 없으면 `status` 가 null */

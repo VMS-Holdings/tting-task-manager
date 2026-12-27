@@ -136,3 +136,36 @@ export function RoomComposer({
     </div>
   )
 }
+
+/** 다른 컴퓨터의 대화에 쓰는 입력. 파일은 보낼 수 없고 모델은 그 컴퓨터의 설정을 따른다 */
+export function AwayComposer({ draft, view, placeholder, send, stop, disabled }: Pick<Parameters<typeof RoomComposer>[0], 'draft' | 'view' | 'placeholder' | 'stop'> & { send: (text: string) => Promise<unknown>; disabled?: boolean }) {
+  const t = useT()
+  const [text, setText] = useDraft(draft)
+  const [sending, setSending] = React.useState(false)
+  const submit = async () => {
+    const q = text.trim()
+    if (!q || sending || disabled) return
+    setSending(true)
+    setText('')
+    view.setBusy(true)
+    if ((await send(q)) === undefined) (view.setBusy(false), setText(q))
+    setSending(false)
+    view.reload()
+  }
+  return (
+    <div className="shrink-0 px-3 pt-1 pb-3">
+      <FloatComposer
+        inline
+        data-testid="away-composer"
+        value={text}
+        onChange={setText}
+        onSubmit={() => void submit()}
+        onStop={stop}
+        busy={view.busy || view.running}
+        disabled={sending || disabled}
+        placeholder={placeholder}
+        labels={{ send: t('chat.send'), stop: t('chat.stop') }}
+      />
+    </div>
+  )
+}

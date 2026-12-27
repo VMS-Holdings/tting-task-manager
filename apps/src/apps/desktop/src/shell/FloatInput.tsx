@@ -17,8 +17,10 @@ import { modelReady } from './clis'
 import { act, useLatest } from './data'
 import { closeFloat, FLOAT_SCREENS, focusDone, type NewTask, startNewTask, useFloat } from './float'
 import { keyText } from './hotkey'
-import { go, peekRoute, type Route, taskRoute } from './nav'
+import { computerRoute, go, peekRoute, type Route, taskRoute } from './nav'
 import { bodyOf, titleOf } from './new-task'
+import { callOn } from './on-computer'
+import { RunOn } from './RunOn'
 import { useWorkspace } from './workspace'
 
 const NEW = 'new'
@@ -42,10 +44,13 @@ export function FloatInput({ route }: { route: Route }) {
   const [assignee, setAssignee] = React.useState<string | null>(null)
   const [due, setDue] = React.useState<string | null>(null)
   const [project, setProject] = React.useState<string | null>(null)
+  /** 이 할 일을 할 다른 컴퓨터. 비우면 이 컴퓨터 */
+  const [runOn, setRunOn] = React.useState<string | null>(null)
   const place = room ? null : f.place
+  const away = room || place ? null : runOn
   React.useEffect(() => setProject(place?.project ?? null), [place?.project])
   // 불러낸 입력은 다른 화면 · 다른 대화로 가면 닫는다 (쓰던 글은 남는다)
-  React.useEffect(() => closeFloat, [route.screen, route.screen === 'chats' ? route.session : null])
+  React.useEffect(() => () => (closeFloat(), setRunOn(null)), [route.screen, route.screen === 'chats' ? route.session : null])
 
   const workspace = useWorkspace()
   const people = usePeople()
@@ -57,7 +62,7 @@ export function FloatInput({ route }: { route: Route }) {
   const ready = modelReady(clis, model)
   const title = room ? '' : titleOf(text)
   const dup = useDuplicates(title)
-  const hint = room || assignee ? null : mentioned(title, people)
+  const hint = room || assignee || away ? null : mentioned(title, people)
 
   React.useEffect(() => {
     if (f.focus !== NEW || room || !shown) return
@@ -94,7 +99,26 @@ export function FloatInput({ route }: { route: Route }) {
     return ids
   }
 
+  /** 할 일도 첫 대화도 그 컴퓨터에 생긴다 */
+  const createAway = async (computer: string) => {
+    const body = text.trim()
+    if (!title || busy) return
+    setBusy(true)
+    const extra = bodyOf(body)
+    const item = await act(callOn(computer, 'app.capture', { kind: 'task', status: 'todo', title, ...(extra ? { body: extra } : {}) }))
+    if (!item) return setBusy(false)
+    setText('')
+    setRunOn(null)
+    dup.reset()
+    const made = await act(callOn(computer, 'chat.create', { task: item.ref }))
+    if (made) await act(callOn(computer, 'chat.send', { session: made.id, text: body }))
+    setBusy(false)
+    closeFloat()
+    go(computerRoute(computer, { task: item.ref }))
+  }
+
   const create = async (open: boolean) => {
+    if (away) return createAway(away)
     const body = text.trim()
     // 글 없이 파일만 보내면 파일 이름이 제목이다
     const name = title || files[0]?.name
@@ -211,13 +235,13 @@ export function FloatInput({ route }: { route: Route }) {
         disabled={busy}
         placeholder={room ? room.placeholder : place?.label ? t('shell.float_placeholder_in', { name: place.label }) : t('shell.float_placeholder')}
         labels={{ send: t('chat.send'), stop: t('chat.stop'), drop: t('shell.float_drop') }}
-        attach={<AttachButton disabled={busy} onPick={(list) => void addFiles(draftKey, { files: list, folders: [] }, 'pick').then(() => input.current?.focus())} />}
+        attach={away ? undefined : <AttachButton disabled={busy} onPick={(list) => void addFiles(draftKey, { files: list, folders: [] }, 'pick').then(() => input.current?.focus())} />}
         files={files.length ? <DraftFiles draft={draftKey} files={files} disabled={busy} /> : undefined}
         filled={!!files.length}
-        onFiles={(got, from) => void addFiles(draftKey, got, from).then(() => input.current?.focus())}
+        onFiles={away ? undefined : (got, from) => void addFiles(draftKey, got, from).then(() => input.current?.focus())}
         target={target}
         top={
-          dup.banner || (clis && agents.data && !ready) ? (
+          !away && (dup.banner || (clis && agents.data && !ready)) ? (
             <>
               {clis && agents.data && !ready ? (
                 <div data-testid="float-no-model" className="flex min-h-7 items-center gap-2 px-1.5 text-meta text-ink2">
@@ -237,7 +261,7 @@ export function FloatInput({ route }: { route: Route }) {
           sent !== null ? (
             <span data-testid="float-progress">{t('shell.float_sending', { n: Math.round(sent * 100) })}</span>
           ) : // 대화 화면에서는 Enter 로도 그 방이 열린다
-          room || route.screen === 'rooms' ? undefined : (
+          room || away || route.screen === 'rooms' ? undefined : (
             <>
               <Kbd>{keyText('⌘↵')}</Kbd>
               <span>{t('shell.float_open_hint')}</span>
@@ -246,8 +270,9 @@ export function FloatInput({ route }: { route: Route }) {
         }
         tools={
           <>
-            {picker ? <div className="shrink-0">{picker}</div> : null}
-            {room ? null : (
+            {picker && !away ? <div className="shrink-0">{picker}</div> : null}
+            {room || place ? null : <RunOn value={runOn} onChange={setRunOn} withFiles={files.length > 0} />}
+            {room || away ? null : (
               <span data-task-fields className="no-scrollbar flex min-w-0 items-center overflow-x-auto">
                 <AssigneeField value={assignee} onChange={setAssignee} />
                 <DueField value={due} onChange={(d) => setDue(d || null)} />

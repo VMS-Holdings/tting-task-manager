@@ -25,6 +25,17 @@ pub fn remote_reply(call_id: &str) -> String {
     format!("/v1/remote/replies/{call_id}")
 }
 
+/// 같은 계정으로 로그인한 다른 컴퓨터. 부른 컴퓨터 자신은 서버가 뺀다.
+pub const REMOTE_COMPUTERS: &str = "/v1/remote/computers";
+
+pub fn remote_calls(computer: &str) -> String {
+    format!("{REMOTE_COMPUTERS}/{computer}/calls")
+}
+
+pub fn remote_events(computer: &str) -> String {
+    format!("{REMOTE_COMPUTERS}/{computer}/events")
+}
+
 /// 로그인한 계정의 국가만 준다 (`{ "country": "KR" | null }`). 로그인의 MCP 토큰을 받는다.
 pub const TASK_MANAGER_ACCOUNT: &str = "/v1/task-manager/account";
 

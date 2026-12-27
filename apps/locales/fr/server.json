@@ -332,5 +332,13 @@
   "tidy.open": "À décider",
   "tidy.references": "Références",
   "tidy.original": "Ce que j’ai écrit",
-  "tidy.source": "Texte d’origine"
+  "tidy.source": "Texte d’origine",
+  "error.remote_offline": "Cet ordinateur n’est pas connecté à Remote. Vérifiez qu’il est allumé et que Remote est activé.",
+  "error.remote_timeout": "Cet ordinateur n’a pas répondu. L’action a peut-être abouti : vérifiez avant de réessayer.",
+  "error.remote_busy": "Trop de demandes en peu de temps. Réessayez dans un instant.",
+  "error.remote_not_found": "Cet ordinateur n’est plus associé à ce compte.",
+  "error.remote_unreached": "Impossible de joindre tting. Vérifiez la connexion internet et réessayez.",
+  "error.remote_old": "Mettez à jour tting-task-manager sur cet ordinateur.",
+  "error.remote_too_large": "Il y a trop de contenu à afficher ici. Consultez-le sur cet ordinateur.",
+  "error.remote_refused": "Cet ordinateur n’a pas pu le faire : {message}"
 }

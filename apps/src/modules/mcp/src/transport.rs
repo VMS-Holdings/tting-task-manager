@@ -1,6 +1,8 @@
 //! 바깥 HTTP 경계. 원격 MCP · 계정 연결 · 수집기가 같이 쓰고, 시험은 `fake::FakeHttp` 나 로컬 가짜 서버를 쓴다.
 
 use async_trait::async_trait;
+use futures::StreamExt;
+use futures::stream::BoxStream;
 use serde_json::Value;
 use tting_task_manager_base::{AppError, AppResult};
 
@@ -34,6 +36,15 @@ pub trait Http: Send + Sync {
     ) -> AppResult<Exchange>;
     /// 그림 같은 파일 하나. 로그인 헤더를 싣지 않는다.
     async fn bytes(&self, url: &str) -> AppResult<Vec<u8>>;
+    /// 오래 열어 두는 GET (SSE). 본문을 오는 대로 준다.
+    async fn stream(&self, _url: &str, _headers: &[(String, String)]) -> AppResult<Streamed> {
+        Err(AppError::unavailable("streaming is not supported"))
+    }
+}
+
+pub struct Streamed {
+    pub status: u16,
+    pub body: BoxStream<'static, AppResult<Vec<u8>>>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -61,6 +72,9 @@ impl Exchange {
         serde_json::from_str(&self.body).unwrap_or(Value::Null)
     }
 }
+
+/// 이보다 오래 열어 두는 스트림은 없다 (tting 은 14분에 닫는다).
+const STREAM_MAX: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
 pub struct LiveHttp(reqwest::Client);
 
@@ -141,5 +155,21 @@ impl Http for LiveHttp {
             return Err(AppError::unavailable(format!("download: {}", r.status())));
         }
         Ok(r.bytes().await.map_err(failed)?.to_vec())
+    }
+
+    async fn stream(&self, url: &str, headers: &[(String, String)]) -> AppResult<Streamed> {
+        let failed = |e: reqwest::Error| AppError::unavailable(e.without_url().to_string());
+        let mut rb = self.0.get(url).timeout(STREAM_MAX);
+        for (k, v) in headers {
+            rb = rb.header(k, v);
+        }
+        let r = rb.send().await.map_err(failed)?;
+        Ok(Streamed {
+            status: r.status().as_u16(),
+            body: r
+                .bytes_stream()
+                .map(move |c| c.map(|b| b.to_vec()).map_err(failed))
+                .boxed(),
+        })
     }
 }

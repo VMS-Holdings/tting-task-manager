@@ -1,8 +1,9 @@
 // 대화칸: 기록만 그린다. 할 일 대화 · 자유 대화 · Run 작업대가 같이 쓴다. 입력은 작업대 칸 아래 입력(RoomComposer)이나 셸의 떠 있는 입력(일반 대화)이 맡는다
-import { cn, EmptyState, ErrorLine, ScrollArea, SkeletonList } from '@tting-task-manager/ui'
+import { Button, cn, EmptyState, ErrorLine, ScrollArea, SkeletonList } from '@tting-task-manager/ui'
 import { MessagesSquare } from 'lucide-react'
 import * as React from 'react'
 import { useT } from '../../i18n'
+import { useOnComputer } from '../../shell/on-computer'
 import { InterruptedCard } from './InterruptedCard'
 import type { Made } from './blocks'
 import { Transcript } from './Transcript'
@@ -44,12 +45,18 @@ export function ChatPane<T extends Made>({
   openInApp?: (path: string) => boolean
 }) {
   const t = useT()
+  const away = useOnComputer() !== null
   const { vp, body } = useFollow(view.messages, session, highlightSeq)
 
   return (
     <ScrollArea className="h-full" viewportRef={vp}>
       <div ref={body} className={cn('flex flex-col gap-3 px-4 pt-4 [overflow-anchor:none]', docked ? 'pb-4' : 'pb-float-clear')}>
         {view.error ? <ErrorLine onRetry={view.reload} retryLabel={t('common.retry')}>{view.error}</ErrorLine> : null}
+        {view.older ? (
+          <Button size="sm" variant="ghost" className="self-center" onClick={() => void view.older?.()}>
+            {t('computers.older')}
+          </Button>
+        ) : null}
         {view.loading ? (
           <SkeletonList rows={3} />
         ) : session && (view.messages.length || view.live || view.busy || view.approvals.length) ? (
@@ -57,7 +64,7 @@ export function ChatPane<T extends Made>({
         ) : after ? null : (
           <EmptyState compact icon={<MessagesSquare />} title={emptyTitle ?? t('chat.empty_chat')} description={t('chat.empty_chat_hint')} />
         )}
-        {session && view.session?.interrupted_at && !view.busy && !view.running ? <InterruptedCard session={session} view={view} /> : null}
+        {session && !away && view.session?.interrupted_at && !view.busy && !view.running ? <InterruptedCard session={session} view={view} /> : null}
         {after}
       </div>
     </ScrollArea>

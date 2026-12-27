@@ -12,6 +12,7 @@ import {
   KanbanSquare,
   ListChecks,
   Mail,
+  Monitor,
   MessageSquare,
   MessagesSquare,
   NotebookPen,
@@ -30,6 +31,7 @@ import type { FoundHit, FoundSection, KnowledgeHit, SearchSection } from '../../
 import { ago, inAllLanguages, type MsgKey, t, useT } from '../../i18n'
 import { refLabel } from '../../parts/task-source'
 import { useLatest } from '../../shell/data'
+import { useComputers } from '../../shell/computers'
 import { useDebounced } from '../../shell/debounce'
 import { fromTarget, go, type Route } from '../../shell/nav'
 import { matchEntry, mergeEntries } from '../plugins/model'
@@ -68,6 +70,7 @@ const ICONS: Record<string, React.ReactNode> = {
   mail: <Mail />,
   people: <Users />,
   graph: <Waypoints />,
+  computers: <Monitor />,
   trigger: <Zap />,
   schedules: <CalendarClock />,
   loops: <Repeat />,
@@ -124,12 +127,13 @@ export default function SearchDialog({ open, onOpenChange }: { open: boolean; on
     go(r)
   }
 
+  const others = useComputers().items.length > 0
   const jumps = React.useMemo(() => {
     const own = (plugins ?? [])
       .filter((p) => p.enabled && p.ui && p.menu)
       .map((p): Jump => ({ id: `plugin:${p.id}`, route: { screen: 'plugin', key: p.id }, text: p.menu?.label ?? p.name, group: 'screen' }))
-    return matchJumps([...JUMPS, ...own], q, inAllLanguages)
-  }, [plugins, q])
+    return matchJumps([...JUMPS.filter((j) => others || j.id !== 'computers'), ...own], q, inAllLanguages)
+  }, [plugins, others, q])
 
   const total = res ? res.knowledgeHits.length + GROUPS.reduce((n, g) => n + (g.id === 'knowledge' ? 0 : (res[g.id]?.length ?? 0)), 0) : 0
 

@@ -286,6 +286,9 @@ interface Methods {
   'tting.sign_in': [{}, T.ConnectOutcome]
   'tting.sign_out': [{}, { signed_in: false }]
   'remote.status': [{}, T.RemoteStatus]
+  'remote.computers': [{}, { items: T.Computer[] }]
+  'remote.call': [{ computer: string; method: string; params?: unknown }, unknown]
+  'remote.follow': [{ computer: string }, { ok: true; seconds: number }]
   'usage.view': [{ path: string }, Ok]
   'usage.front': [{ on: boolean }, Ok]
   'usage.track': [{ name: 'summon_assistant' | 'start_voice' }, Ok]
@@ -677,7 +680,7 @@ export function emitLocal(e: T.ServerEvent): void {
 }
 
 /** 개발용 브라우저는 SSE 이벤트 이름마다 따로 듣는다. 빠진 종류가 있으면 타입 검사가 막는다 */
-const SERVER_EVENT_KINDS = ['chat', 'run', 'task', 'notice', 'changed', 'market_run', 'plugin_ask', 'open_screen'] as const
+const SERVER_EVENT_KINDS = ['chat', 'run', 'task', 'notice', 'changed', 'market_run', 'plugin_ask', 'open_screen', 'remote_event'] as const
 const everyKind: Exclude<T.ServerEvent['kind'], (typeof SERVER_EVENT_KINDS)[number]> extends never ? true : never = true
 void everyKind
 

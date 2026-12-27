@@ -7,7 +7,8 @@ import type { Run } from '../../api-types'
 import { dayTime, useT } from '../../i18n'
 import { useDrafts } from '../../parts/draft'
 import { openChatPath } from '../../parts/files'
-import { act } from '../../shell/data'
+import { useAct } from '../../shell/data'
+import { useOnComputer } from '../../shell/on-computer'
 import { answerText, nextBlank } from './answers'
 import { firstLine, type Report } from './blocks'
 import { useWrittenFiles } from './written-files'
@@ -24,14 +25,15 @@ export function RunResult({ run, report, onReplied, children }: { run: Run; repo
   const t = useT()
   const draft = isDraft(run, report)
   const fileTitle = React.useCallback((path: string) => t('chat.path_open', { path }), [t])
-  const findFile = useWrittenFiles(run.session_id)
+  const away = useOnComputer() !== null
+  const findFile = useWrittenFiles(away ? null : run.session_id)
   const text = draft ? run.draft_body : run.summary
   return (
     <div className="flex flex-col gap-2">
       {text ? (
         <div data-testid="run-result" className="rounded-md border border-line bg-bg px-3 py-2">
           {onReplied ? <div className="mb-1 text-meta font-semibold text-ink2">{(draft && run.draft_title) || t('chat.result')}</div> : null}
-          <Markdown compact onLink={(h) => void openUrl(h)} onFile={openRef} findFile={findFile()} fileTitle={fileTitle}>
+          <Markdown compact onLink={(h) => void openUrl(h)} onFile={away ? undefined : openRef} findFile={findFile()} fileTitle={fileTitle}>
             {text}
           </Markdown>
         </div>
@@ -71,6 +73,7 @@ export function PastResult({ run, report }: { run: Run; report: Report | null })
 /** 질문과 답 칸. 질문이 여럿이면 답을 모아 한 번에 보낸다 */
 function Questions({ run, onReplied }: { run: Run; onReplied?: () => void }) {
   const t = useT()
+  const act = useAct()
   const inputs = React.useRef<(HTMLInputElement | null)[]>([])
   const sending = React.useRef(false)
   const keys = run.questions.map((_, i) => `answer:${run.id}:${i + 1}`)

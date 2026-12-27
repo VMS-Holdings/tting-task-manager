@@ -208,5 +208,6 @@
   "cli_prepare": "준비하기",
   "cli_prepare_long": "AI CLI 준비하기",
   "nav_unfinished": "{name}, 안 끝난 것 {n}",
-  "nav_unfinished_working": "{name}, 안 끝난 것 {n}, 작업 중"
+  "nav_unfinished_working": "{name}, 안 끝난 것 {n}, 작업 중",
+  "nav_computers": "내 컴퓨터"
 }

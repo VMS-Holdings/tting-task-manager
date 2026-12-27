@@ -2,14 +2,19 @@
 import * as React from 'react'
 import type { Approval, Message, Session } from '../../api-types'
 import { useChatEvents } from '../../parts/live-chat'
-import { useLatest } from '../../shell/data'
+import { useAct, useLatest, useServerEvent } from '../../shell/data'
 import { debounce } from '../../shell/debounce'
 import { type RoomTarget, useRoomTarget } from '../../shell/float'
+import { changedOn, paced, useOnComputer } from '../../shell/on-computer'
 import { flowCut, flowMore, flowOver, flowShown, flowWritten, NO_FLOW } from './answer-flow'
 import { keepEarlier, linesToAsk } from './keep-earlier'
 
 /** 이벤트가 몰릴 때 메시지를 한 번만 다시 읽도록 기다리는 시간 */
 const RELOAD_DELAY_MS = 120
+const AWAY_RELOAD_DELAY_MS = 200
+const AWAY_RELOAD_GAP_MS = 2000
+/** 다른 컴퓨터가 한 번에 주는 가장 많은 줄 수 */
+const AWAY_PAGE = 50
 
 export interface SessionView {
   messages: Message[]
@@ -27,11 +32,15 @@ export interface SessionView {
   loading: boolean
   error: string | null
   reload: () => void
+  /** 앞의 기록을 더 읽는다 (다른 컴퓨터의 대화에 더 있을 때만) */
+  older?: () => Promise<void>
 }
 
 export function useSession(session: string | null | undefined, active: boolean): SessionView {
+  const computer = useOnComputer()
+  const send = useAct()
   const kept = React.useRef<Message[]>([])
-  const limit = kept.current[0]?.session_id === session ? linesToAsk(kept.current) : undefined
+  const limit = computer === null && kept.current[0]?.session_id === session ? linesToAsk(kept.current) : undefined
   const q = useLatest('chat.messages', { session: session ?? '', limit }, { active, skip: !session })
   const messages = React.useMemo(() => (kept.current = keepEarlier(kept.current, q.data?.items ?? [])), [q.data])
   const room = useLatest('chat.room', { session: session ?? '' }, { active, skip: !session, scopes: ['chat'] })
@@ -42,7 +51,11 @@ export function useSession(session: string | null | undefined, active: boolean):
   const [failure, setFailure] = React.useState<string | null>(null)
   const reloadRef = React.useRef(q.reload)
   reloadRef.current = q.reload
-  const soon = React.useMemo(() => debounce(() => reloadRef.current(), RELOAD_DELAY_MS), [])
+  const soon = React.useMemo(() => {
+    const again = () => reloadRef.current()
+    return computer === null ? debounce(again, RELOAD_DELAY_MS) : paced(again, AWAY_RELOAD_DELAY_MS, AWAY_RELOAD_GAP_MS)
+  }, [computer])
+  const [front, setFront] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     setFlow(NO_FLOW)
@@ -78,9 +91,23 @@ export function useSession(session: string | null | undefined, active: boolean):
     }
   })
 
+  useServerEvent((e) => {
+    if (changedOn(computer, e) === '*') soon()
+  })
+
+  const first = messages[0]
+  const older = async () => {
+    if (!first) return
+    const r = await send('chat.messages', { session: first.session_id, before_seq: first.seq, limit: AWAY_PAGE })
+    if (!r || kept.current[0]?.session_id !== first.session_id) return
+    if (!r.items.length) return setFront(first.session_id)
+    q.set({ items: [...r.items, ...kept.current] })
+  }
+  const more = computer !== null && !!first && first.seq > 1 && first.session_id === session && front !== session
+
   const own = room.data?.id === session ? room.data : undefined
   const live = React.useMemo(() => flowShown(flow, q.data, flowWritten(flow, messages)), [flow, q.data, messages])
-  return { messages, live, busy, running: !!own?.busy, approvals: own?.approvals ?? [], session: own, failure, setBusy, loading: q.loading && !q.data, error: q.error, reload: q.reload }
+  return { messages, live, busy, running: !!own?.busy, approvals: own?.approvals ?? [], session: own, failure, setBusy, loading: q.loading && !q.data, error: q.error, reload: q.reload, older: more ? older : undefined }
 }
 
 /** 이 대화를 떠 있는 입력의 「보낼 곳」으로 알린다 (일반 대화). 대화 탭 작업대는 칸 아래 입력(RoomComposer)을 쓴다 */

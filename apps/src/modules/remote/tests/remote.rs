@@ -400,7 +400,7 @@ async fn a_command_runs_the_app_rpc_and_its_answer_goes_back() {
     let hello = r.command(4, "remote.hello", Value::Null).await;
     let h = &hello["result"];
     assert_eq!(h["app_version"], tting_task_manager_base::VERSION);
-    assert_eq!(h["methods"].as_array().unwrap().len(), 18);
+    assert_eq!(h["methods"].as_array().unwrap().len(), 20);
     assert!(
         h["methods"]
             .as_array()
