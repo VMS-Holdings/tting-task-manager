@@ -6,15 +6,15 @@ use std::path::PathBuf;
 use serde::Deserialize;
 
 use super::{
-    Agent, Found, Homes, McpCli, McpEntry, Provider, Recording, Scope, ServerCfg, UserRoot,
-    read_json, user_skills,
+    Agent, Found, Homes, McpCli, McpEntry, McpFile, Provider, Recording, Scope, ServerCfg,
+    UserRoot, read_json, user_skills,
 };
 use crate::usage::{self, LogSource};
 
 const BINS: [&str; 2] = ["cursor", "cursor-agent"];
 /// 앱을 한 번이라도 연 컴퓨터에만 생긴다. `~/.cursor` 자체는 다른 앱이 설정만 넣어 두기도 한다.
 const APP_DIRS: [&str; 2] = ["extensions", "projects"];
-pub(crate) const MCP_FILE: &str = "mcp.json";
+const MCP_FILE: &str = "mcp.json";
 pub(crate) const HOOKS_FILE: &str = "hooks.json";
 
 pub(super) struct Cursor;
@@ -62,6 +62,10 @@ impl Agent for Cursor {
             files: log_files,
             parser: usage::cursor::parser,
         }
+    }
+
+    fn mcp_file(&self, h: &Homes) -> Option<McpFile> {
+        Some(McpFile::Json(h.cursor.join(MCP_FILE), "url"))
     }
 
     fn mcp_cli(&self) -> Option<McpCli> {

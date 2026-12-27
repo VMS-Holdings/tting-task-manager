@@ -1,4 +1,4 @@
-// 설정 → 스킬: 네 층(역할 · 앱 지침 · 내 디렉토리 · CLI 에서 가져온 것) · 안 쓴 순 · 거르기 · 상세 · 보관함에 저장 · 넣기와 빼기 · 모델 평가 · 다시 읽기 · 사용 기록의 날짜 × 시간 표 · CLI 에 설치.
+// 설정 → 스킬: 네 층(역할 · 앱 지침 · 내 디렉토리 · CLI 에서 가져온 것) · 안 쓴 순 · 거르기 · 상세 · 보관함에 저장 · 넣기와 빼기 · 모델 평가 · 다시 읽기 · 사용 기록의 날짜 × 시간 표 · AI 앱에 설치.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const APP = 'http://127.0.0.1:4803'
@@ -648,14 +648,24 @@ test('the detail shows the last 7 days by hour, for every agent that reads the f
   await expect(grid(page)).toHaveCount(0)
 })
 
-test('Install in CLIs turns the tting-task-manager MCP and skill on and off per agent', async ({ page }) => {
+test('Install in AI apps turns the tting-task-manager MCP and skill on and off per agent', async ({ page }) => {
   await open(page, '', '?seed=agents')
   await page.getByTestId('skills-setup').click()
   const box = page.getByTestId('setup-dialog')
   await expect(box.getByRole('heading', { name: 'tting-task-manager MCP and skill' })).toBeVisible()
   const line = (agent: string) => box.locator(`[data-setup="${agent}"]`)
   const part = (agent: string, id: string) => line(agent).locator(`[data-part="${id}"]`)
-  await expect(box.locator('[data-setup]')).toHaveCount(6)
+  await expect(box.locator('[data-setup]')).toHaveCount(7)
+  await expect(line('claude-desktop')).toContainText('Claude desktop app')
+  await expect(line('claude-desktop').getByRole('status')).toHaveCount(0)
+  await part('claude-desktop', 'mcp').click()
+  await expect(part('claude-desktop', 'mcp')).toBeChecked()
+  await expect(line('claude-desktop').getByRole('status')).toHaveText('Quit Claude completely and open it again to apply this.')
+  await expect(part('claude-desktop', 'skill')).toHaveCount(0)
+  await part('claude-desktop', 'mcp').click()
+  await expect(part('claude-desktop', 'mcp')).not.toBeChecked()
+  await expect(line('claude')).toContainText('Claude Code')
+  await expect(line('codex')).toContainText('The desktop app and the CLI share this.')
   await expect(page.getByTestId('setup-absent')).toHaveCount(0)
 
   await expect(part('claude', 'mcp')).not.toBeChecked()
@@ -687,6 +697,7 @@ test('Install in CLIs turns the tting-task-manager MCP and skill on and off per 
   await expect(line('cursor')).toContainText('Auto-recorded')
   await expect(part('cursor', 'hook')).toBeChecked()
   await expect(box.getByText('http://127.0.0.1:7990/mcp/connect')).toBeVisible()
+  await expect(box.getByText('/Contents/MacOS/tting-task-manager mcp')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(box).toHaveCount(0)
   await expect(page).toHaveURL(/#\/settings\?tab=skills$/)
@@ -695,13 +706,13 @@ test('Install in CLIs turns the tting-task-manager MCP and skill on and off per 
   await expect(screen(page).locator('[data-mcp="cursor:storybook"]')).toContainText('Never used')
 })
 
-test('Settings and an agent that is not recorded yet both lead to Install in CLIs', async ({ page }) => {
+test('Settings and an agent that is not recorded yet both lead to Install in AI apps', async ({ page }) => {
   const box = page.getByTestId('setup-dialog')
   await page.goto(`${APP}/#/settings?tab=tools`)
   await page.getByTestId('tools-setup').click()
   await expect(page).toHaveURL(/#\/settings\?doc=setup&tab=skills$/)
   await expect(box).toBeVisible()
-  await expect(box.locator('[data-setup]')).toHaveCount(2)
+  await expect(box.locator('[data-setup]')).toHaveCount(3)
   await expect(page.getByTestId('setup-absent')).toHaveText('Not on this computer: Codex · Grok · Gemini CLI · Cursor')
   await box.getByRole('button', { name: 'Close' }).click()
   await expect(box).toHaveCount(0)
@@ -709,7 +720,7 @@ test('Settings and an agent that is not recorded yet both lead to Install in CLI
 
   await open(page, 'key=cursor%3Acomponent-scaffold', '?seed=agents')
   await expect(detail(page)).toContainText('Usage of Cursor is recorded only after you turn it on')
-  await detail(page).getByRole('button', { name: 'Install in CLIs' }).click()
+  await detail(page).getByRole('button', { name: 'Install in AI apps' }).click()
   await expect(box.locator('[data-setup="cursor"]')).toBeVisible()
 })
 

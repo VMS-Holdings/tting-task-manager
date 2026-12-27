@@ -1,5 +1,5 @@
-// 「CLI 에 설치」 창: tting-task-manager 의 MCP · 스킬을 에이전트마다 켜고 끈다. 목록에 없는 AI 는 주소를 복사해 더한다.
-import { Button, Dialog, DialogContent, ErrorLine, Section, SkeletonList, Switch, cn } from '@tting-task-manager/ui'
+// 「AI 앱에 설치」 창: tting-task-manager 의 MCP · 스킬을 AI 앱마다 켜고 끈다. 목록에 없는 AI 는 주소나 명령을 복사해 더한다.
+import { Button, Dialog, DialogContent, ErrorLine, ProviderMark, Section, SkeletonList, Switch, cn } from '@tting-task-manager/ui'
 import * as React from 'react'
 import type { AgentProvider, HubSetup, HubSetupAgent, HubSetupPart } from '../../api-types'
 import { useT } from '../../i18n'
@@ -14,18 +14,31 @@ const COLS = { usage: 'w-36 shrink-0', mcp: 'w-12 shrink-0', skill: 'w-36 shrink
 
 /** 도는 중인 스위치(`에이전트:부분`)와 그것이 갈 쪽 */
 type Pending = Record<string, boolean>
+const DESKTOP = 'claude-desktop'
+/** 데스크탑 앱이 CLI 와 같은 설정을 읽는 에이전트 */
+const WITH_DESKTOP: ReadonlySet<AgentProvider> = new Set(['agy', 'codex'])
 type Turn = (agent: AgentProvider, part: HubSetupPart, on: boolean) => Promise<void>
 
 export function SetupDialog({ onClose }: { onClose: () => void }) {
   const t = useT()
   const q = useLatest('skillhub.setup', {}, { scopes: ['skillhub'] })
   const [pending, setPending] = React.useState<Pending>({})
+  const [restart, setRestart] = React.useState(false)
   const turn: Turn = async (agent, part, on) => {
     const id = `${agent}:${part}`
     setPending((p) => ({ ...p, [id]: on }))
     const next = await act('skillhub.setup_set', { agent, part, on })
     if (next) q.set(next)
     setPending(({ [id]: _, ...rest }) => rest)
+  }
+  const turnDesktop = async (on: boolean) => {
+    setPending((p) => ({ ...p, [DESKTOP]: on }))
+    const next = await act('skillhub.setup_desktop', { on })
+    if (next) {
+      q.set(next)
+      setRestart(true)
+    }
+    setPending(({ [DESKTOP]: _, ...rest }) => rest)
   }
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -35,7 +48,7 @@ export function SetupDialog({ onClose }: { onClose: () => void }) {
             {q.error}
           </ErrorLine>
         ) : q.data ? (
-          <Loaded setup={q.data} pending={pending} turn={turn} />
+          <Loaded setup={q.data} pending={pending} turn={turn} desktop={q.data.claude_desktop.installed ? <DesktopRow on={pending[DESKTOP] ?? q.data.claude_desktop.mcp === 'installed'} busy={pending[DESKTOP] !== undefined} restart={restart} onTurn={(on) => void turnDesktop(on)} /> : null} />
         ) : (
           <SkeletonList rows={4} />
         )}
@@ -44,14 +57,14 @@ export function SetupDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
-function Loaded({ setup, pending, turn }: { setup: HubSetup; pending: Pending; turn: Turn }) {
+function Loaded({ setup, pending, turn, desktop }: { setup: HubSetup; pending: Pending; turn: Turn; desktop: React.ReactNode }) {
   const t = useT()
   const here = setup.agents.filter((a) => a.installed)
   const absent = setup.agents.filter((a) => !a.installed)
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        {here.length ? (
+        {here.length || desktop ? (
           <>
             <div aria-hidden className="flex items-center gap-3 px-3 text-meta text-ink2">
               <span className="min-w-0 flex-1">{t('skillhub.filter_agent')}</span>
@@ -60,6 +73,7 @@ function Loaded({ setup, pending, turn }: { setup: HubSetup; pending: Pending; t
               <span className={COLS.skill}>{t('skillhub.kind_skill')}</span>
             </div>
             <div className="divide-y divide-line rounded-lg border border-line">
+              {desktop}
               {here.map((a) => (
                 <AgentRow key={a.agent} a={a} pending={pending} turn={turn} />
               ))}
@@ -70,15 +84,45 @@ function Loaded({ setup, pending, turn }: { setup: HubSetup; pending: Pending; t
       </div>
       <Section title={t('skillhub.setup_other')}>
         <p className="mb-2 text-meta text-ink2">{t('skillhub.setup_other_hint')}</p>
-        <CodeLine text={setup.mcp_url} />
+        <div className="flex flex-col gap-2">
+          <CodeLine text={setup.mcp_url} />
+          <p className="text-meta text-ink2">{t('skillhub.setup_other_command')}</p>
+          <CodeLine text={setup.mcp_command} />
+        </div>
       </Section>
+    </div>
+  )
+}
+
+/** Claude 데스크탑은 스킬 폴더와 사용 기록이 이 컴퓨터에 없어 MCP 만 넣는다 */
+function DesktopRow({ on, busy, restart, onTurn }: { on: boolean; busy: boolean; restart: boolean; onTurn: (on: boolean) => void }) {
+  const t = useT()
+  const name = t('skillhub.setup_claude_desktop')
+  return (
+    <div data-setup={DESKTOP} className="flex flex-col gap-1 px-3 py-2">
+      <div className="flex min-h-7 items-center gap-3">
+        <span className="flex min-w-0 flex-1 items-center gap-1 text-sub font-medium text-ink">
+          <ProviderMark provider="claude" name={name} className="size-3.5" />
+          {name}
+        </span>
+        <span className={cn(COLS.usage, 'text-meta text-ink2')}>{DASH}</span>
+        <span className={cn(COLS.mcp, 'flex')}>
+          <Switch data-part="mcp" checked={on} disabled={busy} onCheckedChange={onTurn} aria-label={`${name} · ${t('skillhub.tab_mcp')}`} />
+        </span>
+        <span className={cn(COLS.skill, 'text-meta text-ink2')}>{DASH}</span>
+      </div>
+      {restart ? (
+        <p role="status" className="text-meta text-ink2">
+          {t('skillhub.setup_desktop_restart')}
+        </p>
+      ) : null}
     </div>
   )
 }
 
 function AgentRow({ a, pending, turn }: { a: HubSetupAgent; pending: Pending; turn: Turn }) {
   const t = useT()
-  const name = AGENT_NAMES[a.agent]
+  const name = a.agent === 'claude' ? 'Claude Code' : AGENT_NAMES[a.agent]
   const recording = t(a.usage === 'none' ? 'skillhub.setup_not_recording' : 'skillhub.setup_recording')
   const missing = a.mcp === 'unavailable'
   const part = (id: HubSetupPart, on: boolean, label: string, disabled = false) => {
@@ -89,7 +133,14 @@ function AgentRow({ a, pending, turn }: { a: HubSetupAgent; pending: Pending; tu
     <div data-setup={a.agent} className="flex flex-col gap-1 px-3 py-2">
       <div className="flex min-h-7 items-center gap-3">
         <span className="flex min-w-0 flex-1">
-          <AgentMark agent={a.agent} size="plain" className="text-sub font-medium text-ink" />
+          {a.agent === 'claude' ? (
+            <span className="inline-flex items-center gap-1 text-sub font-medium text-ink">
+              <ProviderMark provider="claude" name={name} className="size-3.5" />
+              {name}
+            </span>
+          ) : (
+            <AgentMark agent={a.agent} size="plain" className="text-sub font-medium text-ink" />
+          )}
         </span>
         <span className={cn(COLS.usage, 'flex items-center gap-2 text-meta text-ink2')}>
           {a.needs_hook ? part('hook', a.usage !== 'none', t('skillhub.tab_usage')) : null}
@@ -111,6 +162,7 @@ function AgentRow({ a, pending, turn }: { a: HubSetupAgent; pending: Pending; tu
           ) : null}
         </span>
       </div>
+      {WITH_DESKTOP.has(a.agent) ? <p className="text-meta text-ink2">{t('skillhub.setup_with_desktop')}</p> : null}
       {missing ? <p className="text-meta text-ink2">{t('skillhub.setup_no_cli', { provider: name })}</p> : null}
     </div>
   )

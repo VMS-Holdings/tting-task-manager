@@ -432,6 +432,9 @@ impl Hub {
     }
 
     async fn keep_hooks(&self) {
+        if let Err(e) = self.keep_desktop().await {
+            tracing::debug!(error = %e, "Claude desktop MCP command not kept");
+        }
         for p in PROVIDERS.into_iter().filter(|p| p.agent().needs_hook()) {
             if let Err(e) = self.keep_hook(p).await {
                 tracing::debug!(agent = p.id(), error = %e, "usage hook not kept");
@@ -463,7 +466,31 @@ impl Hub {
         let homes = self.out.homes.clone();
         let source = setup::skill_source(&self.ctx.paths.code_skills_dir());
         let url = self.mcp_url();
-        blocking(move || setup::view(&homes, &source, url)).await
+        let cli = self.out.cli.clone();
+        blocking(move || setup::view(&homes, &source, url, &cli)).await
+    }
+
+    /// Claude 데스크탑 앱에 MCP 를 넣고 뺀다. 그 앱은 다시 켜야 읽는다.
+    pub async fn set_desktop(&self, on: bool) -> AppResult<setup::Setup> {
+        {
+            let _one = self.setup.lock().await;
+            let (homes, cli) = (self.out.homes.clone(), self.out.cli.clone());
+            blocking(move || setup::set_desktop(&homes, on, &cli)).await??;
+        }
+        self.ctx.events.changed(SCOPE);
+        self.setup().await
+    }
+
+    async fn keep_desktop(&self) -> AppResult<()> {
+        if !self.out.cli.is_file() {
+            return Ok(());
+        }
+        let _one = self.setup.lock().await;
+        let (homes, cli) = (self.out.homes.clone(), self.out.cli.clone());
+        if blocking(move || setup::keep_desktop(&homes, &cli)).await?? {
+            self.ctx.events.changed(SCOPE);
+        }
+        Ok(())
     }
 
     fn mcp_url(&self) -> String {
@@ -932,6 +959,11 @@ pub struct EventArgs {
 }
 
 #[derive(Deserialize)]
+struct OnArgs {
+    on: bool,
+}
+
+#[derive(Deserialize)]
 struct SetupArgs {
     agent: Provider,
     part: Part,
@@ -1020,6 +1052,10 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     r.handle(&ctx, "skillhub.setup_set", |c, a: SetupArgs| async move {
         require_screen()?;
         hub(&c).set_setup(a.agent, a.part, a.on).await
+    });
+    r.handle(&ctx, "skillhub.setup_desktop", |c, a: OnArgs| async move {
+        require_screen()?;
+        hub(&c).set_desktop(a.on).await
     });
     r.handle(&ctx, "skillhub.save", |c, a: SaveArgs| async move {
         require_screen()?;

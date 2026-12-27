@@ -1685,6 +1685,124 @@ mod setup {
     }
 
     #[tokio::test]
+    async fn desktop_apps_without_their_cli_are_set_up_through_the_shared_file() {
+        let home = Home {
+            dir: tempfile::tempdir().unwrap(),
+        };
+        let at = home.path().to_path_buf();
+        let toml = at.join(".codex/config.toml");
+        let before = "# mine\nmodel = \"gpt-6\"\n\n[mcp_servers.docs]\nurl = \"https://docs.example.com/mcp\" # keep\n";
+        write(&toml, before);
+        let json_file = at.join(".gemini/config/mcp_config.json");
+        write(&json_file, "");
+        let rig = Rig::new(home).await;
+        let set = |agent: &str, on: bool| json!({"agent": agent, "part": "mcp", "on": on});
+
+        let s = rig.ok("setup", json!({})).await;
+        assert_eq!(agent(&s, "codex")["mcp"], "absent");
+        assert_eq!(agent(&s, "agy")["mcp"], "absent");
+        let url = s["mcp_url"].clone();
+
+        let s = rig.ok("setup_set", set("codex", true)).await;
+        assert_eq!(agent(&s, "codex")["mcp"], "installed");
+        let text = std::fs::read_to_string(&toml).unwrap();
+        assert!(text.starts_with(before), "{text}");
+        assert!(text.contains(&format!(
+            "[mcp_servers.tting-task-manager-connect]\nurl = {url}"
+        )));
+        rig.ok("setup_set", set("codex", false)).await;
+        assert_eq!(std::fs::read_to_string(&toml).unwrap(), before);
+
+        let s = rig.ok("setup_set", set("agy", true)).await;
+        assert_eq!(agent(&s, "agy")["mcp"], "installed");
+        assert_eq!(
+            read(&json_file)["mcpServers"]["tting-task-manager-connect"],
+            json!({"serverUrl": url})
+        );
+        let s = rig.ok("setup_set", set("agy", false)).await;
+        assert_eq!(agent(&s, "agy")["mcp"], "absent");
+
+        std::fs::write(&toml, "model = ").unwrap();
+        let e = rig.call("setup_set", set("codex", true)).await.unwrap_err();
+        assert_eq!(e.key(), Some("server.error.skillhub_setup_failed"));
+        assert_eq!(std::fs::read_to_string(&toml).unwrap(), "model = ");
+    }
+
+    #[tokio::test]
+    async fn claude_desktop_gets_a_command_and_keeps_its_other_settings() {
+        let home = Home {
+            dir: tempfile::tempdir().unwrap(),
+        };
+        let at = home.path().to_path_buf();
+        let rig = Rig::new(home).await;
+        let s = rig.ok("setup", json!({})).await;
+        assert_eq!(
+            s["claude_desktop"],
+            json!({"installed": false, "mcp": "unavailable"})
+        );
+        let e = rig
+            .call("setup_desktop", json!({"on": true}))
+            .await
+            .unwrap_err();
+        assert_eq!(e.code(), "unavailable");
+
+        let Some(dir) = Homes::at(&at).claude_desktop.into_iter().next() else {
+            return;
+        };
+        let theirs = json!({"preferences": {"x": true}, "mcpServers": {"z": {"command": "z"}, "a": {"command": "a"}}});
+        let file = dir.join("claude_desktop_config.json");
+        write(&file, &theirs.to_string());
+        let cli = at.join("moved app/tting-task-manager");
+        write(&cli, "");
+        let with_app = TestCtx::sqlite("language: ko\n").await;
+        let hub = hub_with(
+            &with_app.ctx,
+            Outside {
+                homes: Homes::at(&at),
+                model: Arc::new(FakeModel::default()),
+                reveal: Arc::new(|_: &Path| Ok(())),
+                cli: cli.clone(),
+            },
+        );
+        let state = |s: Value| s["claude_desktop"]["mcp"].clone();
+        let to = |s| serde_json::to_value(s).unwrap();
+        assert_eq!(state(to(hub.setup().await.unwrap())), "absent");
+        for _ in 0..2 {
+            let s = to(hub.set_desktop(true).await.unwrap());
+            assert_eq!(state(s.clone()), "installed");
+            assert_eq!(s["mcp_command"], format!("\"{}\" mcp", cli.display()));
+        }
+        let now = read(&file);
+        assert_eq!(now["preferences"], theirs["preferences"]);
+        let names: Vec<&String> = now["mcpServers"].as_object().unwrap().keys().collect();
+        assert_eq!(names, ["z", "a", "tting-task-manager-connect"]);
+        assert_eq!(
+            now["mcpServers"]["tting-task-manager-connect"],
+            json!({"command": cli, "args": ["mcp"]})
+        );
+
+        let mut old = now;
+        old["mcpServers"]["tting-task-manager-connect"]["command"] =
+            json!(at.join("gone/tting-task-manager"));
+        write(&file, &old.to_string());
+        let mut events = with_app.ctx.events.subscribe();
+        tting_task_manager_skillhub::spawn_loops(with_app.ctx.clone());
+        changed(&mut events).await;
+        assert_eq!(
+            read(&file)["mcpServers"]["tting-task-manager-connect"]["command"],
+            json!(cli)
+        );
+
+        assert_eq!(state(to(hub.set_desktop(false).await.unwrap())), "absent");
+        assert_eq!(read(&file), theirs);
+        let from_outside = rig
+            .rpc
+            .call("skillhub.setup_desktop", json!({"on": true}))
+            .await;
+        assert_eq!(from_outside.unwrap_err().code(), "forbidden");
+    }
+
+    #[tokio::test]
     async fn cursor_gets_its_hook_by_itself_and_keeps_other_hooks() {
         if !tting_task_manager_platform::runs_shebang_scripts() {
             return;

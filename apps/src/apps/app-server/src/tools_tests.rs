@@ -291,6 +291,7 @@ const LEFT_OUT: &[(&str, &[&str])] = &[
             "skillhub.review",
             "skillhub.save",
             "skillhub.setup",
+            "skillhub.setup_desktop",
             "skillhub.setup_set",
             "skillhub.skill",
             "skillhub.uninstall",

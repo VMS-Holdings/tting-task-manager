@@ -1,5 +1,5 @@
 // 설정 → 스킬. 위에서부터 역할 · 앱 지침(접힘) · 내 디렉토리 · CLI 에서 가져온 것(접힘) 층이고, 옆 탭은 사용 기록이다.
-// 탭은 `route.doc`, 연 스킬 · 서버는 `route.key` 이고 상세는 그 자리에서 열린다. `route.doc` 이 setup 이면 「CLI 에 설치」 창을 띄운다.
+// 탭은 `route.doc`, 연 스킬 · 서버는 `route.key` 이고 상세는 그 자리에서 열린다. `route.doc` 이 setup 이면 「AI 앱에 설치」 창을 띄운다.
 import { Button, ErrorLine, Input, ScrollArea, SkeletonList, Tabs, TabsList, TabsTrigger, cn } from '@tting-task-manager/ui'
 import { RefreshCw, Search, SquareTerminal } from 'lucide-react'
 import * as React from 'react'

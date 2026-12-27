@@ -2196,6 +2196,9 @@ export interface HubSetupAgent {
 export interface HubSetup {
   mcp_name: string
   mcp_url: string
+  /** 주소를 받지 않고 명령만 받는 앱에 적는 것 */
+  mcp_command: string
+  claude_desktop: { installed: boolean; mcp: HubSetupAgent['mcp'] }
   skill_name: string
   agents: HubSetupAgent[]
 }

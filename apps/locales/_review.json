@@ -1120,7 +1120,11 @@
       "settings.menu.work",
       "settings.menu_desc.work",
       "server.error.role_skill_exists",
-      "server.error.role_skill_description"
+      "server.error.role_skill_description",
+      "skillhub.setup_claude_desktop",
+      "skillhub.setup_desktop_restart",
+      "skillhub.setup_with_desktop",
+      "skillhub.setup_other_command"
     ],
     "zh-Hans": [
       "server.error.skillhub_exists",
@@ -2239,7 +2243,11 @@
       "settings.menu.work",
       "settings.menu_desc.work",
       "server.error.role_skill_exists",
-      "server.error.role_skill_description"
+      "server.error.role_skill_description",
+      "skillhub.setup_claude_desktop",
+      "skillhub.setup_desktop_restart",
+      "skillhub.setup_with_desktop",
+      "skillhub.setup_other_command"
     ],
     "es": [
       "server.error.skillhub_exists",
@@ -3349,7 +3357,11 @@
       "settings.menu.work",
       "settings.menu_desc.work",
       "server.error.role_skill_exists",
-      "server.error.role_skill_description"
+      "server.error.role_skill_description",
+      "skillhub.setup_claude_desktop",
+      "skillhub.setup_desktop_restart",
+      "skillhub.setup_with_desktop",
+      "skillhub.setup_other_command"
     ],
     "fr": [
       "server.error.skillhub_exists",
@@ -4460,7 +4472,11 @@
       "settings.menu.work",
       "settings.menu_desc.work",
       "server.error.role_skill_exists",
-      "server.error.role_skill_description"
+      "server.error.role_skill_description",
+      "skillhub.setup_claude_desktop",
+      "skillhub.setup_desktop_restart",
+      "skillhub.setup_with_desktop",
+      "skillhub.setup_other_command"
     ],
     "pt-BR": [
       "server.error.skillhub_exists",
@@ -5571,7 +5587,11 @@
       "settings.menu.work",
       "settings.menu_desc.work",
       "server.error.role_skill_exists",
-      "server.error.role_skill_description"
+      "server.error.role_skill_description",
+      "skillhub.setup_claude_desktop",
+      "skillhub.setup_desktop_restart",
+      "skillhub.setup_with_desktop",
+      "skillhub.setup_other_command"
     ]
   }
 }
