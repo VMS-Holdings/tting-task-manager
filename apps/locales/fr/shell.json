@@ -208,5 +208,6 @@
   "cli_prepare": "Préparer",
   "cli_prepare_long": "Préparer une CLI d’IA",
   "nav_unfinished": "{name}, non terminés : {n}",
-  "nav_unfinished_working": "{name}, non terminés : {n}, en cours"
+  "nav_unfinished_working": "{name}, non terminés : {n}, en cours",
+  "nav_computers": "Mes ordinateurs"
 }

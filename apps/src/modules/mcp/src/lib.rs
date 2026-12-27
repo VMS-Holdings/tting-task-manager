@@ -27,7 +27,7 @@ pub use http::{FindServer, mcp_router, mcp_router_by};
 pub use remote::{
     ACCEPT, PROTOCOL, Session, initialize, mcp_headers, parse_message, sse_data, tool_value,
 };
-pub use transport::{Body, Exchange, Http, LiveHttp};
+pub use transport::{Body, Exchange, Http, LiveHttp, Streamed};
 
 const PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const LIST_LIMIT_DEFAULT: i64 = 30;

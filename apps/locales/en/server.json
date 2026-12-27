@@ -332,5 +332,13 @@
   "tidy.open": "To decide",
   "tidy.references": "References",
   "tidy.original": "What I wrote",
-  "tidy.source": "Original text"
+  "tidy.source": "Original text",
+  "error.remote_offline": "That computer is not connected to Remote. Check that it is on and Remote is turned on.",
+  "error.remote_timeout": "That computer did not answer. It may have finished anyway, so check before trying again.",
+  "error.remote_busy": "Too many requests in a short time. Try again in a moment.",
+  "error.remote_not_found": "That computer is no longer on this account.",
+  "error.remote_unreached": "Could not reach tting. Check the internet connection and try again.",
+  "error.remote_old": "Update tting-task-manager on that computer to the latest version.",
+  "error.remote_too_large": "There is too much to show here. See it on that computer.",
+  "error.remote_refused": "That computer could not do it: {message}"
 }

@@ -15,6 +15,7 @@ use crate::wire::{self, Cmd, REPLY_MAX};
 use crate::{Service, allow, computer_name};
 
 const MESSAGES_MAX: i64 = 50;
+const TASKS_MAX: i64 = 100;
 const RETRY_AFTER: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
 /// 명령 id 는 답을 올리는 경로에 들어간다. uuid 글자만 받는다.
 const ID_MAX: usize = 64;
@@ -126,9 +127,14 @@ fn prepared(method: &str, params: Value) -> AppResult<Value> {
     if allow::WRITE.contains(&method) {
         args.insert("_via".into(), json!({"remote": true}));
     }
-    if method == allow::MESSAGES {
+    let most = match method {
+        allow::MESSAGES => Some(MESSAGES_MAX),
+        allow::TASKS => Some(TASKS_MAX),
+        _ => None,
+    };
+    if let Some(most) = most {
         let asked = args.get("limit").and_then(Value::as_i64);
-        let limit = asked.unwrap_or(MESSAGES_MAX).clamp(1, MESSAGES_MAX);
+        let limit = asked.unwrap_or(most).clamp(1, most);
         args.insert("limit".into(), json!(limit));
     }
     Ok(Value::Object(args))
@@ -184,6 +190,9 @@ mod tests {
         assert_eq!(limit(json!({"session": "S", "limit": 200})), 50);
         assert_eq!(limit(json!({"session": "S", "limit": 20})), 20);
         assert_eq!(limit(json!({"session": "S", "limit": 0})), 1);
+        let tasks = |sent: Value| prepared("app.tasks", sent).unwrap()["limit"].clone();
+        assert_eq!(tasks(json!({"status": "open"})), 100);
+        assert_eq!(tasks(json!({"limit": 2000})), 100);
         assert!(
             prepared("chat.rooms", json!({}))
                 .unwrap()

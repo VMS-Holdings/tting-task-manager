@@ -8,7 +8,7 @@ const { reply } = vi.hoisted(() => {
   window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
   return { reply: vi.fn<(method: string, args: { run: string; text: string }) => Promise<unknown>>() }
 })
-vi.mock('../../shell/data', async (real) => ({ ...(await real<object>()), act: reply }))
+vi.mock('../../shell/data', async (real) => ({ ...(await real<object>()), act: reply, useAct: () => reply }))
 const { RunResult } = await import('./RunResult')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

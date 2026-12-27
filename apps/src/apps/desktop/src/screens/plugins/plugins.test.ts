@@ -95,10 +95,12 @@ describe('plugins', () => {
     const methods = new Set([...api.matchAll(/^\s+'([a-z_]+\.[a-z_]+)': \[/gm)].map((m) => m[1]!))
     const seen = new Set<string>()
     const used = new Set<string>()
+    let away = false
     const walk = (file: URL) => {
       if (seen.has(file.href)) return
       seen.add(file.href)
       const text = readFileSync(file, 'utf8')
+      away ||= /<OnComputer[ .]/.test(text)
       for (const m of text.matchAll(/'([a-z_]+\.[a-z_]+)'/g)) if (methods.has(m[1]!)) used.add(m[1]!)
       for (const m of text.matchAll(/(?:from |import\()'(\.[^']+)'/g)) {
         const next = [`${m[1]}.ts`, `${m[1]}.tsx`].map((x) => new URL(x, file)).find((u) => existsSync(u))
@@ -108,7 +110,9 @@ describe('plugins', () => {
     walk(src('plugins/window/screens.ts'))
     walk(src('plugins/window/WindowView.tsx'))
     const open = openMethods(WINDOW.permissions.app)
-    expect([...used].filter((m) => !open.has(m))).toEqual([])
+    // `remote.call` 은 `OnComputer` 아래에서만 나간다. 창에는 그 자리가 없어 권한도 주지 않는다
+    expect([away, open.has('remote.call')]).toEqual([false, false])
+    expect([...used].filter((m) => !open.has(m) && m !== 'remote.call')).toEqual([])
     expect(used.has('app.today')).toBe(true)
     expect(open.has('settings.get')).toBe(false)
   })

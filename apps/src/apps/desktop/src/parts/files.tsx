@@ -6,6 +6,7 @@ import { call, CallError, errorText, openFile, openLocalPath } from '../api'
 import type { AttachedFile, SentFile } from '../api-types'
 import { t, useT } from '../i18n'
 import { act, useLatest } from '../shell/data'
+import { useOnComputer } from '../shell/on-computer'
 
 /** 보내지 않은 첨부. `id` 는 서버에 올린 뒤에 생긴다 */
 export interface DraftFile {
@@ -228,9 +229,17 @@ function Sent({ f, gone, detail, action }: { f: AttachedFile; gone?: boolean; de
   )
 }
 
-/** 메시지와 함께 보낸 파일. 그림이 아닌 것은 모델에게 경로로 알렸다고 보인다 */
+/** 메시지와 함께 보낸 파일. 그림이 아닌 것은 모델에게 경로로 알렸다고 보인다. 다른 컴퓨터의 파일은 이름만 보인다 */
 export function SentFiles({ files, have }: { files: SentFile[]; have: Set<string> | null }) {
   const tr = useT()
+  if (useOnComputer() !== null)
+    return (
+      <div className="flex flex-wrap gap-2" data-testid="sent-files">
+        {files.map((f) => (
+          <FileChip key={f.id} name={f.name} kind={fileKind(f.name, f.mime)} thumb={null} detail={fileSize(f.size)} />
+        ))}
+      </div>
+    )
   return (
     <div className="flex flex-wrap gap-2" data-testid="sent-files">
       {files.map((f) => (

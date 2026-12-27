@@ -332,5 +332,13 @@
   "tidy.open": "決めること",
   "tidy.references": "参考",
   "tidy.original": "自分が書いた原文",
-  "tidy.source": "原文"
+  "tidy.source": "原文",
+  "error.remote_offline": "そのコンピューターはリモートに接続されていません。電源とリモートがオンか確認してください。",
+  "error.remote_timeout": "そのコンピューターから応答がありません。処理が終わっている場合もあるので、確認してからやり直してください。",
+  "error.remote_busy": "短時間に送りすぎました。しばらくしてからもう一度お試しください。",
+  "error.remote_not_found": "そのコンピューターはこのアカウントにありません。",
+  "error.remote_unreached": "tting に接続できませんでした。インターネット接続を確認してもう一度お試しください。",
+  "error.remote_old": "そのコンピューターの tting-task-manager を最新バージョンに更新してください。",
+  "error.remote_too_large": "内容が多すぎてここには表示できません。そのコンピューターで確認してください。",
+  "error.remote_refused": "そのコンピューターで処理できませんでした: {message}"
 }

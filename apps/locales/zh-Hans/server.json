@@ -332,5 +332,13 @@
   "tidy.open": "待决定",
   "tidy.references": "参考资料",
   "tidy.original": "我写的原文",
-  "tidy.source": "原文"
+  "tidy.source": "原文",
+  "error.remote_offline": "那台电脑未连接 Remote。请确认它已开机并开启了 Remote。",
+  "error.remote_timeout": "那台电脑没有响应。操作可能已经完成，请先确认再重试。",
+  "error.remote_busy": "短时间内请求过多。请稍后再试。",
+  "error.remote_not_found": "那台电脑已不在此账号下。",
+  "error.remote_unreached": "无法连接 tting。请检查网络连接后重试。",
+  "error.remote_old": "请将那台电脑上的 tting-task-manager 更新到最新版本。",
+  "error.remote_too_large": "内容过多，无法在此显示。请在那台电脑上查看。",
+  "error.remote_refused": "那台电脑无法处理：{message}"
 }

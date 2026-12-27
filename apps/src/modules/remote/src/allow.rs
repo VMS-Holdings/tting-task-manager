@@ -3,6 +3,7 @@
 pub(crate) const HELLO: &str = "remote.hello";
 pub(crate) const WATCH: &str = "remote.watch";
 pub(crate) const MESSAGES: &str = "chat.messages";
+pub(crate) const TASKS: &str = "app.tasks";
 
 pub(crate) const READ: &[&str] = &[
     HELLO,
@@ -13,6 +14,8 @@ pub(crate) const READ: &[&str] = &[
     "app.my_turn",
     "runs.live",
     "runs.list",
+    TASKS,
+    "app.item",
 ];
 
 pub(crate) const WRITE: &[&str] = &[
@@ -38,7 +41,7 @@ mod tests {
 
     /// 설계 문서 「명령 (tting-task-manager 의 허용 목록)」 표의 두 줄 그대로.
     const DOC: &str = "\
-| 읽기 | `remote.hello` · `workspaces.list` · `chat.rooms` · `chat.room` · `chat.messages` · `app.my_turn` · `runs.live` · `runs.list` |
+| 읽기 | `remote.hello` · `workspaces.list` · `chat.rooms` · `chat.room` · `chat.messages` · `app.my_turn` · `runs.live` · `runs.list` · `app.tasks` · `app.item` |
 | 쓰기 | `remote.watch` · `chat.create` · `chat.send` · `chat.approve` · `chat.stop` · `app.capture` · `runs.reply` · `runs.accept` · `runs.discard` · `runs.stop` |";
 
     /// tting-task-manager 를 workspace 의 `main/tting-task-manager` 로 받았을 때 설계 문서가 있는 자리.

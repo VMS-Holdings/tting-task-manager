@@ -8,7 +8,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tting_task_manager_accounts::client::Tokens;
 use tting_task_manager_base::{AppError, AppResult};
-use tting_task_manager_mcp::{Body, Exchange, Http, Session};
+use tting_task_manager_mcp::{Body, Exchange, Http, Session, Streamed};
 
 use crate::paths;
 use crate::port::{
@@ -199,15 +199,47 @@ impl LiveTting {
         let mut token = self.token().await?;
         let mut r = call(&token).await?;
         if r.status == 401 {
-            let renewed = self.tokens.renew(ACCOUNT, &token).await;
-            token = renewed.map_err(account_error)?;
+            token = self.renewed(&token).await?;
             r = call(&token).await?;
         }
         if r.status == 401 || scope_missing(&r) {
-            self.tokens.expire(ACCOUNT, &token).await?;
-            return Err(signed_out());
+            return Err(self.refused(&token).await?);
         }
         Ok(r)
+    }
+
+    /// [`call`](Self::call) 과 같은 로그인으로 SSE 를 연다. 401 이 아닌 상태는 그대로 돌려준다.
+    pub async fn stream(&self, path: &str, more: &[(String, String)]) -> AppResult<Streamed> {
+        let url = self.url(path, &[])?;
+        let open = async |token: &str| {
+            let mut headers = vec![
+                ("Accept".to_string(), "text/event-stream".to_string()),
+                ("Authorization".to_string(), format!("Bearer {token}")),
+            ];
+            headers.extend_from_slice(more);
+            let opened = self.http.stream(url.as_str(), &headers).await;
+            opened.map_err(unavailable)
+        };
+        let mut token = self.token().await?;
+        let mut r = open(&token).await?;
+        if r.status == 401 {
+            token = self.renewed(&token).await?;
+            r = open(&token).await?;
+        }
+        if r.status == 401 {
+            return Err(self.refused(&token).await?);
+        }
+        Ok(r)
+    }
+
+    async fn renewed(&self, token: &str) -> AppResult<String> {
+        let renewed = self.tokens.renew(ACCOUNT, token).await;
+        renewed.map_err(account_error)
+    }
+
+    async fn refused(&self, token: &str) -> AppResult<AppError> {
+        self.tokens.expire(ACCOUNT, token).await?;
+        Ok(signed_out())
     }
 
     async fn session(&self) -> AppResult<Session<'_>> {

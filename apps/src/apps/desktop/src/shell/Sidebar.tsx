@@ -1,6 +1,6 @@
 // side navigation: 창 전체 높이. 맨 위 창 단추 자리(macOS) → 오늘 → Explorer 묶음 → Extensions 묶음 → workspace · 도움말 · 설정 → 맨 아래 AI 비서 · 내 프로필.
 import { cn, ErrorLine, IconButton, Menu, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger, SidebarItem, SidebarRail, SidebarSection, Tooltip } from '@tting-task-manager/ui'
-import { ChevronsUpDown, CircleHelp, ListChecks, Mail, MessageSquare, NotebookPen, PanelLeft, Plus, Puzzle, Settings, Sun, Users, Waypoints, Zap } from 'lucide-react'
+import { ChevronsUpDown, CircleHelp, ListChecks, Mail, MessageSquare, Monitor, NotebookPen, PanelLeft, Plus, Puzzle, Settings, Sun, Users, Waypoints, Zap } from 'lucide-react'
 import * as React from 'react'
 import { useT } from '../i18n'
 import type { SideLive } from '../parts/live'
@@ -8,6 +8,7 @@ import { useSettings } from '../screens/settings/useSettings'
 import { shellAction } from './actions'
 import { assistantName } from './Assistant'
 import { AssistantLook } from './AssistantLook'
+import { useComputers } from './computers'
 import { useLatest } from './data'
 import { keyText } from './hotkey'
 import { go, type Route, type ScreenId } from './nav'
@@ -26,6 +27,7 @@ const ICONS: Record<Item, React.ReactNode> = {
   people: <Users />,
   trigger: <Zap />,
   graph: <Waypoints />,
+  computers: <Monitor />,
   plugins: <Puzzle />,
 }
 
@@ -57,6 +59,7 @@ interface SidebarProps {
 export function Sidebar({ route, counts, live, windowButtons, hidden }: SidebarProps) {
   const t = useT()
   const rail = useRail()
+  const others = useComputers().items.length > 0
   const at = SAME_ITEM[route.screen] ?? route.screen
   const toggle = (
     <IconButton size="md" className="no-drag" label={t(rail ? 'shell.nav_unfold' : 'shell.nav_fold')} aria-expanded={!rail} onClick={() => setRail(!rail)} data-testid="nav-rail">
@@ -106,7 +109,7 @@ export function Sidebar({ route, counts, live, windowButtons, hidden }: SidebarP
             </button>
           }
         >
-          {SIDE_EXPLORER.map(item)}
+          {SIDE_EXPLORER.filter((s) => s !== 'computers' || others || at === s).map(item)}
         </SidebarSection>
         <SidebarSection title={<span data-testid="nav-extensions">{t('shell.nav_extensions')}</span>}>
           {SIDE_EXTENSIONS.map(item)}

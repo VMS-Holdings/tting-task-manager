@@ -208,5 +208,6 @@
   "cli_prepare": "去准备",
   "cli_prepare_long": "准备 AI CLI",
   "nav_unfinished": "{name}，未完成 {n}",
-  "nav_unfinished_working": "{name}，未完成 {n}，进行中"
+  "nav_unfinished_working": "{name}，未完成 {n}，进行中",
+  "nav_computers": "我的电脑"
 }

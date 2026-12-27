@@ -208,5 +208,6 @@
   "cli_prepare": "Set up",
   "cli_prepare_long": "Set up an AI CLI",
   "nav_unfinished": "{name}, {n} unfinished",
-  "nav_unfinished_working": "{name}, {n} unfinished, working"
+  "nav_unfinished_working": "{name}, {n} unfinished, working",
+  "nav_computers": "My computers"
 }
