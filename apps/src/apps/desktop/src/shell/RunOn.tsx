@@ -2,7 +2,7 @@
 import { Button, Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuTrigger } from '@tting-task-manager/ui'
 import { ChevronDown, Monitor } from 'lucide-react'
 import { useT } from '../i18n'
-import { computerName, platformName, readComputers, useComputers } from './computers'
+import { computerName, platformName, readComputers, REOPEN_MS, useComputers } from './computers'
 
 const HERE = 'here'
 
@@ -13,7 +13,7 @@ export function RunOn({ value, onChange, withFiles }: { value: string | null; on
   const chosen = items.find((c) => c.id === value)
   const name = chosen ? computerName(chosen) : t('computers.this')
   return (
-    <Menu onOpenChange={(open) => open && readComputers(true)}>
+    <Menu onOpenChange={(open) => open && readComputers(REOPEN_MS)}>
       <MenuTrigger asChild>
         <Button size="sm" variant={chosen ? 'accent' : 'ghost'} aria-label={t('computers.run_on_is', { name })} data-testid="run-on">
           <Monitor />

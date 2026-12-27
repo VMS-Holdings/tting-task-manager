@@ -5,7 +5,7 @@ import { call } from '../../api'
 import type { Computer } from '../../api-types'
 import { useT } from '../../i18n'
 import { Screen } from '../../parts/screen'
-import { computerName, platformName, readComputers, useComputers } from '../../shell/computers'
+import { computerName, platformName, readComputers, REOPEN_MS, useComputers } from '../../shell/computers'
 import { computerRoute, go, type ScreenProps } from '../../shell/nav'
 import { OnComputer, usePulse } from '../../shell/on-computer'
 import { AwayChat, AwayTask } from './AwayRoom'
@@ -20,12 +20,12 @@ const LIST_MAX = 640
 export function ComputersScreen({ route, active }: ScreenProps) {
   const t = useT()
   const { items, error, loaded } = useComputers()
-  usePulse(() => readComputers(true), FOLLOW_MS, active)
+  usePulse(() => readComputers(REOPEN_MS), FOLLOW_MS, active)
   const chosen = items.find((c) => c.id === route.key) ?? items.find((c) => c.online) ?? items[0]
   return (
     <Screen title={t('computers.title')}>
       {error ? (
-        <ErrorLine className="mx-4 mt-3" onRetry={() => readComputers(true)} retryLabel={t('common.retry')}>
+        <ErrorLine className="mx-4 mt-3" onRetry={() => readComputers()} retryLabel={t('common.retry')}>
           {error}
         </ErrorLine>
       ) : null}

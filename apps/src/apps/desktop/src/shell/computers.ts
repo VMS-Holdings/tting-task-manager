@@ -5,6 +5,8 @@ import { call, errorText, onServerEvent } from '../api'
 
 /** 이 안에 읽은 목록은 다시 읽지 않는다 */
 const FRESH_MS = 60_000
+/** 화면을 열거나 목록을 펼쳐 다시 읽을 때. 한꺼번에 부른 것은 한 번만 읽는다 */
+export const REOPEN_MS = 2000
 
 interface State {
   items: Computer[]
@@ -13,13 +15,16 @@ interface State {
 }
 let state: State = { items: [], error: null, loaded: false }
 let readAt = -Infinity
+let seq = 0
 let wired = false
 const subs = new Set<() => void>()
 
-export function readComputers(force = false): void {
-  if (!force && Date.now() - readAt < FRESH_MS) return
+export function readComputers(maxAgeMs = 0): void {
+  if (Date.now() - readAt < maxAgeMs) return
   readAt = Date.now()
+  const my = ++seq
   const set = (next: State) => {
+    if (my !== seq) return
     state = next
     subs.forEach((f) => f())
   }
@@ -34,10 +39,10 @@ function subscribe(f: () => void): () => void {
   if (!wired) {
     wired = true
     onServerEvent((e) => {
-      if (e.kind === 'changed' && e.data.scope === 'tting') readComputers(true)
+      if (e.kind === 'changed' && e.data.scope === 'tting') readComputers()
     })
-    window.addEventListener('focus', () => readComputers())
-    readComputers()
+    window.addEventListener('focus', () => readComputers(FRESH_MS))
+    readComputers(FRESH_MS)
   }
   return () => {
     subs.delete(f)
