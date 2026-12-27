@@ -7200,6 +7200,7 @@ dependencies = [
  "indexmap 2.15.0",
  "toml_datetime",
  "toml_parser",
+ "toml_writer",
  "winnow",
 ]
 
@@ -8422,6 +8423,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "toml",
+ "toml_edit",
  "tracing",
  "tting-task-manager-base",
  "tting-task-manager-config",

@@ -6,8 +6,8 @@ use super::toml_config::{self, McpView, SkillRule, SkillsView};
 use serde::Deserialize;
 
 use super::{
-    Agent, Checked, Found, Homes, McpAuthCli, McpCli, McpEntry, McpStatus, Provider, Scope, Source,
-    Transport, UserRoot, command_name, skill_dirs, url_host, user_skills,
+    Agent, Checked, Found, Homes, McpAuthCli, McpCli, McpEntry, McpFile, McpStatus, Provider,
+    Scope, Source, Transport, UserRoot, command_name, skill_dirs, url_host, user_skills,
 };
 use crate::usage::{self, LogSource};
 
@@ -86,6 +86,11 @@ impl Agent for Codex {
             files: log_files,
             parser: usage::codex::parser,
         }
+    }
+
+    // ChatGPT 데스크탑 앱과 CLI 가 같은 파일을 읽는다. https://developers.openai.com/codex/mcp
+    fn mcp_file(&self, h: &Homes) -> Option<McpFile> {
+        Some(McpFile::Toml(config(h)))
     }
 
     fn mcp_cli(&self) -> Option<McpCli> {

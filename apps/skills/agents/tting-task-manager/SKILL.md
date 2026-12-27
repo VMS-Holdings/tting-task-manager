@@ -6,7 +6,7 @@ description: Shows and records which skills and MCP servers were used, by day an
 
 tting-task-manager is a work app on this computer. It keeps a history of every skill and MCP server that AI agents use here, and the user's tasks, chats and Runs. You reach it through the MCP server `tting-task-manager-connect`.
 
-If the tools below are missing, tell the user to open tting-task-manager, go to Skills, and turn on the MCP for this app under "Install in CLIs". Do not edit settings files for them.
+If the tools below are missing, tell the user to open tting-task-manager, go to Skills, and turn on the MCP for this app under "Install in AI apps". Do not edit settings files for them.
 
 ## Show what was used
 

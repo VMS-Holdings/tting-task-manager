@@ -1,17 +1,23 @@
 //! `tting-task-manager mcp`: stdio 만 말하는 MCP 클라이언트를 앱 서버의 HTTP MCP 끝점에 잇는다.
 //! 한 줄 JSON-RPC 를 그대로 POST 하고 응답을 한 줄로 돌려준다. 알림(202)은 무응답.
 
+use std::time::Duration;
+
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
 
 /// 바깥 에이전트용 끝점 (`/mcp/connect`).
 pub(crate) const DEFAULT_PATH: &str = "/mcp/connect";
 const INTERNAL_ERROR: i64 = -32603;
+/// 로그인할 때 함께 켜지는 앱(Claude 데스크탑)이 우리보다 먼저 부른다. 첫 요청이 실패하면 그 앱은 다시 켤 때까지 붙지 않는다.
+pub(crate) const STARTUP_WAIT: Duration = Duration::from_secs(45);
+const RETRY_EVERY: Duration = Duration::from_millis(500);
 
 pub(crate) async fn bridge(
     url: &str,
     input: impl AsyncBufRead + Unpin,
     mut out: impl AsyncWrite + Unpin,
+    startup_wait: Duration,
 ) -> anyhow::Result<()> {
     // 대화 답을 기다리는 도구가 있어 시간 제한은 두지 않는다.
     let client = tting_task_manager_server_kit::loopback_client(None);
@@ -21,18 +27,31 @@ pub(crate) async fn bridge(
         if line.trim().is_empty() {
             continue;
         }
-        let id = serde_json::from_str::<Value>(&line)
-            .ok()
-            .and_then(|m| m.get("id").cloned());
-        let mut req = client
-            .post(url)
-            .header("content-type", "application/json")
-            .header("accept", tting_task_manager_mcp::ACCEPT)
-            .body(line);
-        if let Some(s) = &session {
-            req = req.header("mcp-session-id", s);
-        }
-        let reply = match req.send().await {
+        let message = serde_json::from_str::<Value>(&line).unwrap_or_default();
+        let id = message.get("id").cloned();
+        let patience = if message["method"] == "initialize" {
+            startup_wait
+        } else {
+            Duration::ZERO
+        };
+        let started = std::time::Instant::now();
+        let sent = loop {
+            let mut req = client
+                .post(url)
+                .header("content-type", "application/json")
+                .header("accept", tting_task_manager_mcp::ACCEPT)
+                .body(line.clone());
+            if let Some(s) = &session {
+                req = req.header("mcp-session-id", s);
+            }
+            match req.send().await {
+                Err(e) if e.is_connect() && started.elapsed() < patience => {
+                    tokio::time::sleep(RETRY_EVERY).await;
+                }
+                sent => break sent,
+            }
+        };
+        let reply = match sent {
             Ok(r) => {
                 if let Some(s) = r
                     .headers()
@@ -116,7 +135,9 @@ mod tests {
 
     async fn run(url: &str, input: &str) -> Vec<Value> {
         let mut out = Vec::new();
-        bridge(url, input.as_bytes(), &mut out).await.unwrap();
+        bridge(url, input.as_bytes(), &mut out, Duration::from_secs(5))
+            .await
+            .unwrap();
         String::from_utf8(out)
             .unwrap()
             .lines()
@@ -155,8 +176,12 @@ mod tests {
             r#"{"jsonrpc":"2.0","id":7,"method":"initialize","params":{}}"#,
         ]
         .join("\n");
-        let got = run(&format!("http://{addr}{DEFAULT_PATH}"), &input).await;
-        assert_eq!(got.len(), 1);
+        let mut out = Vec::new();
+        let url = format!("http://{addr}{DEFAULT_PATH}");
+        bridge(&url, input.as_bytes(), &mut out, Duration::ZERO)
+            .await
+            .unwrap();
+        let got: Vec<Value> = vec![serde_json::from_slice(&out).unwrap()];
         assert_eq!(got[0]["id"], 7);
         assert_eq!(got[0]["error"]["code"], INTERNAL_ERROR);
         assert!(
@@ -165,5 +190,21 @@ mod tests {
                 .unwrap()
                 .contains("app server is offline")
         );
+    }
+
+    #[tokio::test]
+    async fn the_first_request_waits_for_the_app_to_start() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        drop(l);
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(700)).await;
+            let l = tokio::net::TcpListener::bind(addr).await.unwrap();
+            let app = Router::new().route(DEFAULT_PATH, post(echo));
+            axum::serve(l, app).await.unwrap();
+        });
+        let input = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#;
+        let got = run(&format!("http://{addr}{DEFAULT_PATH}"), input).await;
+        assert_eq!(got[0]["result"]["method"], "initialize");
     }
 }

@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{
-    Agent, Found, Homes, McpCli, McpEntry, Provider, Scope, ServerCfg, Source, UserRoot,
+    Agent, Found, Homes, McpCli, McpEntry, McpFile, Provider, Scope, ServerCfg, Source, UserRoot,
     child_dirs, read_json, skill_dirs, user_skills,
 };
 use crate::usage::{self, LogSource};
@@ -139,6 +139,14 @@ impl Agent for Antigravity {
             files: log_files,
             parser: usage::agy::parser,
         }
+    }
+
+    // 앱 · IDE · CLI 가 같은 파일을 읽는다. https://antigravity.google/docs/mcp
+    fn mcp_file(&self, h: &Homes) -> Option<McpFile> {
+        Some(McpFile::Json(
+            config(h).join("mcp_config.json"),
+            "serverUrl",
+        ))
     }
 
     fn mcp_cli(&self) -> Option<McpCli> {

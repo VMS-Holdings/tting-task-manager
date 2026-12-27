@@ -160,6 +160,7 @@ async fn main() -> anyhow::Result<()> {
                 &url,
                 tokio::io::BufReader::new(tokio::io::stdin()),
                 tokio::io::stdout(),
+                mcp::STARTUP_WAIT,
             )
             .await?;
         }

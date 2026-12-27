@@ -329,6 +329,8 @@ const setupOf = (agent: AgentProvider, o: Partial<HubSetupAgent> = {}): HubSetup
 const SETUP: HubSetup = {
   mcp_name: 'tting-task-manager-connect',
   mcp_url: 'http://127.0.0.1:7990/mcp/connect',
+  mcp_command: '/Applications/tting-task-manager.app/Contents/MacOS/tting-task-manager mcp',
+  claude_desktop: { installed: true, mcp: 'absent' },
   skill_name: 'tting-task-manager',
   agents: [setupOf('claude'), setupOf('agy', { mcp: 'installed', skill: 'differs' }), setupOf('codex'), setupOf('grok'), setupOf('gemini', { mcp: 'unavailable' }), setupOf('cursor')],
 }
@@ -405,6 +407,11 @@ export default {
     return { items: all.slice(0, limit), more: all.length > limit }
   },
   'skillhub.setup': () => SETUP,
+  'skillhub.setup_desktop': ({ on }) => {
+    SETUP.claude_desktop.mcp = on ? 'installed' : 'absent'
+    changed('skillhub')
+    return SETUP
+  },
   'skillhub.setup_set': async ({ agent, part, on }) => {
     await wait(300)
     const a = SETUP.agents.find((x) => x.agent === agent)!

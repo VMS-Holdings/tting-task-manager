@@ -31,7 +31,7 @@ export interface Route {
   date?: string
   /** today: 보내기 전에 확인할 카카오톡 글 · tasks: 보기 · plugin: 플러그인 id · explorer: 폴더 id · 설정의 스킬: 연 스킬 · MCP 서버 */
   key?: string
-  /** help: 문서 id · 설정의 스킬: `usage` 면 사용 기록, `setup` 이면 「CLI 에 설치」 창 */
+  /** help: 문서 id · 설정의 스킬: `usage` 면 사용 기록, `setup` 이면 「AI 앱에 설치」 창 */
   doc?: string
   tab?: string
   /** rooms: 오른쪽 칸에 연 결과물 id (`preview.list` 의 id) */
@@ -142,7 +142,7 @@ export const BOARD_VIEW = 'window.board'
 /** 도구를 연결하는 설정 화면 */
 export const CONNECTIONS: Route = { screen: 'settings', tab: 'connections' }
 
-/** 설정 → 스킬의 「CLI 에 설치」 창 */
+/** 설정 → 스킬의 「AI 앱에 설치」 창 */
 export const CLI_SETUP: Route = { screen: 'settings', tab: 'skills', doc: 'setup' }
 
 /** 할 일로 가는 길은 이것 하나 */

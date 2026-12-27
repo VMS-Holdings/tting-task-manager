@@ -2,6 +2,10 @@
 
 use std::path::{Path, PathBuf};
 
+/// Windows MSIX 묶음 이름.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) const CLAUDE_PACKAGE: &str = "Claude_pzs8sxrjxfjjc";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DesktopApp {
     Claude,
@@ -39,7 +43,7 @@ fn places(app: DesktopApp, _home: Option<&Path>, local: Option<&Path>) -> Vec<Pa
     match app {
         DesktopApp::Claude => vec![
             local.join("AnthropicClaude").join("claude.exe"),
-            local.join("Packages").join("Claude_pzs8sxrjxfjjc"),
+            local.join("Packages").join(CLAUDE_PACKAGE),
         ],
         DesktopApp::Antigravity => vec![
             local

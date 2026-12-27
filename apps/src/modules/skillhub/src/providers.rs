@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::usage::LogSource;
 
 pub(crate) use claude::lifetime_counters;
-pub(crate) use cursor::{HOOKS_FILE, MCP_FILE};
+pub(crate) use cursor::HOOKS_FILE;
 
 /// 테스트 · 수동 확인이 실제 홈 대신 쓰는 폴더. 정해지면 실행 파일도 PATH 가 아니라 그 홈의 `.local/bin` 에서만 찾는다.
 pub use tting_task_manager_platform::AGENT_HOME_ENV;
@@ -103,6 +103,8 @@ pub struct Homes {
     pub codex: PathBuf,
     pub grok: PathBuf,
     pub cursor: PathBuf,
+    /// Claude 데스크탑 앱의 설정 폴더.
+    pub claude_desktop: Vec<PathBuf>,
     /// hook 이 사용을 적어 두는 폴더 (`~/.tting/usage`).
     pub inbox: PathBuf,
     look_on_path: bool,
@@ -116,6 +118,7 @@ impl Homes {
         }
         let mut h = Self::at(tting_task_manager_platform::user_home());
         h.look_on_path = true;
+        h.claude_desktop = tting_task_manager_platform::claude_desktop_dirs(None);
         let claude = tting_task_manager_platform::ClaudeHome::from_env();
         (h.claude, h.claude_json) = (claude.dir, claude.json);
         if let Some(dir) = var("CODEX_HOME") {
@@ -133,6 +136,7 @@ impl Homes {
             codex: home.join(".codex"),
             grok: home.join(".grok"),
             cursor: home.join(".cursor"),
+            claude_desktop: tting_task_manager_platform::claude_desktop_dirs(Some(&home)),
             inbox: home.join(".tting").join("usage"),
             home,
             look_on_path: false,
@@ -154,6 +158,14 @@ impl Homes {
                 .filter(|p| p.is_absolute());
         }
         Some(self.home.join(".local").join("bin").join(name)).filter(|p| p.is_file())
+    }
+
+    pub(crate) fn has_claude_desktop(&self) -> bool {
+        use tting_task_manager_platform::{DesktopApp, has_desktop_app};
+        if self.look_on_path {
+            return !self.claude_desktop.is_empty() && has_desktop_app(DesktopApp::Claude);
+        }
+        self.claude_desktop.iter().any(|d| d.is_dir())
     }
 
     pub(crate) fn has_bin(&self, name: &str) -> bool {
@@ -373,6 +385,14 @@ pub enum Recording {
     None,
 }
 
+/// MCP 서버를 적는 설정 파일.
+pub(crate) enum McpFile {
+    /// `mcpServers.<이름>.<칸>` 에 주소를 적는 JSON.
+    Json(PathBuf, &'static str),
+    /// `[mcp_servers.<이름>] url` 로 적는 TOML.
+    Toml(PathBuf),
+}
+
 /// 에이전트의 명령으로 MCP 서버를 사용자 설정에 넣고 빼는 인자. `{name}` · `{url}` 을 바꿔 넣는다.
 pub(crate) struct McpCli {
     pub bin: &'static str,
@@ -422,8 +442,12 @@ pub(crate) trait Agent: Sync {
     fn skills(&self, h: &Homes) -> Vec<Found>;
     fn mcp(&self, h: &Homes) -> Vec<McpEntry>;
     fn logs(&self) -> LogSource;
-    /// MCP 를 넣는 명령. 없으면 설정 파일에 직접 적는다.
+    /// MCP 를 넣는 명령. 없거나 실행 파일이 없으면 `mcp_file` 에 직접 적는다.
     fn mcp_cli(&self) -> Option<McpCli>;
+    /// CLI 없이도 등록할 수 있는 설정 파일. 데스크탑 앱이 CLI 와 같은 파일을 읽는 에이전트만 낸다.
+    fn mcp_file(&self, _: &Homes) -> Option<McpFile> {
+        None
+    }
     /// MCP 서버의 상태를 보고 로그인하는 명령. 없으면 설정 파일에서 읽은 것만 보인다.
     fn mcp_auth(&self) -> Option<McpAuthCli> {
         None

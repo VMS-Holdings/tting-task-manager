@@ -73,6 +73,6 @@ test('a folder for an AI agent is made, and the request to paste names it', asyn
   await make.click()
   await expect(page.getByTestId('data-prompt')).toContainText('into a tting-task-manager data folder at /Users/alex/from-jira')
   await expect(page.getByRole('button', { name: 'Copy' })).toBeEnabled()
-  await page.getByRole('button', { name: 'Install in CLIs' }).click()
+  await page.getByRole('button', { name: 'Install in AI apps' }).click()
   await expect(page).toHaveURL(/doc=setup/)
 })
