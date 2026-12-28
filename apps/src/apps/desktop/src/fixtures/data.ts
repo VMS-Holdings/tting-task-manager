@@ -96,6 +96,9 @@ function task(
   }
 }
 
+/** Slack 글에 들어가는 제목 (서버 `slack_title` 과 같다) */
+export const slackTitle = (i: Item) => (i.url ? `<${i.url}|${i.title}>` : i.title!)
+
 /** 할 일 (가변: 화면 동작이 바꾼다) */
 export const TASKS: Item[] = [
   task('T1001', 'Automate ad billing report — clean up daily aggregation query', 'in_progress', {

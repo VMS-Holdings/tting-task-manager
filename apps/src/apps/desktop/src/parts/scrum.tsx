@@ -2,9 +2,10 @@
 import { Button, CopyBlock } from '@tting-task-manager/ui'
 import { Copy, RefreshCw } from 'lucide-react'
 import * as React from 'react'
+import { openUrl } from '../api'
 import { useT } from '../i18n'
 import { act } from '../shell/data'
-import { copyText } from '../shell/clipboard'
+import { copyForSlack } from '../shell/clipboard'
 import { debounce } from '../shell/debounce'
 
 const SCRUM_SAVE_MS = 700
@@ -79,6 +80,7 @@ export function ScrumEditor({
         placeholder={empty}
         text={text}
         onTextChange={onChange}
+        onLink={(url) => void openUrl(url)}
         status={status === 'saving' || status === 'dirty' ? t('common.auto_saving') : status === 'saved' ? t('common.auto_saved') : null}
         actions={
           <>
@@ -88,7 +90,7 @@ export function ScrumEditor({
                 {t('today.scrum_make')}
               </Button>
             ) : null}
-            <Button size="sm" disabled={!text} onClick={() => void copyText(text)}>
+            <Button size="sm" disabled={!text} onClick={() => void copyForSlack(text)}>
               <Copy />
               {t('common.copy_for_slack')}
             </Button>
