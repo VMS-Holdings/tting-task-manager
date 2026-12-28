@@ -135,8 +135,9 @@ pub(crate) fn tools(ctx: Arc<Ctx>, reg: &mut ToolRegistry) -> AppResult<()> {
         "run_workspace",
         vec![
             req("run", string()),
-            req("project", string()),
-            req("branch", string()),
+            arg("project", string()),
+            arg("branch", string()),
+            arg("folder", string()),
         ],
         run_workspace,
     )?;
@@ -386,6 +387,10 @@ async fn run_plan(c: Arc<Ctx>, a: Value, tc: ToolCtx) -> AppResult<ToolOutput> {
     let project = optional_text(&a, "project");
     if let Some(r) = &project {
         rules::check_project(r)?;
+        let cfg = c.config();
+        if cfg.project(r).is_none() {
+            return Err(crate::workspace::unregistered(&cfg, r));
+        }
     }
     let pool = c.app_sqlite()?;
     let mut patch =
@@ -500,11 +505,23 @@ async fn run_workspace(c: Arc<Ctx>, a: Value, tc: ToolCtx) -> AppResult<ToolOutp
             "work over 60 minutes needs a ticket first (run_ticket)",
         ));
     }
-    let project = require_str(&a, "project")?;
-    let branch = require_str(&a, "branch")?;
-    let path =
-        crate::workspace::ensure_worktree(&c.paths, &c.config(), project, &run.id, branch).await?;
-    let branch = crate::workspace::use_branch(&path, branch).await;
+    let project = optional_text(&a, "project");
+    let (path, branch) = match (&project, optional_text(&a, "folder")) {
+        (Some(project), None) => {
+            let branch = require_str(&a, "branch")?;
+            let cfg = c.config();
+            let path =
+                crate::workspace::ensure_worktree(&c.paths, &cfg, project, &run.id, branch).await?;
+            let branch = crate::workspace::use_branch(&path, branch).await;
+            (path, branch)
+        }
+        (None, Some(folder)) => crate::workspace::outside_worktree(&folder).await?,
+        _ => {
+            return Err(AppError::invalid(
+                "pass either `project` with `branch`, or `folder`",
+            ));
+        }
+    };
     let path_s = path.to_string_lossy().to_string();
     let run = model::patch(
         c.app_sqlite()?,

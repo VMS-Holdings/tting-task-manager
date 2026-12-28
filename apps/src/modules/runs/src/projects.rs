@@ -101,14 +101,6 @@ fn checked(name: &str) -> AppResult<String> {
     }
 }
 
-fn unknown(project: &str) -> AppError {
-    AppError::not_found(format!("project is not in config.yml: {project}")).keyed(
-        "server.error.project_not_configured",
-        "project",
-        project,
-    )
-}
-
 fn save_workspaces(ctx: &Ctx, list: &[WorkspaceConfig]) -> AppResult<()> {
     tting_task_manager_config::edit_config_file(&ctx.paths, None, &[workspaces_op(list)])?;
     ctx.reload_config()?;
@@ -308,7 +300,9 @@ pub(crate) async fn create(ctx: &Arc<Ctx>, a: CreateArgs) -> AppResult<Value> {
 /// 설정에 있는 project 와 그 workspace 이름 · project 이름.
 fn known(cfg: &Config, project: &str) -> AppResult<(String, String)> {
     crate::rules::check_project(project)?;
-    let (w, p) = cfg.project(project).ok_or_else(|| unknown(project))?;
+    let (w, p) = cfg
+        .project(project)
+        .ok_or_else(|| workspace::unregistered(cfg, project))?;
     Ok((w.name.clone(), p.name.clone()))
 }
 
@@ -548,7 +542,7 @@ pub(crate) async fn place_of_ref(ctx: &Ctx, task: &str, run: Option<&str>) -> Ap
             "home"
         };
         place.project = run.project.clone();
-        place.path = PathBuf::from(cwd);
+        place.path = PathBuf::from(run.worktree.unwrap_or(cwd));
         place.branch = run.branch.clone();
         place.state = "ready".into();
         place.error = None;

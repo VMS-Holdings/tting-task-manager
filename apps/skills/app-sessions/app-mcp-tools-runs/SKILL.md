@@ -50,7 +50,7 @@ Estimated work time (minutes). Over 60 means create a ticket first.
 Step-by-step plan (short list).
 
 ## run_plan.args.project
-For code work, the target project (`'{workspace}/{project}'`).
+For code work, the target project (`'{workspace}/{project}'`). Only a project registered in this app; leave it out for any other repository.
 
 ## run_ticket
 Creates a Linear issue (goes through the external output queue and waits up to 45 seconds). If the task already has a ticket, returns that key instead of creating a new one. If it ends still pending, continue without a ticket and mention it in the result tool.
@@ -65,16 +65,19 @@ Issue title.
 Issue body (goal · scope · done state). Do not include secrets.
 
 ## run_workspace
-Gets a code working folder: leaves the project's `git/main` original untouched and creates a `git/runs/<run>` worktree based on `origin/<default branch>`. Works only for projects listed in `config.yml` `workspaces[].projects[]` that have git. If this Run already started in that worktree (its task has the project), returns the same folder and renames its branch to `branch`. Do every edit·command in the returned path, using absolute paths.
+Gets a code working folder: leaves the project's `git/main` original untouched and creates a `git/runs/<run>` worktree based on `origin/<default branch>`. Works only for projects registered in this app that have git. If this Run already started in that worktree (its task has the project), returns the same folder and renames its branch to `branch`. Do every edit·command in the returned path, using absolute paths. For a repository that is not registered, make a git worktree of its checkout yourself and pass it as `folder` instead of `project`: the folder and its branch go on this Run's record, and the app never deletes that folder.
 
 ## run_workspace.args.run
 This Run's id.
 
 ## run_workspace.args.project
-Target project (`'{workspace}/{project}'`, only ones with git).
+Target project (`'{workspace}/{project}'`, only registered ones with git). Not together with `folder`.
 
 ## run_workspace.args.branch
-New branch name (letters·digits·`._/-`, no `..`). e.g. `feat/ads-123-cache-ttl`.
+New branch name (letters·digits·`._/-`, no `..`). e.g. `feat/ads-123-cache-ttl`. Required with `project`; with `folder` the branch is read from the folder.
+
+## run_workspace.args.folder
+Absolute path of a git worktree you made for a repository that is not registered in this app. A checkout the user works in is refused.
 
 ## run_draft
 Submits a draft (document·reply·design preview) and waits for the user (waiting: draft). Does not send externally. When you receive comments, revise and call again.
