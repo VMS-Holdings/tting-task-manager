@@ -165,9 +165,14 @@ fn knows_when_another_program_is_in_front_and_clears_a_half_typed_line() {
         assert!(Instant::now() < end, "sleep never came to the front");
         std::thread::sleep(Duration::from_millis(20));
     }
-    pty.write("\x03");
+    // 프로그램이 앞에 서고 exec 하기 전에 온 ^C 는 버려진다
+    let end = Instant::now() + Duration::from_secs(5);
+    while !pty.at_prompt() {
+        assert!(Instant::now() < end, "sleep ignored every ^C");
+        pty.write("\x03");
+        std::thread::sleep(Duration::from_millis(200));
+    }
     s.until("ready> ");
-    assert!(pty.at_prompt());
     pty.close();
 }
 
