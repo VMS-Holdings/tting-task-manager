@@ -2,7 +2,7 @@
 import type { AgendaItem, DuplicateCheck, Item, ItemActivity, JudgedDuplicate, KnowledgeConflict, Run, Session, TaskDraft, TaskOrigin, TaskStatus } from '../api-types'
 import { connections } from './accounts'
 import { CLIS } from './clis'
-import { CONNECTIONS, day, EMPTY, findTask, iso, MEMOS, newId, PEOPLE, RUNS, SESSIONS, stopRun, TASKS, WAITING } from './data'
+import { CONNECTIONS, day, EMPTY, findTask, iso, MEMOS, newId, PEOPLE, RUNS, SESSIONS, slackTitle, stopRun, TASKS, WAITING } from './data'
 import { hasProject } from './system'
 import { receivedMail } from './mail'
 import { noteMadeTask, notePageOfTask, noteTaskRefs, noteTitle } from './note'
@@ -174,12 +174,12 @@ function scrumText(kind: 'morning' | 'evening'): string {
   if (kind === 'morning')
     return [
       '*Today*',
-      ...doing.map((t) => `• ${t.title} (in progress)`),
-      ...todo.slice(0, 3).map((t) => `• ${t.title}`),
+      ...doing.map((t) => `• ${slackTitle(t)} (in progress)`),
+      ...todo.slice(0, 3).map((t) => `• ${slackTitle(t)}`),
       '*Blockers*',
       '• Waiting on partner billing data',
     ].join('\n')
-  return ['*Done today*', ...done.map((t) => `• ${t.title}`), ...doing.map((t) => `• ${t.title} — still in progress`), '*Tomorrow*', ...todo.slice(0, 2).map((t) => `• ${t.title}`)].join('\n')
+  return ['*Done today*', ...done.map((t) => `• ${slackTitle(t)}`), ...doing.map((t) => `• ${slackTitle(t)} — still in progress`), '*Tomorrow*', ...todo.slice(0, 2).map((t) => `• ${slackTitle(t)}`)].join('\n')
 }
 
 /** 손으로 고친 스크럼: `<handle>:<kind>` → 글 */

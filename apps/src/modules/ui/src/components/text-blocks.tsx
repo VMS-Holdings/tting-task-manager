@@ -1,6 +1,7 @@
 // 글 부품: 고르기 칸 · 복사용 글 상자 · 점 목록 · 제자리 고치기.
 import * as React from 'react'
 import { cn } from '../lib/cn'
+import { slackPieces } from '../lib/slack-text'
 import { Dot, type Tone } from './basics'
 
 /** 둘 중 하나 고르기 (지식 충돌 등) */
@@ -38,26 +39,39 @@ export function ChoiceTile({
   )
 }
 
-/** 복사용 글 상자 (스크럼 · Slack 글). 줄바꿈 그대로 보이고, editable 이면 그 자리에서 고친다 */
-
-/** Slack 글(`*굵게*`)을 화면에서는 굵은 글자로 보여 준다. 복사하는 글은 그대로 둔다 */
-function SlackText({ text }: { text: string }) {
-  const parts = text.split(/(\*[^*\n]+\*)/g)
+/** Slack 글을 화면에 보인다: 굵은 글자, onLink 를 주면 링크도. 복사하는 글은 그대로 둔다 */
+export function SlackText({ text, onLink }: { text: string; onLink?: (url: string) => void }) {
   return (
     <>
-      {parts.map((p, i) =>
-        /^\*[^*\n]+\*$/.test(p) ? (
+      {slackPieces(text).map((p, i) => {
+        const inner =
+          p.url && onLink ? (
+            <a
+              href={p.url}
+              onClick={(e) => {
+                e.preventDefault()
+                onLink(p.url!)
+              }}
+              className="pointer-events-auto cursor-pointer underline decoration-accent underline-offset-4 hover:decoration-2"
+            >
+              {p.text}
+            </a>
+          ) : (
+            p.text
+          )
+        return p.bold ? (
           <strong key={i} className="font-semibold">
-            {p.slice(1, -1)}
+            {inner}
           </strong>
         ) : (
-          <React.Fragment key={i}>{p}</React.Fragment>
-        ),
-      )}
+          <React.Fragment key={i}>{inner}</React.Fragment>
+        )
+      })}
     </>
   )
 }
 
+/** 복사용 글 상자 (스크럼 · Slack 글). 줄바꿈 그대로 보이고, editable 이면 그 자리에서 고친다 */
 export function CopyBlock({
   text,
   empty,
@@ -69,6 +83,7 @@ export function CopyBlock({
   label,
   placeholder,
   status,
+  onLink,
 }: {
   text: string | null | undefined
   /** 글이 없을 때 */
@@ -84,6 +99,8 @@ export function CopyBlock({
   placeholder?: string
   /** 아래 띠 왼쪽 (저장됨 · 저장 중) */
   status?: React.ReactNode
+  /** 주면 글 속 링크가 눌린다 */
+  onLink?: (url: string) => void
 }) {
   const rows = Math.max(4, (text ?? '').split('\n').length + 1)
   const [editing, setEditing] = React.useState(false)
@@ -91,15 +108,14 @@ export function CopyBlock({
   return (
     <div className={cn('flex flex-col rounded-lg border border-line bg-panel', editable && 'focus-within:border-ring', className)}>
       {showPreview ? (
-        <button
-          type="button"
-          aria-label={label}
-          onClick={() => setEditing(true)}
-          className="cursor-text overflow-auto rounded-t-lg px-3 py-2.5 text-left text-sub whitespace-pre-wrap text-ink"
-          style={{ maxHeight }}
-        >
-          <SlackText text={text} />
-        </button>
+        <div className="overflow-auto rounded-t-lg" style={{ maxHeight }}>
+          <div className="relative px-3 py-2.5 text-sub whitespace-pre-wrap text-ink">
+            <button type="button" aria-label={label} onClick={() => setEditing(true)} className="absolute inset-0 cursor-text" />
+            <div className="pointer-events-none relative">
+              <SlackText text={text} onLink={onLink} />
+            </div>
+          </div>
+        </div>
       ) : editable ? (
         <textarea
           autoFocus={editing}
@@ -116,7 +132,7 @@ export function CopyBlock({
         />
       ) : text ? (
         <pre className="overflow-auto px-3 py-2.5 font-sans text-sub whitespace-pre-wrap text-ink" style={{ maxHeight }}>
-          <SlackText text={text} />
+          <SlackText text={text} onLink={onLink} />
         </pre>
       ) : (
         <div className="px-3 py-6 text-center text-sub text-ink2">{empty}</div>

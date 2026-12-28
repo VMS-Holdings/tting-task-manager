@@ -1,9 +1,10 @@
 // 정리: 할 일 · Run 기록으로 만든 주간 · 월간 · 분기 요약 (읽기 전용)
-import { BulletList, Button, Card, ErrorLine, IconButton, ScrollArea, Section, Segmented, SkeletonList } from '@tting-task-manager/ui'
+import { BulletList, Button, Card, ErrorLine, IconButton, ScrollArea, Section, Segmented, SkeletonList, SlackText } from '@tting-task-manager/ui'
 import { ChevronLeft, ChevronRight, Copy } from 'lucide-react'
 import * as React from 'react'
+import { openUrl } from '../../api'
 import { localDay, useT, ymd } from '../../i18n'
-import { copyText } from '../../shell/clipboard'
+import { copyForSlack } from '../../shell/clipboard'
 import { useLatest } from '../../shell/data'
 
 type Period = 'weekly' | 'monthly' | 'quarterly'
@@ -34,7 +35,7 @@ export function SummaryView({ date: initial, active }: { date: string | undefine
             <h2 className="text-title font-semibold tracking-tight text-ink">{t('note.summary')}</h2>
             <p className="mt-0.5 text-meta text-ink2">{t('note.summary_desc')}</p>
           </div>
-          <Button size="sm" onClick={() => notes.data && void copyText(notes.data.slack_text)} disabled={!notes.data}>
+          <Button size="sm" onClick={() => notes.data && void copyForSlack(notes.data.slack_text)} disabled={!notes.data}>
             <Copy />
             {t('common.copy_for_slack')}
           </Button>
@@ -75,7 +76,7 @@ export function SummaryView({ date: initial, active }: { date: string | undefine
             <div className="flex flex-col gap-5 px-5 py-4">
               {notes.data.sections.map((s) => (
                 <Section key={s.heading} title={s.heading} count={s.lines.length}>
-                  {s.lines.length ? <BulletList lines={s.lines} /> : <div className="text-sub text-ink2">{t('common.none')}</div>}
+                  {s.lines.length ? <BulletList lines={s.lines.map((l) => <SlackText text={l} onLink={(url) => void openUrl(url)} />)} /> : <div className="text-sub text-ink2">{t('common.none')}</div>}
                 </Section>
               ))}
             </div>

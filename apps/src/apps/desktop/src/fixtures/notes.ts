@@ -1,6 +1,6 @@
 // app.search · app.notes · app.timeline 고정 자료
 import type { NotesResult, SearchHit, SearchSection, TimelineEntry } from '../api-types'
-import { day, MEMOS, NOW, RUNS, SESSIONS, TASKS, WAITING, workspaceOf } from './data'
+import { day, MEMOS, NOW, RUNS, SESSIONS, slackTitle, TASKS, WAITING, workspaceOf } from './data'
 import { searchPages } from './note'
 import type { Handlers } from './types'
 
@@ -44,8 +44,8 @@ function notes(period: 'weekly' | 'monthly' | 'quarterly', date?: string): Notes
       : period === 'monthly'
         ? `${d.toLocaleString('en-US', { month: 'long' })} ${d.getFullYear()}`
         : `Q${Math.floor(d.getMonth() / 3) + 1} ${d.getFullYear()}`
-  const done = TASKS.filter((t) => t.status === 'done').map((t) => t.title!)
-  const doing = TASKS.filter((t) => t.status === 'in_progress' || t.status === 'in_review').map((t) => t.title!)
+  const done = TASKS.filter((t) => t.status === 'done').map(slackTitle)
+  const doing = TASKS.filter((t) => t.status === 'in_progress' || t.status === 'in_review').map(slackTitle)
   const mult = period === 'weekly' ? 1 : period === 'monthly' ? 4 : 12
   const sections = [
     { heading: 'Done', lines: done.concat(period === 'weekly' ? [] : ['Closed September ad spend billing', 'Reviewed agency contract renewal']) },
