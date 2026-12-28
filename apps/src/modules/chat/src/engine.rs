@@ -139,6 +139,10 @@ struct RunState {
     #[serde(skip)]
     waiters: HashMap<u64, oneshot::Sender<Result<Value, Value>>>,
     prompt_id: Option<u64>,
+    /// 허락하지 않은 도구 호출 뒤로 모델이 아직 말하지 않았다 (Antigravity)
+    denied: bool,
+    /// 한 턴에 `session/prompt` 를 두 번 보냈을 때 앞의 것이 쓴 토큰
+    spent_before: Spent,
     acp_session: Option<String>,
     /// agy 가 그림을 받는다 (`initialize` 의 `promptCapabilities.image`)
     acp_images: bool,
@@ -154,6 +158,23 @@ struct RunState {
     /// 프로세스가 스스로 끝났을 때의 까닭(종료 코드). 끝내라고 해서 끝났으면 없다.
     #[serde(skip)]
     exit: Option<String>,
+}
+
+impl RunState {
+    fn add_text(&mut self, text: &str) {
+        self.turn_text.push_str(text);
+        self.draft.push_str(text);
+        self.denied &= text.trim().is_empty();
+    }
+
+    /// 끝난 `session/prompt` 에 이어 같은 턴에서 하나 더 보냈다.
+    fn ask_again(&mut self, id: u64, spent: Spent) {
+        self.busy = true;
+        self.denied = false;
+        self.next_id = self.next_id.max(id);
+        self.prompt_id = Some(id);
+        self.spent_before = spent;
+    }
 }
 
 pub struct Running {
@@ -196,6 +217,14 @@ impl Running {
     /// 승인 요청 등 CLI 가 물은 것에 답한다.
     fn answer(&self, id: &str, line: String) {
         self.write(line, json!({"answer": id}));
+    }
+    fn answer_acp(&self, st: &mut RunState, id: &Value, options: &Value, allow: bool) {
+        st.denied |= !allow;
+        let option = acp::permission_option(options, allow);
+        self.write(
+            acp::respond(id, acp::permission_result(option)),
+            json!({"answer": acp::id_text(id), "denied": !allow}),
+        );
     }
     fn kill(self: &Arc<Self>, why: Why) {
         let loses_cost = tting_task_manager_platform::KILL_IS_ABRUPT
@@ -855,6 +884,7 @@ impl ChatEngine {
         st.turn_text.clear();
         st.draft.clear();
         st.draft_saved = None;
+        st.denied = false;
         match r.engine {
             Engine::Claude => r.write(
                 claude::user_line(&prompt.text, &prompt.images),
@@ -1421,8 +1451,7 @@ impl ChatEngine {
     async fn on_text(&self, r: &Arc<Running>, text: String) -> AppResult<()> {
         let draft = {
             let mut st = r.st.lock().expect("st lock");
-            st.turn_text.push_str(&text);
-            st.draft.push_str(&text);
+            st.add_text(&text);
             let due = st.draft_saved.is_none_or(|t| t.elapsed() >= DRAFT_EVERY);
             due.then(|| {
                 st.draft_saved = Some(Instant::now());
@@ -1668,6 +1697,12 @@ impl ChatEngine {
                         None => Ok(result.unwrap_or(Value::Null)),
                     });
                 } else if is_prompt {
+                    let spent = result
+                        .as_ref()
+                        .map_or_else(Spent::default, |v| Spent::of_acp(&v["usage"]));
+                    if error.is_none() && self.ask_after_denial(r, n, spent) {
+                        return Ok(());
+                    }
                     let text = r.st.lock().expect("st lock").turn_text.clone();
                     self.keep_written(r).await?;
                     let (is_error, subtype) = match (&error, &result) {
@@ -1688,11 +1723,16 @@ impl ChatEngine {
                     } else {
                         text
                     };
-                    let spent = result
-                        .as_ref()
-                        .map_or_else(Spent::default, |v| Spent::of_acp(&v["usage"]));
-                    self.finish_turn(r, shown, Cost::default(), spent, is_error, subtype)
-                        .await?;
+                    let before = std::mem::take(&mut r.st.lock().expect("st lock").spent_before);
+                    self.finish_turn(
+                        r,
+                        shown,
+                        Cost::default(),
+                        before.plus(spent),
+                        is_error,
+                        subtype,
+                    )
+                    .await?;
                 }
             }
             AcpIn::Context { used, size } => {
@@ -1727,32 +1767,59 @@ impl ChatEngine {
                 input,
                 title,
                 options,
-            } => {
-                let rid = acp::id_text(&id);
-                let respond = |allow| {
-                    let option = acp::permission_option(&options, allow);
-                    acp::respond(&id, acp::permission_result(option))
-                };
-                match self.gate(r, &tool, &input).await {
-                    Gate::Ask(card) => {
-                        let a = PendingApproval {
-                            request_id: rid,
-                            tool,
-                            input,
-                            description: title,
-                            card,
-                        };
-                        self.ask_person(r, Pending::Acp { id, options }, a).await;
-                    }
-                    g => r.answer(&rid, respond(matches!(g, Gate::Pass))),
+            } => match self.gate(r, &tool, &input).await {
+                Gate::Ask(card) => {
+                    let a = PendingApproval {
+                        request_id: acp::id_text(&id),
+                        tool,
+                        input,
+                        description: title,
+                        card,
+                    };
+                    self.ask_person(r, Pending::Acp { id, options }, a).await;
                 }
-            }
+                g => {
+                    let mut st = r.st.lock().expect("st lock");
+                    r.answer_acp(&mut st, &id, &options, matches!(g, Gate::Pass));
+                }
+            },
             AcpIn::OtherRequest { id, method } => {
                 let why = format!("unsupported request: {method}");
                 r.answer(&acp::id_text(&id), acp::respond_error(&id, -32601, &why));
             }
         }
         Ok(())
+    }
+
+    /// agy(1.6.4)는 허락하지 않은 도구에서 모델에 말할 차례를 주지 않고 턴을 끝낸다. 같은 턴 안에서 한 번 더 말을 건다.
+    fn ask_after_denial(&self, r: &Arc<Running>, ended: u64, spent: Spent) -> bool {
+        if !r.st.lock().expect("st lock").denied {
+            return false;
+        }
+        let said = self.ctx.skills.get().render(
+            "delegated-runs/session-tool-denied",
+            "message",
+            &tting_task_manager_skills::slots! {"language" => self.ctx.lang_label()},
+        );
+        let said = match said {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::warn!(session = %r.session_id, error = %e, "session-tool-denied skill missing");
+                return false;
+            }
+        };
+        let mut st = r.st.lock().expect("st lock");
+        if st.cut || st.tripped {
+            return false;
+        }
+        let spent = st.spent_before.plus(spent);
+        let id = st.next_id + 1;
+        let tag = json!({"id": id, "after": ended, "spent": spent});
+        st.ask_again(id, spent);
+        let sid = st.acp_session.clone().unwrap_or_default();
+        let params = acp::prompt_params(&sid, &said, &[]);
+        r.write(acp::request(id, "session/prompt", params), tag);
+        true
     }
 
     /// 그 사이 같은 폴더에서 다른 대화도 명령을 돌렸으면 누가 만든 파일인지 알 수 없다.
@@ -1903,14 +1970,13 @@ impl ChatEngine {
             if allow {
                 self.let_through(session_id, asked);
             }
-            let line = match pending {
-                Pending::Claude { input } => claude::permission_response(request_id, allow, &input),
-                Pending::Acp { id, options } => {
-                    let option = acp::permission_option(&options, allow);
-                    acp::respond(&id, acp::permission_result(option))
-                }
-            };
-            r.answer(request_id, line);
+            match pending {
+                Pending::Claude { input } => r.answer(
+                    request_id,
+                    claude::permission_response(request_id, allow, &input),
+                ),
+                Pending::Acp { id, options } => r.answer_acp(&mut st, &id, &options, allow),
+            }
         }
         self.ctx
             .events
