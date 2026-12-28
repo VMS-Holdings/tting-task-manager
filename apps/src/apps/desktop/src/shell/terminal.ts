@@ -98,14 +98,15 @@ async function send(data: string): Promise<void> {
 }
 
 function colors(): ITheme {
-  const c = readTokenColors(['bg', 'ink', 'ink2', 'muted', 'accent-soft'])
+  const c = readTokenColors(['bg', 'ink', 'ink2', 'muted', 'selection'])
   const ansi = readTokenColors(ANSI_TOKENS.map((n) => `ansi-${n}` as const))
   const theme: ITheme = {
     background: c.bg,
     foreground: c.ink,
     cursor: c.ink,
     cursorAccent: c.bg,
-    selectionBackground: c['accent-soft'],
+    selectionBackground: c.selection,
+    selectionForeground: c.ink,
     black: c.muted,
     white: c.ink,
     brightBlack: c.ink2,

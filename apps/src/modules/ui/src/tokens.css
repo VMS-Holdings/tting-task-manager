@@ -18,6 +18,8 @@
   --selected: color-mix(in oklab, var(--ink) 6%, transparent);
   --accent: #f54900;
   --accent-soft: color-mix(in oklab, var(--accent) 15%, var(--bg));
+  /* 끌어서 고른 글. 이미지 위에는 덮여 그려지므로 비쳐야 한다 */
+  --selection: rgba(245, 73, 0, 0.3);
   --danger: #e7000b;
   --warn: #906d00;
   --ok: #00c950;
@@ -63,6 +65,7 @@
   --selected: color-mix(in oklab, var(--ink) 10%, transparent);
   --accent: #e07850;
   --accent-soft: color-mix(in oklab, var(--accent) 15%, var(--bg));
+  --selection: rgba(224, 120, 80, 0.5);
   --danger: #cc4444;
   --warn: #e5c07b;
   --ok: #00c950;
