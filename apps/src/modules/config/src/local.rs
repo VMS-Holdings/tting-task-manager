@@ -75,6 +75,14 @@ impl Config {
             })
             .collect()
     }
+
+    /// 에이전트에게 보이는 project 목록. 하나도 없으면 `none`.
+    pub fn project_list(&self) -> String {
+        match self.project_refs() {
+            refs if refs.is_empty() => "none".into(),
+            refs => refs.join(", "),
+        }
+    }
 }
 
 pub const NAME_MAX_CHARS: usize = 64;

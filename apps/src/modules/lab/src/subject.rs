@@ -272,7 +272,7 @@ impl Subject {
             "ref" => "#sample",
             "run" => "sample",
             "workspace" => ctx.paths.workspaces_root().to_string_lossy().to_string(),
-            "projects" => cfg.project_refs().join(", "),
+            "projects" => cfg.project_list(),
             "skill_dir" => dir.unwrap_or_default(),
             "roles" => skills.role_choices(&cfg.role_offers()),
             "skills" => match &self.what {

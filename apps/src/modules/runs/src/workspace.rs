@@ -80,6 +80,28 @@ pub(crate) async fn use_branch(worktree: &Path, branch: &str) -> String {
     }
 }
 
+pub(crate) fn unregistered(cfg: &Config, project: &str) -> AppError {
+    let e = AppError::not_found(format!(
+        "project is not registered in this app: {project}. Registered projects: {}. The user adds one as a new project in the Explorer, or asks for `edit_workspace` with `create_project`. Code outside these projects: make a git worktree of its checkout and pass it to `run_workspace` as `folder`, without a project",
+        cfg.project_list()
+    ));
+    keyed(e, "server.error.project_not_configured", project)
+}
+
+/// 앱 밖에 Run 이 만든 worktree 와 그 브랜치. 사용자가 쓰는 체크아웃(`.git` 이 폴더)은 받지 않는다.
+pub(crate) async fn outside_worktree(folder: &str) -> AppResult<(PathBuf, String)> {
+    let path = PathBuf::from(folder);
+    if !path.is_absolute() || !path.join(".git").is_file() {
+        return Err(AppError::invalid(format!(
+            "`folder` must be the absolute path of a git worktree you made (`git worktree add`), not a checkout: {folder}"
+        )));
+    }
+    let branch = current_branch(&path)
+        .await
+        .ok_or_else(|| AppError::invalid(format!("the worktree is not on a branch: {folder}")))?;
+    Ok((path, branch))
+}
+
 /// Run 의 worktree 를 만들거나(이미 있으면 그대로) 경로를 돌려준다. `git/main` 은 고치지 않는다.
 pub(crate) async fn ensure_worktree(
     paths: &Paths,
@@ -90,13 +112,9 @@ pub(crate) async fn ensure_worktree(
 ) -> AppResult<PathBuf> {
     crate::rules::check_project(project)?;
     crate::rules::check_branch(branch)?;
-    let (w, p) = cfg.project(project).ok_or_else(|| {
-        keyed(
-            AppError::forbidden(format!("project is not in config.yml: {project}")),
-            "server.error.project_not_configured",
-            project,
-        )
-    })?;
+    let (w, p) = cfg
+        .project(project)
+        .ok_or_else(|| unregistered(cfg, project))?;
     let main = paths.project_git_main(&w.name, &p.name);
     if !main.join(".git").exists() {
         let has_url = p.git.as_ref().is_some_and(|g| !g.url.trim().is_empty());

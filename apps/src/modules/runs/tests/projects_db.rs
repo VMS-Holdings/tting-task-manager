@@ -692,3 +692,93 @@ async fn the_unnamed_default_workspace_keeps_its_tasks_when_another_is_made_or_i
     let _ = &e.fake;
     let _ = &e.reg;
 }
+
+/// #421: 등록한 project 가 없는 코드 Run. 지은 이름은 거절하면서 할 일을 알려 주고, 앱 밖에 만든 worktree 는 기록만 하고 지우지 않는다.
+#[tokio::test]
+async fn code_outside_the_registered_projects_is_worked_in_a_recorded_folder() {
+    let e = env().await;
+    let db = e.ctx.app_sqlite().unwrap();
+    let t = task(&e, "연결 풀 타임아웃", None).await;
+    let (run, cwd) = started(&e, &t).await;
+    let rules = tting_task_manager_runs::service::run_rules(&e.ctx, &run).unwrap();
+    assert!(rules.contains("are none, and you edit only"), "{rules}");
+
+    let tc = ToolCtx {
+        session_id: run.session_id.clone(),
+        ..Default::default()
+    };
+    let call = |name: &'static str, mut args: Value| {
+        args["run"] = json!(run.id);
+        e.reg.call(name, args, tc.clone())
+    };
+    let plan = |project: Option<&str>| json!({"kind": "code", "estimate_minutes": 10, "plan": "1. 고친다", "project": project});
+    for refused in [
+        call("run_plan", plan(Some("acme/ledger-sync"))).await,
+        call(
+            "run_workspace",
+            json!({"project": "acme/ledger-sync", "branch": "fix/pool"}),
+        )
+        .await,
+    ] {
+        let err = refused.map(|o| o.result).unwrap_err();
+        assert_eq!(err.key(), Some("server.error.project_not_configured"));
+        let said = err.to_string();
+        for part in [
+            "Registered projects: none",
+            "new project in the Explorer",
+            "`folder`",
+        ] {
+            assert!(said.contains(part), "{said}");
+        }
+    }
+    let saved = model::get(db, &run.id).await.unwrap();
+    assert_eq!((saved.project, saved.state.as_str()), (None, "planning"));
+    call("run_plan", plan(None)).await.unwrap();
+
+    let outside = tempfile::tempdir().unwrap();
+    let bare = bare_repo(outside.path());
+    let checkout = outside.path().join("ledger-sync");
+    let made = outside.path().join("ledger-sync-fix-pool");
+    let (made_s, checkout_s) = (made.to_string_lossy(), checkout.to_string_lossy());
+    git(
+        outside.path(),
+        &["clone", "-q", &bare.to_string_lossy(), &checkout_s],
+    );
+    git(
+        &checkout,
+        &["worktree", "add", "-q", "-b", "fix/pool", &made_s],
+    );
+    for bad in [
+        json!({"folder": checkout_s}),
+        json!({"folder": "ledger-sync-fix-pool"}),
+        json!({"folder": made_s, "project": "acme/ledger-sync"}),
+        json!({}),
+    ] {
+        assert!(call("run_workspace", bad.clone()).await.is_err(), "{bad}");
+    }
+    let w = call("run_workspace", json!({"folder": made_s}))
+        .await
+        .unwrap()
+        .result;
+    assert_eq!(w["branch"], "fix/pool");
+    let place = ok(
+        &e,
+        "runs.place",
+        json!({"task": format!("#{t}"), "run": run.id}),
+    )
+    .await;
+    assert_eq!(place["path"], made_s.as_ref());
+    assert_eq!(
+        (&place["kind"], &place["branch"]),
+        (&json!("git"), &json!("fix/pool"))
+    );
+    assert_ne!(cwd, made);
+
+    let pr = json!({"pr_url": "https://github.com/o/r/pull/7", "summary": "타임아웃을 늘림"});
+    call("run_pr", pr).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let done = model::get(db, &run.id).await.unwrap();
+    assert_eq!(done.state, "done");
+    assert_eq!(done.worktree.as_deref(), Some(made_s.as_ref()));
+    assert!(made.join("README.md").exists());
+}
