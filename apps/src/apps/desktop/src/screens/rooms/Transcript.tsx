@@ -14,8 +14,11 @@ import { useAct, useLatest } from '../../shell/data'
 import { useOnComputer } from '../../shell/on-computer'
 import { approvalView } from './approval'
 import { autoOf, type Block, blocksOf, cardSlots, type Made } from './blocks'
+import { ProgressGap, ProgressLine } from './ProgressLine'
 import { stepOf, traceView } from './steps'
 import { useWrittenFiles } from './written-files'
+
+const NONE: Approval[] = []
 
 /** 부모 단계 id → 자식 단계 */
 function childrenOf(lines: Message[]): Map<string, Message[]> {
@@ -90,6 +93,8 @@ export function Transcript<T extends Made>({
   messages,
   live,
   busy,
+  since = null,
+  queued,
   running,
   approvals,
   highlightSeq,
@@ -110,6 +115,8 @@ export function Transcript<T extends Made>({
   messages: Message[]
   live?: string
   busy?: boolean
+  since?: number | null
+  queued?: number[]
   highlightSeq?: number
   onAnswered?: () => void
   outputs?: T[]
@@ -151,6 +158,9 @@ export function Transcript<T extends Made>({
   const kept = useLatest('files.list', { session }, { skip: !withFiles || away, scopes: ['files', 'chat'] }).data
   const have = React.useMemo(() => (kept ? new Set(kept.items.map((f) => f.id)) : null), [kept])
   const hlRef = React.useRef<HTMLDivElement>(null)
+  /** 보는 동안 답한 대화 */
+  const answered = React.useRef<string | null>(null)
+  if (busy) answered.current = session
   // 찾아온 말이 그려질 때 한 번만 간다: 새 줄이 올 때마다 가면 읽던 자리를 잃는다
   const found = highlightSeq !== undefined && messages.some((m) => m.seq === highlightSeq)
   React.useEffect(() => {
@@ -201,7 +211,7 @@ export function Transcript<T extends Made>({
             <ChatMessage
               role={m.role === 'user' ? 'user' : 'assistant'}
               author={auto === 'delegate' ? t('chat.auto_delegate') : m.role === 'user' ? t('chat.me') : answeredBy}
-              time={hhmm(m.at)}
+              time={queued?.includes(m.seq) ? `${hhmm(m.at)} · ${t('chat.queued')}` : hhmm(m.at)}
               highlighted={hl}
             >
               {m.role === 'user' ? (
@@ -253,12 +263,8 @@ export function Transcript<T extends Made>({
         <ChatMessage role="assistant" author={answeredBy}>
           <Markdown compact>{live}</Markdown>
         </ChatMessage>
-      ) : busy ? (
-        <div className="flex items-center gap-2 px-1 text-meta text-ink2">
-          <Spinner className="size-3.5" label={t('chat.thinking')} />
-          {t('chat.thinking')}
-        </div>
       ) : null}
+      {busy ? <ProgressLine messages={messages} since={since} live={live ?? ''} approvals={approvals ?? NONE} /> : answered.current === session ? <ProgressGap /> : null}
     </div>
   )
 }

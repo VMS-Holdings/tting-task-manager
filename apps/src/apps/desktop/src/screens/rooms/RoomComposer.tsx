@@ -106,7 +106,7 @@ export function RoomComposer({
         onChange={setText}
         onSubmit={() => void submit()}
         onStop={stop}
-        busy={view.busy}
+        busy={view.busy || view.running}
         disabled={sent !== null}
         placeholder={placeholder}
         labels={{ send: t('chat.send'), stop: t('chat.stop'), drop: t('shell.float_drop') }}

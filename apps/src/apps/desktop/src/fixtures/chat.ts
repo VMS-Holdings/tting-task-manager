@@ -3,7 +3,7 @@ import { emitLocal } from '../api'
 import type { AgentsOverview, CliInstall, Effort, RoomKind, Session, WorkArea } from '../api-types'
 import { joinModel } from '../parts/models'
 import { withDelegated } from '../screens/rooms/room-list'
-import { APPROVALS, MESSAGES, push, simulateReply, toolMeta, UNSEEN, WRITTEN } from './chat-data'
+import { ANSWERING, APPROVALS, MESSAGES, push, simulateReply, stopReply, toolMeta, UNSEEN, WRITTEN } from './chat-data'
 import { cliOf, CLIS, signIn } from './clis'
 import { day, EMPTY, iso, newId, NO_CLI, NO_MODEL, SESSIONS, taskOf, workspaceOf } from './data'
 import { sendFiles } from './files'
@@ -187,7 +187,11 @@ export default {
       return file ? [{ seq, path, file }] : []
     }),
   }),
-  'chat.room': ({ session: id }) => ({ ...session(id), ...taskOf(session(id).task_id), approvals: APPROVALS.get(id) ?? [], unread: UNSEEN.has(id) }),
+  'chat.room': ({ session: id }) => {
+    const now = ANSWERING.get(id)
+    const turn = now ? { since: now.since, queued: now.queue.map((q) => q.seq) } : null
+    return { ...session(id), ...taskOf(session(id).task_id), busy: !!now, turn, approvals: APPROVALS.get(id) ?? [], unread: UNSEEN.has(id) }
+  },
   'chat.create': createRoom,
   'chat.error_help': ({ text, failures }) => ({
     session: createRoom({}),
@@ -216,7 +220,10 @@ export default {
     simulateReply(id, REPLIES[replyN++ % REPLIES.length]!)
     return { ok: true }
   },
-  'chat.stop': () => ({ ok: true }),
+  'chat.stop': ({ session: id }) => {
+    stopReply(id)
+    return { ok: true }
+  },
   'chat.approve': ({ session: id, request_id, allow }) => {
     const left = APPROVALS.get(id) ?? []
     if (!left.some((a) => a.request_id === request_id)) throw new FixtureError('not_found', `approval request ${request_id}`)

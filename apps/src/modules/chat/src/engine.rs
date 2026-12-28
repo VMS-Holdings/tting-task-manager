@@ -262,6 +262,11 @@ impl Running {
         let st = self.st.lock().expect("st lock");
         st.busy || st.background > 0
     }
+    /// 답하는 중이면 차례를 기다리는 말의 순번들. 뒤에서 도는 명령만 남았으면 `None`.
+    pub(crate) fn queued(&self) -> Option<Vec<i64>> {
+        let st = self.st.lock().expect("st lock");
+        (st.busy || st.background == 0).then(|| st.queue.iter().map(|p| p.seq).collect())
+    }
     fn touch(&self) {
         self.st.lock().expect("st lock").last = Some(Instant::now());
     }
@@ -1913,6 +1918,7 @@ impl ChatEngine {
         if let Some(n) = next {
             store::begin_turn(self.ctx.app_sqlite()?, &r.session_id, n.seq).await?;
             self.dispatch(r, n);
+            self.ctx.events.changed("chat");
         } else if !continues {
             crate::delegate::on_turn_end(&self.ctx, &r.session_id);
         }

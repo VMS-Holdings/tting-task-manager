@@ -75,7 +75,7 @@ function liveRows(workspace: string | undefined): LiveRow[] {
 
 /** 지금 답하고 있는 방의 대화 (서버 live.rs 의 chatting) */
 const chatting = (workspace: string | undefined): LiveRow[] =>
-  [...ANSWERING].flatMap((sid) => {
+  [...ANSWERING.keys()].flatMap((sid) => {
     const s = SESSIONS.find((x) => x.id === sid)
     if (!s || s.kind === 'run' || APPROVALS.get(sid)?.length || (workspace && workspaceOf(s.task_id) !== workspace)) return []
     return [{ ref: s.task_ref ?? null, title: (s.task_id && findTask(s.task_id)?.title) || s.title, project: null, kind: 'working' as const, at: s.last_at, since: s.last_at, model: s.model, run: null, session: sid, approval: null }]

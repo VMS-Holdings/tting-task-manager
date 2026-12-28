@@ -15,6 +15,7 @@ const AWAY_RELOAD_DELAY_MS = 200
 const AWAY_RELOAD_GAP_MS = 2000
 /** 다른 컴퓨터가 한 번에 주는 가장 많은 줄 수 */
 const AWAY_PAGE = 50
+const NONE: number[] = []
 
 export interface SessionView {
   messages: Message[]
@@ -25,6 +26,10 @@ export interface SessionView {
   failure: string | null
   /** 다시 열었을 때도 아는, 서버가 본 실행 중 */
   running: boolean
+  /** 지금 답을 시작한 때. 답하는 중이 아니거나 모르면 null */
+  since: number | null
+  /** 앞 답이 끝나기를 기다리는 말의 순번 */
+  queued: number[]
   approvals: Approval[]
   /** 대화의 모델 · 턴 수 */
   session: Session | undefined
@@ -47,7 +52,9 @@ export function useSession(session: string | null | undefined, active: boolean):
   const [flow, setFlow] = React.useState(NO_FLOW)
   const records = React.useRef(q.data)
   records.current = q.data
-  const [busy, setBusy] = React.useState(false)
+  const [began, setBegan] = React.useState<number | null>(null)
+  const busy = began !== null
+  const setBusy = React.useCallback((on: boolean) => setBegan((at) => (on ? (at ?? Date.now()) : null)), [])
   const [failure, setFailure] = React.useState<string | null>(null)
   const reloadRef = React.useRef(q.reload)
   reloadRef.current = q.reload
@@ -62,10 +69,11 @@ export function useSession(session: string | null | undefined, active: boolean):
     setBusy(false)
     setFailure(null)
     return () => soon.cancel()
-  }, [session, soon])
+  }, [session, soon, setBusy])
 
   useChatEvents(session, (c) => {
-    if (c.type === 'approval' || c.type === 'approval_answered' || c.type === 'done' || c.type === 'closed') room.reload()
+    if (c.type === 'closed' || c.type === 'error' || (c.type === 'done' && !c.continues)) room.set((r) => r && { ...r, busy: false, turn: null })
+    if (c.type === 'approval' || c.type === 'approval_answered' || c.type === 'done' || c.type === 'closed' || c.type === 'error') room.reload()
     if (c.type === 'error') setFailure(c.message)
     if (c.type === 'turn' || c.type === 'tool') setFailure(null)
     if (c.type === 'text') {
@@ -107,7 +115,9 @@ export function useSession(session: string | null | undefined, active: boolean):
 
   const own = room.data?.id === session ? room.data : undefined
   const live = React.useMemo(() => flowShown(flow, q.data, flowWritten(flow, messages)), [flow, q.data, messages])
-  return { messages, live, busy, running: !!own?.busy, approvals: own?.approvals ?? [], session: own, failure, setBusy, loading: q.loading && !q.data, error: q.error, reload: q.reload, older: more ? older : undefined }
+  const turn = own?.turn
+  const since = turn ? Date.parse(turn.since) : began
+  return { messages, live, busy, running: !!own?.busy || !!turn, since, queued: turn?.queued ?? NONE, approvals: own?.approvals ?? [], session: own, failure, setBusy, loading: q.loading && !q.data, error: q.error, reload: q.reload, older: more ? older : undefined }
 }
 
 /** 이 대화를 떠 있는 입력의 「보낼 곳」으로 알린다 (일반 대화). 대화 탭 작업대는 칸 아래 입력(RoomComposer)을 쓴다 */
@@ -122,5 +132,5 @@ export function useChatTarget(
     view.reload()
     return r !== undefined
   }
-  useRoomTarget(to && { ...to, busy: view.busy, send })
+  useRoomTarget(to && { ...to, busy: view.busy || view.running, send })
 }

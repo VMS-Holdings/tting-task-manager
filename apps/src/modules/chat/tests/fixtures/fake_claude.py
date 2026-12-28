@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # 가짜 `claude -p` (stream-json). 사용자 줄마다 FAKE_FIXTURE 의 줄을 흘리고,
 # control_request 를 내면 control_response 를 받아 tool_result 를 만든다. FAKE_HANG=1 이면 result 전에 멈춘다.
-# FAKE_WAIT_FILE 이 있으면 result 전에 그 파일이 생길 때까지 기다린다.
+# FAKE_WAIT_FILE 이 있으면 result 전에 그 파일이 생길 때까지 기다린다. FAKE_WAIT_EACH=1 이면 본 파일을 지워 턴마다 기다린다.
 # FAKE_DIE=1 이면 result 전에 오류로 끝난다.
 # FAKE_IN_USE=1 이면 `--session-id` 로 뜬 프로세스는 진짜 CLI 처럼 「이미 쓰는 세션」 오류로 끝난다.
 # FAKE_COST_DIR 이 있으면 진짜 CLI 처럼 비용을 센다: 말 하나에 1 을 쓰고, `--resume` 하면 기록 파일의 누적에서 이어 세고,
@@ -56,6 +56,8 @@ while True:
         if wait_file and o.get("type") == "result":
             while not os.path.exists(wait_file):
                 time.sleep(0.05)
+            if os.environ.get("FAKE_WAIT_EACH") == "1":
+                os.remove(wait_file)
         if sid and o.get("type") == "system" and o.get("subtype") == "init":
             l = json.dumps({**o, "session_id": sid})
         if record and o.get("type") == "result":

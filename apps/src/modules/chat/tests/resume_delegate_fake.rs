@@ -131,9 +131,40 @@ async fn cut_off_answers_delegated_work_and_made_files() {
     })
     .await;
     assert_eq!(restart(&ctx).await, 0, "멈춘 답은 끊긴 것이 아니다");
+    set_env("FAKE_HANG", "0");
+
+    // 1-1. 답하는 동안 방은 언제 시작했고 어느 말이 기다리는지 알린다. 기다리던 말로 넘어가면 그때부터 센다
+    let go = tmp.path().join("go");
+    set_env("FAKE_WAIT_FILE", go.to_str().unwrap());
+    set_env("FAKE_WAIT_EACH", "1");
+    let q = room().await.unwrap();
+    let turn = || async {
+        let v = rpc.call("chat.room", json!({"session": q.id})).await;
+        v.unwrap()["turn"].clone()
+    };
+    assert_eq!(turn().await, Value::Null);
+    eng.send(&q.id, "먼저 한 말", json!({})).await.unwrap();
+    let first = turn().await;
+    assert_eq!(first["queued"], json!([]), "{first}");
+    eng.send(&q.id, "나중에 한 말", json!({})).await.unwrap();
+    let sent = store::messages(&db, &q.id, None, 10).await.unwrap();
+    let later = sent.iter().rfind(|m| m.role == "user").unwrap().seq;
+    assert_eq!(
+        turn().await,
+        json!({"since": first["since"], "queued": [later]})
+    );
+    std::fs::write(&go, "").unwrap();
+    until("the queued message starts", || async {
+        let now = turn().await;
+        now["queued"] == json!([]) && now["since"] != first["since"]
+    })
+    .await;
+    std::fs::write(&go, "").unwrap();
+    until("both are answered", || async { turn().await.is_null() }).await;
+    set_env("FAKE_WAIT_FILE", "");
+    set_env("FAKE_WAIT_EACH", "0");
 
     // 2. 앱이 꺼져 끊긴 답: 쓰던 글이 남고, 같은 물음을 다시 보내 스스로 이어 간다
-    set_env("FAKE_HANG", "0");
     let plain = script(
         tmp.path(),
         "plain.jsonl",

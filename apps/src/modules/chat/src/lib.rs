@@ -56,7 +56,9 @@ pub fn session_json(ctx: &Arc<Ctx>, s: &Session) -> Value {
     let mut v = s.to_json();
     let r = e.get(&s.id);
     v["running"] = json!(r.is_some());
-    v["busy"] = json!(r.is_some_and(|r| r.busy()));
+    v["busy"] = json!(r.as_ref().is_some_and(|r| r.busy()));
+    let turn = s.turn_started_at.zip(r.and_then(|r| r.queued()));
+    v["turn"] = json!(turn.map(|(since, queued)| json!({"since": since, "queued": queued})));
     v["approvals"] = json!(e.approvals(&s.id));
     v
 }
