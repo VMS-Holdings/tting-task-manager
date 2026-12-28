@@ -5,7 +5,7 @@ description: How the AI makes an HTML page for a person to read (report, compari
 # Pages and visuals
 
 `## rules` is filled with `{{skill_dir}}` (this folder) and appended after the rules of a general chat, a Task Chat and a Run.
-`## guide` is what the AI reads from this file before it writes a page. `references/page.html` holds the color tokens and the parts it builds the page from.
+`## guide` is what the AI reads from this file before it writes a page. `references/page.html` holds the color tokens and the parts it builds the page from. `references/diagram.md` and `scripts/` check a diagram drawn by coordinates; they come from the shared skill catalog (`apps/scripts/role-skills.mjs`), so edit them there.
 
 ## rules
 [Pages and visuals] When you write an HTML file for a person to look at (a report, a research summary, a comparison, a dashboard, a diagram, a chart), or are asked to visualize something or to "make it HTML", first read `{{skill_dir}}/SKILL.md` and `{{skill_dir}}/references/page.html` and follow them. This holds even when the request does not mention them.
@@ -66,9 +66,12 @@ Pick the shape first, and prefer the CSS charts: they need no coordinates and ca
 - A label must fit its shape: about 7 px per Latin letter and 13 px per Korean, Japanese or Chinese letter at 13 px type. Widen the shape or split the label into two `<tspan>` lines before it touches the border.
 - About twelve shapes read well in one picture. Beyond that, split it in two or move detail into a table under it.
 - Colors come from the classes, never from attributes.
+- Check the SVG diagram by its coordinates before you look at it, and again after every fix: write the boxes, labels and lines as the JSON described in `references/diagram.md` and run `python3 scripts/overlap_check.py <file> --gap 24` (both next to this file). It finds text that leaves its shape, shapes that overlap and lines that run through a shape. The grid of `page.html` comes before the wider spacing in that file. On a Mac, run `xcode-select -p` first: when it fails, `python3` opens an install window, so do not start it and go through the same items by hand.
+- The same steps apply when you are asked whether an existing flowchart or architecture diagram can go into a document.
 
 ### Before you hand it over
 - The file starts with `<!doctype html>` and has a `<title>`, one `<style>` and a `<body>`. Nothing of the sample content of `page.html` is left.
 - No `<script>`, no `http` URL in `src` or in a stylesheet `href`, no `@import`, no `url(http…)`, no color outside the tokens.
 - Nothing scrolls sideways at 800 px, and the units people will comment on have `data-anchor`.
+- Look at the page you made. With a headless browser that is already on this computer, capture it with scripts off (Playwright `javaScriptEnabled: false`) in light, in dark and at phone width (390 px), and open all three pictures. At phone width a diagram may scroll inside its own box; the page may not. Do not install a browser for this and do not open a window on the person's screen. If you could not look, say in one line that you have not seen the page rendered.
 - Then show it: `preview_add` with the absolute path, or the `outputs` of the Run's result tool.

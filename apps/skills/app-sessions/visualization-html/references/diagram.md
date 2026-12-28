@@ -55,6 +55,10 @@ Look for:
 - Is each line attached to the right element, and does each arrowhead point the right way?
 - Is the spacing even, and is nothing crowded to one side?
 
+After a fix, run the script and render again. The last picture that passed is the result, and it usually takes 2 to 4 rounds until overlaps reach 0. When the script reports more after a fix than before, discard the fix.
+
+Coordinates that pass are not a look at the picture. When nothing can be rendered, run the script anyway, or count the same items by hand, and report what it found. Then say that the picture was not seen and what has to be looked at in it. Do not write 「확인 완료」 or 「문제없다」.
+
 Above 20 elements, when overlaps do not clear, propose splitting into several diagrams instead of fixing on within one.
 
 The picture can mislead. In these cases leave the coordinates alone and fix the export:
@@ -76,7 +80,7 @@ An SVG is drawn per scene, captured to PNG and merged into APNG or GIF.
 
 ## Example: placement rules in three layers
 
-Rules used for a flowchart that has one column per stage and places nodes in them. A script produces default coordinates as the starting point; the agent adjusts them and adjusts again when the checker returns a list of violations. The three layer names are the ones defined in `references/rendered-output.md`.
+Rules used for a flowchart that has one column per stage and places nodes in them. A script produces default coordinates as the starting point; the agent adjusts them and adjusts again when the checker returns a list of violations. The first layer is never broken, not even to improve something else; the second is followed inside the first; the third may change to serve the second. When the layers are mixed, the answer creates an overlap to reduce line crossings.
 
 `어길 수 없는 제약`
 

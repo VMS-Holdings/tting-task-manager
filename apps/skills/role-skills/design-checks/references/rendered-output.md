@@ -8,7 +8,6 @@ Read one of these to the end before the steps below.
 
 | Output | File |
 |---|---|
-| Flowchart, architecture diagram, relation diagram; an animated flow that steps through scenes | `references/diagram.md` |
 | Banners or images stretched from one master to several sizes | `references/image-set.md` |
 | A live service screen redrawn in a design tool | `references/screen-port.md` |
 | Something drawn in Figma whose capture looks wrong | `references/figma-pitfalls.md` |
@@ -17,18 +16,18 @@ Anything else (slides, a poster) is checked with the steps and the two scripts b
 
 ## Steps
 
-1. Fix the reference. For a diagram it is the structure decided before drawing; for an image set, the master image; for a ported screen, the screen users get now. If the user hand-edited the output, the edited version is the new reference. An item with no obtainable reference gets `미대조`.
+1. Fix the reference. For an image set it is the master image; for a ported screen, the screen users get now. If the user hand-edited the output, the edited version is the new reference. An item with no obtainable reference gets `미대조`.
 2. Render. One PNG per item; with several items, also one picture of the whole board.
 3. Run the machine checks on everything: the two scripts below and the audit items in the file for the kind. This step shrinks what the eye has to cover. Do not read large material such as a node tree whole: pull a summary first and read in full only the part that was flagged.
 4. Look. Open the picture of a single item. With several items, scan the whole board on the first round, then open every item the machine flagged and the first item of each group made by the same rule. The eye covers what the machine cannot decide:
-   - A computed box overlap may be no real collision where a photo has transparent margin or a text box has spare room. Use such overlaps to pick what to look at, and decide on the picture. In a diagram with opaque boxes the computation is the verdict.
+   - A computed box overlap may be no real collision where a photo has transparent margin or a text box has spare room. Use such overlaps to pick what to look at, and decide on the picture.
    - Text can be drawn past its box even when no boxes overlap. One text rendered 22% wider than its box.
    - Is text clipped, is each line attached to the right element, is anything hidden behind another element?
 5. Fix only what differs and render again. Regenerating everything means rechecking what already matched. After a fix, repeat steps 3 and 4.
    - Recheck the sibling outputs made by the same rule. One size had its spacing fixed while two other sizes using the same rule were skipped, and they were pointed at again.
    - If the machine checks report more violations after a fix than before, discard the fix.
    - The last picture that passed is the result. What was fixed and not rendered again does not count as checked.
-   - A diagram usually takes 2 to 4 rounds until overlaps reach 0; an image set takes at least 2.
+   - An image set takes at least 2 rounds.
    - If the drawing tool was cut off by a timeout, only part may have been applied. Read the output back, clear duplicates and half-made items, then continue.
 6. Give each item a verdict and report.
 
@@ -38,11 +37,11 @@ When the usual way to render is down, get a picture another way before settling 
 
 ```bash
 python3 scripts/png_check.py frames/*.png --same-size
-python3 scripts/overlap_check.py layout.json --gap 40
+python3 scripts/overlap_check.py layout.json --gap 6
 ```
 
 - `scripts/png_check.py` tells whether an exported PNG is a broken result. It marks `깨짐 의심` (suspected broken) for a file that does not read as PNG, a picture of one single color, a file under 10KB and, with `--same-size`, a file whose width and height differ from the rest. An all-black picture is a failed render. The 10KB floor was set for a capture the size of one diagram; lower it with `--min-kb` for pictures that are small by nature. Export a `깨짐 의심` item again before looking at it.
-- `scripts/overlap_check.py` takes boxes and lines as JSON and reports `겹침` (overlap), `포함` (containment), `삐져나옴` (sticking out of the parent), `간격 부족` (gap too small), `화면 밖` (off canvas), `선이 상자를 지남` (a line through a box) and `선 교차` (lines crossing). The input format is in `--help`; how to read and fix the findings is in `references/diagram.md`. The gap is 40px for a diagram and 6px between text and a button on a banner.
+- `scripts/overlap_check.py` takes boxes and lines as JSON and reports `겹침` (overlap), `포함` (containment), `삐져나옴` (sticking out of the parent), `간격 부족` (gap too small), `화면 밖` (off canvas), `선이 상자를 지남` (a line through a box) and `선 교차` (lines crossing). The input format is in `--help`; The default gap is 40px; between text and a button on a banner it is 6px.
 
 Both exit 1 when something was found, and need nothing installed.
 

@@ -336,6 +336,24 @@ mod tests {
         assert!(body.contains("data-anchor="));
     }
 
+    /// 지침이 읽거나 돌리라고 한 파일은 스킬 폴더에 있어야 한다.
+    #[test]
+    fn the_page_guide_names_only_files_it_ships() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../skills");
+        let s = Skills::load(&dir, Path::new("/nonexistent"));
+        let at = s.dir(PAGES).unwrap();
+        let guide = s.section(PAGES, "guide").unwrap();
+        let diagram = std::fs::read_to_string(at.join("references/diagram.md")).unwrap();
+        let mut named = 0;
+        for word in guide.split(['`', ' ']).chain(diagram.split(['`', ' '])) {
+            if word.starts_with("references/") || word.starts_with("scripts/") {
+                assert!(at.join(word).is_file(), "{word}");
+                named += 1;
+            }
+        }
+        assert!(named > 3);
+    }
+
     #[test]
     fn user_copy_falls_back_per_section() {
         let code = tempfile::tempdir().unwrap();

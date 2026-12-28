@@ -1,6 +1,6 @@
 ---
 name: design-checks
-description: Gives an agent that cannot see the screen an order of checks while it builds or fixes UI in code, renders diagrams, banners and redrawn screens to look at them, matches a requirements document with the screens line by line, and writes design guides that agents can follow. Use it when you write a screen in code, choose the words for buttons, empty states and failures, fix what a designer pointed out, or decide whether a mockup can be handed over. Not for QA of a running feature, choosing a chart type, or logo and brand design.
+description: Gives an agent that cannot see the screen an order of checks while it builds or fixes UI in code, renders banners and redrawn screens to look at them, matches a requirements document with the screens line by line, and writes design guides that agents can follow. Use it when you write a screen in code, choose the words for buttons, empty states and failures, fix what a designer pointed out, or decide whether a mockup can be handed over. Not for QA of a running feature, charts and diagrams that go into a document, choosing a chart type, or logo and brand design.
 ---
 
 # Design checks
@@ -23,7 +23,7 @@ Read the task's file to the end before starting. Paths are relative to this skil
 | Task | Read | Script |
 |---|---|---|
 | Build or fix a screen, a component or UI text in code while the result cannot be seen; fix what a designer pointed at | `references/build-ui.md` | `scripts/static_check.py` |
-| Check output that can be rendered: a diagram drawn by coordinates, an image stretched to several sizes, a live screen ported into a design tool, slides exported to images. Also turn what such checks caught into placement rules | `references/rendered-output.md` | `scripts/overlap_check.py`, `scripts/png_check.py` |
+| Check output that can be rendered: an image stretched to several sizes, a live screen ported into a design tool, slides exported to images. Also turn what such checks caught into placement rules | `references/rendered-output.md` | `scripts/overlap_check.py`, `scripts/png_check.py` |
 | Before review or handoff, split a requirements document line by line, map each line to the drawn screens and give a verdict | `references/requirement-coverage.md` | `scripts/check_table.py` |
 | Write a design or brand guide an agent can follow, or repair one that agents keep breaking | `references/design-guide.md` | `scripts/check_artifact.py` |
 
@@ -34,7 +34,6 @@ The task file says when to open each of these:
 | `references/build-rules.md` | building: fallback values, measuring, states over time, wording, what to remove, consistency with neighbouring screens |
 | `references/composition.md` | a new feature, a UX change, or a visual change whose layout is still open |
 | `references/causes.md` | a person pointed at a defect in a screen or its wording |
-| `references/diagram.md` | boxes and lines placed by coordinates, or an animated flow made of captured scenes |
 | `references/image-set.md` | one master image stretched to several sizes, or placement rules for such a set |
 | `references/screen-port.md` | a live screen redrawn as editable layers in a design tool |
 | `references/figma-pitfalls.md` | a capture of something drawn through Figma's plugin API shows blanks, black fills, or clipped or distorted elements |
