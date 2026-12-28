@@ -112,7 +112,7 @@ function Talk({ session, talk }: { session: string; talk: ReturnType<typeof useT
   return (
     <ScrollArea data-testid="assistant-talk" className="max-h-talk" viewportRef={vp}>
       <div ref={body} className="px-1.5 [overflow-anchor:none]">
-        <Transcript session={session} answerer={assistantName(settings)} messages={view.messages} live={view.live} busy={view.busy} running={working} approvals={view.approvals} failure={view.failure} onAnswered={view.reload} />
+        <Transcript session={session} answerer={assistantName(settings)} messages={view.messages} live={view.live} busy={working} since={view.since} queued={view.queued} running={working} approvals={view.approvals} failure={view.failure} onAnswered={view.reload} />
       </div>
     </ScrollArea>
   )

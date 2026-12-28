@@ -172,47 +172,73 @@ function chat(e: ChatEvent) {
   emitLocal({ kind: 'chat', data: e })
 }
 
+interface Answering {
+  since: string
+  /** 차례를 기다리는 말의 순번과 그 답 */
+  queue: { seq: number; reply: string }[]
+}
+
 /** 지금 답하고 있는 대화 (heading 「진행 중인 작업」에 뜬다) */
-export const ANSWERING = new Set<string>(SIDE ? ['S3003'] : [])
+export const ANSWERING = new Map<string, Answering>(SIDE ? [['S3003', { since: iso(3), queue: [] }]] : [])
 
 /** 답이 끝난 뒤 아직 방을 열지 않은 대화 (서버의 `answered_at` > `seen_at`). `chat.seen` 이 지운다 */
 export const UNSEEN = new Set<string>(EMPTY ? [] : SIDE ? ['S3008', 'S3006'] : ['S3008'])
 
-/** 사용자 말에 대한 가짜 대답: 글 조각 → 도구 → Agent 하위 단계 → 끝 */
+/** 사용자 말에 대한 가짜 대답: 글 조각 → 도구 → Agent 하위 단계 → 끝. 답하는 중이면 서버처럼 줄을 선다 */
 export function simulateReply(session: string, reply: string): void {
-  const sid = session
-  ANSWERING.add(sid)
+  const now = ANSWERING.get(session)
+  if (!now) return answer(session, reply, [])
+  const asked = MESSAGES[session]?.findLast((m) => m.role === 'user')
+  if (asked) now.queue.push({ seq: asked.seq, reply })
+  chat({ type: 'turn', sessionId: session })
+  changed('chat')
+}
+
+/** 답을 멈춘다 (`chat.stop`) */
+export function stopReply(session: string): void {
+  if (!ANSWERING.delete(session)) return
+  chat({ type: 'closed', sessionId: session })
+  changed('chat')
+}
+
+function answer(sid: string, reply: string, queue: Answering['queue']): void {
+  const turn: Answering = { since: new Date().toISOString(), queue }
+  ANSWERING.set(sid, turn)
+  const step = (ms: number, f: () => void) => later(ms, () => ANSWERING.get(sid) === turn && f())
   chat({ type: 'turn', sessionId: sid })
+  changed('chat')
   const tid = `t${Date.now().toString(36)}`
   const aid = `${tid}a`
   let at = 300
-  later(at, () => {
+  step(at, () => {
     tool(sid, tid, 'Read', 'Check related files', undefined, { done: false })
     chat({ type: 'tool', sessionId: sid, id: tid, name: 'Read', input: {}, parent: null })
   })
-  later((at += 500), () => {
+  step((at += 500), () => {
     finish(sid, tid)
     chat({ type: 'tool_result', sessionId: sid, id: tid, isError: false, parent: null })
     tool(sid, aid, 'Agent', 'Find supporting evidence (subagent)', undefined, { done: false })
     chat({ type: 'tool', sessionId: sid, id: aid, name: 'Agent', input: {}, parent: null })
   })
-  later((at += 500), () => {
+  step((at += 500), () => {
     tool(sid, `${aid}1`, 'Grep', '"settlement" — 4 matches', undefined, { parent: aid })
     chat({ type: 'tool', sessionId: sid, id: `${aid}1`, name: 'Grep', input: {}, parent: aid })
     chat({ type: 'tool_result', sessionId: sid, id: `${aid}1`, isError: false, parent: aid })
   })
-  later((at += 400), () => {
+  step((at += 400), () => {
     finish(sid, aid)
     chat({ type: 'tool_result', sessionId: sid, id: aid, isError: false, parent: null })
   })
   const chunks = reply.match(/.{1,14}/gsu) ?? [reply]
-  for (const c of chunks) later((at += 70), () => chat({ type: 'text', sessionId: sid, text: c }))
-  later((at += 200), () => {
+  for (const c of chunks) step((at += 70), () => chat({ type: 'text', sessionId: sid, text: c }))
+  step((at += 200), () => {
     push(sid, 'assistant', reply)
     ANSWERING.delete(sid)
     UNSEEN.add(sid)
-    chat({ type: 'done', sessionId: sid, text: reply, costUsd: 0.04, isError: false, subtype: 'success', continues: false })
-    changed('chat')
+    const next = queue.shift()
+    chat({ type: 'done', sessionId: sid, text: reply, costUsd: 0.04, isError: false, subtype: 'success', continues: !!next })
+    if (next) answer(sid, next.reply, queue)
+    else changed('chat')
   })
 }
 

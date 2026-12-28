@@ -59,8 +59,8 @@ export function ChatPane<T extends Made>({
         ) : null}
         {view.loading ? (
           <SkeletonList rows={3} />
-        ) : session && (view.messages.length || view.live || view.busy || view.approvals.length) ? (
-          <Transcript session={session} answerer={answerer} messages={view.messages} live={view.live} busy={view.busy} running={view.busy || view.running || live} approvals={view.approvals} failure={view.failure} highlightSeq={highlightSeq} onAnswered={view.reload} outputs={outputs} renderOutput={renderOutput} afterSteps={afterSteps} openInApp={openInApp} />
+        ) : session && (view.messages.length || view.live || view.busy || view.running || view.approvals.length) ? (
+          <Transcript session={session} answerer={answerer} messages={view.messages} live={view.live} busy={view.busy || view.running} since={view.since} queued={view.queued} running={view.busy || view.running || live} approvals={view.approvals} failure={view.failure} highlightSeq={highlightSeq} onAnswered={view.reload} outputs={outputs} renderOutput={renderOutput} afterSteps={afterSteps} openInApp={openInApp} />
         ) : after ? null : (
           <EmptyState compact icon={<MessagesSquare />} title={emptyTitle ?? t('chat.empty_chat')} description={t('chat.empty_chat_hint')} />
         )}

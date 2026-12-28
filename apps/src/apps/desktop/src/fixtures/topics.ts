@@ -112,7 +112,7 @@ if (TOPICS_SEED) {
 
   push('S3011', 'user', 'Measure the cost of the DISTINCT ON query on last week’s impressions', { auto: 'delegate' }, 29)
   step('S3011', 'qc1', 'Bash', 'EXPLAIN ANALYZE on a 7-day sample', 11, {}, false)
-  ANSWERING.add('S3011')
+  ANSWERING.set('S3011', { since: iso(29), queue: [] })
 
   push('S3006', 'user', 'And if I only rebuild the vector index?', {}, 10)
   push('S3006', 'assistant', 'About 40 seconds for 1,284 nodes and', { interrupted: true }, 9)

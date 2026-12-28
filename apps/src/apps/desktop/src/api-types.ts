@@ -426,6 +426,8 @@ export interface Session {
   cost_usd: number
   done_at: string | null
   busy?: boolean
+  /** 끝나지 않은 답: 시작한 때와 차례를 기다리는 말의 순번 */
+  turn?: { since: string; queued: number[] } | null
   /** 답을 기다리는 도구 승인 */
   approvals?: Approval[]
   claude_session_id?: string | null

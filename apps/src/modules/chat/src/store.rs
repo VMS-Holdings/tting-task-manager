@@ -48,6 +48,9 @@ pub struct Session {
     pub role: Option<String>,
     /// 앱이 꺼져 답이 끊긴 때. 다시 답하거나 그대로 두면 빈다
     pub interrupted_at: Option<DateTime<Utc>>,
+    /// 끝나지 않은 답을 시작한 때
+    #[serde(skip)]
+    pub turn_started_at: Option<DateTime<Utc>>,
     /// 안 읽은 답이 있다 (`UNSEEN`). 할 일 대화를 숨긴 화면이 새 답을 알린다
     pub unread: bool,
     pub tokens: Spent,
@@ -57,7 +60,7 @@ pub struct Session {
     pub context: Option<Context>,
 }
 
-const SESSION_COLS: &str = "id, kind, claude_session_id, task_id, date, title, cwd, project, workspace, model, transcript_path, started_at, last_at, turns, cost_usd, done_at, deleted_at, engine_started, carry_over, merged_sent, from_free, topic_id, parent_session_id, role, interrupted_at,
+const SESSION_COLS: &str = "id, kind, claude_session_id, task_id, date, title, cwd, project, workspace, model, transcript_path, started_at, last_at, turns, cost_usd, done_at, deleted_at, engine_started, carry_over, merged_sent, from_free, topic_id, parent_session_id, role, interrupted_at, turn_started_at,
  tokens_input, tokens_output, tokens_cache_write, tokens_cache_read, cli_tokens_input IS NOT NULL AS tokens_settled,
  context_tokens, context_max, context_parts,
  EXISTS (SELECT 1 FROM assistant_sessions a WHERE a.session_id = chat_sessions.id) AS assistant,
@@ -96,6 +99,7 @@ impl Session {
             parent_session_id: r.get("parent_session_id")?,
             role: r.get("role")?,
             interrupted_at: r.time_opt("interrupted_at")?,
+            turn_started_at: r.time_opt("turn_started_at")?,
             unread: r.get("unread")?,
             tokens: Spent {
                 input: r.get("tokens_input")?,
@@ -707,11 +711,12 @@ pub async fn context_sizes(db: &Store, ids: Vec<String>) -> AppResult<HashMap<St
 }
 
 /// `seq` 의 말에 답하기 시작했다. 켤 때 `turn_started_at` 이 남아 있으면 앱이 꺼져 끊긴 답이다.
-/// 답하는 중이면 그 턴의 순번을 지킨다: `seq` 는 차례를 기다린다.
+/// 답하는 중이면 그 턴의 순번과 시작한 때를 지킨다: `seq` 는 차례를 기다린다.
 pub(crate) async fn begin_turn(db: &Store, id: &str, seq: i64) -> AppResult<()> {
     update(
         db,
-        "UPDATE chat_sessions SET turn_started_at = ?2, interrupted_at = NULL,
+        "UPDATE chat_sessions SET interrupted_at = NULL,
+           turn_started_at = CASE WHEN turn_seq IS NULL THEN ?2 ELSE COALESCE(turn_started_at, ?2) END,
            turn_seq = CASE WHEN turn_started_at IS NULL THEN ?3 ELSE COALESCE(turn_seq, ?3) END WHERE id = ?1",
         (id.to_owned(), Ms::now(), seq),
     )
