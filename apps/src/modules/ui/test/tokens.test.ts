@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { contrast, parseHex } from '../src/lib/contrast'
+import { contrast, parseHex, type Rgb } from '../src/lib/contrast'
 import { ANSI_TOKENS, COLOR_TOKENS } from '../src/lib/tokens'
 
 const css = readFileSync(join(import.meta.dirname, '../src/tokens.css'), 'utf8')
@@ -61,6 +61,19 @@ describe('토큰', () => {
     expect(on(dark, 'line', 'bg')).toBeGreaterThan(1.4)
     expect(on(dark, 'input', 'panel')).toBeGreaterThan(1.4)
     expect(on(dark, 'tertiary', 'bg')).toBeGreaterThanOrEqual(1.2)
+  })
+
+  it('끌어서 고른 글은 어느 바탕에서나 갈리고, 그 위의 글자는 AA 4.5:1 이상', () => {
+    for (const [name, th, least] of [['light', light, 1.4], ['dark', dark, 2]] as const) {
+      const [r, g, b, alpha] = th.selection!.match(/[\d.]+/g)!.map(Number) as [number, number, number, number]
+      expect(alpha, `${name}: 비치지 않으면 WebKit 이 다른 색으로 그린다`).toBeLessThan(1)
+      for (const on of ['bg', 'panel', 'tertiary', 'muted']) {
+        const under = parseHex(th[on]!)
+        const painted = [r, g, b].map((v, i) => alpha * v + (1 - alpha) * under[i]!) as Rgb
+        expect(contrast(painted, under), `${name} on ${on}`).toBeGreaterThanOrEqual(least)
+        expect(contrast(parseHex(th.ink!), painted), `${name} ink on ${on}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
   })
 
   it('정적 검사: 원시 색 · 기본 팔레트 · ink3 글자 금지', () => {

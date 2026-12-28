@@ -323,6 +323,19 @@ test('the panel never covers the list, and its height can be dragged or folded',
   expect(await height()).toBeGreaterThanOrEqual(160)
 })
 
+test('dragged text stands out in the dark terminal', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await open(page)
+  await openTerminal(page)
+  const box = (await rows(page).boundingBox())!
+  await page.mouse.move(box.x + 2, box.y + 8)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 120, box.y + 8, { steps: 4 })
+  await page.mouse.up()
+  // --selection over --bg
+  await expect(page.locator('.xterm-selection div').first()).toHaveCSS('background-color', 'rgb(123, 69, 48)')
+})
+
 test('the terminal draws under the content security policy of the app', async ({ page }) => {
   const csp = (JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8')) as { app: { security: { csp: string } } }).app.security.csp
   await page.route(`${APP}/`, async (route) => {
