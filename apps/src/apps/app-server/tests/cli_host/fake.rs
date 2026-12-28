@@ -1,5 +1,5 @@
 //! 가짜 CLI. 이 시험 실행 파일이 `FAKE_CLI_LOG` 와 함께 뜨면 `claude -p` 나 `agy acp` 처럼 말한다.
-//! 할 일은 말의 마지막 `@@` 뒤에 적는다: `@@lines <n> <간격 ms>` · `@@ask <쉼 ms>` · `@@exit <n> <간격 ms>` · `@@child <n> <간격 ms>` ·
+//! 할 일은 말의 마지막 `@@` 뒤에 적는다: `@@lines <n> <간격 ms>` · `@@ask <쉼 ms> <거절한 뒤 쉼 ms>` · `@@exit <n> <간격 ms>` · `@@child <n> <간격 ms>` ·
 //! `@@steps <n> <간격 ms>`(agy: 글마다 도구를 하나씩 쓴다),
 //! 끝에 `gate` 를 붙이면 시험이 문을 열 때까지 기다린다.
 //! 줄 번호가 붙은 글을 내므로 빠지거나 겹친 줄이 바로 보인다.
@@ -272,6 +272,14 @@ fn acp() -> ! {
                         say(
                             json!({"jsonrpc":"2.0","method":"session/update","params":{"update":started}}),
                         );
+                        if !ok {
+                            // agy 는 허락하지 않으면 말없이 턴을 끝낸다
+                            pause(num(&o, 2));
+                            reply(
+                                json!({"stopReason":"end_turn","usage":{"inputTokens":100,"outputTokens":7}}),
+                            );
+                            continue;
+                        }
                         say(chunk("asked and answered"));
                     }
                     Some(w) => {
@@ -297,7 +305,7 @@ fn acp() -> ! {
                     }
                     None => say(chunk("plain answer")),
                 }
-                reply(json!({"stopReason":"end_turn"}));
+                reply(json!({"stopReason":"end_turn","usage":{"inputTokens":10,"outputTokens":3}}));
             }
             _ => reply(json!({})),
         }

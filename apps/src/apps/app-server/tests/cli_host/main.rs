@@ -19,7 +19,7 @@ fn main() {
         .filter(|a| !a.starts_with('-'))
         .collect();
     let listing = std::env::args().any(|a| a == "--list");
-    let tests: [(&str, fn()); 15] = [
+    let tests: [(&str, fn()); 16] = [
         (
             "answers_go_on_over_every_kind_of_restart",
             answers_go_on_over_every_kind_of_restart,
@@ -28,6 +28,10 @@ fn main() {
         (
             "an_approval_asked_while_away_can_be_answered",
             an_approval_asked_while_away_can_be_answered,
+        ),
+        (
+            "a_denied_tool_still_gets_an_answer",
+            a_denied_tool_still_gets_an_answer,
         ),
         (
             "a_turn_that_ends_while_away_is_saved",
@@ -205,6 +209,43 @@ fn an_approval_asked_while_away_can_be_answered() {
         b.assert_untouched(r, &["@@ask 1500"]);
     }
     assert_eq!(b.allowed(), [true, true]);
+}
+
+/// 거절하면 agy 는 말없이 턴을 끝낸다. 앱이 같은 턴에서 한 번만 더 말을 걸어 답을 받고, 두 번 쓴 토큰을 모두 센다.
+/// 꺼진 동안 끝나도, 말을 건 바로 뒤에 죽어도 같다.
+fn a_denied_tool_still_gets_an_answer() {
+    let mut b = Bench::start();
+    let deny = |b: &Bench, work: &str| {
+        let r = b.room(bench::AGY);
+        b.send(&r, work);
+        b.until("asked", || b.approvals(&r).len() == 1);
+        let id = b.approvals(&r)[0].clone();
+        b.call(
+            "chat.approve",
+            json!({"session": r, "request_id": id, "allow": false}),
+        );
+        r
+    };
+    let mut rooms = vec![deny(&b, "@@ask 0 0")];
+    b.until("asked again", || b.heard(&rooms[0]) == 2);
+    b.end(End::Killed);
+    b.boot();
+    for end in ENDS {
+        rooms.push(deny(&b, "@@ask 0 1500"));
+        b.end(end);
+        std::thread::sleep(Duration::from_millis(2000));
+        b.boot();
+    }
+    for r in &rooms {
+        b.until("answered", || b.turns(r) == 1 && !b.busy(r));
+        assert_eq!(b.texts(r), ["plain answer"]);
+        assert_eq!(b.heard(r), 2, "asked again only once");
+        assert_eq!(b.tokens(r), 100 + 7 + 10 + 3);
+    }
+    b.send(&rooms[0], "@@lines 2 0");
+    b.until("the next answer", || b.turns(&rooms[0]) == 2);
+    b.assert_whole(&rooms[0], 3, 2);
+    assert_eq!(b.heard(&rooms[0]), 3);
 }
 
 /// ③ 꺼진 동안 턴이 끝나도 결과가 저장된다.

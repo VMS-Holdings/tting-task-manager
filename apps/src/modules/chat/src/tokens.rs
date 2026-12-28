@@ -39,6 +39,11 @@ impl Spent {
         self.cache_read += o.cache_read;
     }
 
+    pub(crate) fn plus(mut self, o: Spent) -> Self {
+        self.add(o);
+        self
+    }
+
     fn at_least(self, o: Spent) -> Self {
         Self {
             input: self.input.max(o.input),

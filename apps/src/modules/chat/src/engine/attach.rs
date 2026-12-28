@@ -71,6 +71,8 @@ struct Past {
     saved: i64,
     /// 이미 답한 요청. 다시 카드를 띄우거나 두 번 답하지 않는다
     answered: HashSet<String>,
+    /// 끝난 뒤 같은 턴에서 한 번 더 말을 건 `session/prompt`. 다시 걸지 않는다
+    asked_again: HashSet<u64>,
 }
 
 impl Past {
@@ -139,6 +141,7 @@ impl Running {
         let mut st = self.st.lock().expect("st lock");
         if let Some(id) = tag["answer"].as_str() {
             st.approvals.remove(id);
+            st.denied |= tag["denied"] == true;
         }
         if let Some(seq) = tag["prompt"].as_i64() {
             st.busy = true;
@@ -146,7 +149,14 @@ impl Running {
             st.queue.retain(|p| p.seq > seq);
             st.turn_text.clear();
             st.draft.clear();
+            st.denied = false;
             st.prompt_id = tag["id"].as_u64();
+        }
+        if let (Some(id), Some(_)) = (tag["id"].as_u64(), tag["after"].as_u64()) {
+            st.ask_again(
+                id,
+                serde_json::from_value(tag["spent"].clone()).unwrap_or_default(),
+            );
         }
         if let Some(id) = tag["id"].as_u64().or(tag["call"].as_u64()) {
             st.next_id = st.next_id.max(id);
@@ -154,9 +164,7 @@ impl Running {
     }
 
     fn note_text(&self, text: &str) {
-        let mut st = self.st.lock().expect("st lock");
-        st.turn_text.push_str(text);
-        st.draft.push_str(text);
+        self.st.lock().expect("st lock").add_text(text);
     }
 
     fn note_turn_end(&self) {
@@ -515,7 +523,7 @@ impl ChatEngine {
         }
         let mut past = Past {
             saved: store::saved_pos(pool, &r.session_id, &r.launch).await?,
-            answered: HashSet::new(),
+            ..Past::default()
         };
         let mut sent = {
             let st = r.st.lock().expect("st lock");
@@ -525,6 +533,7 @@ impl ChatEngine {
             if let EntryKind::In { tag } = &e.kind {
                 past.answered
                     .extend(tag["answer"].as_str().map(String::from));
+                past.asked_again.extend(tag["after"].as_u64());
                 sent = sent.max(tag["prompt"].as_i64().unwrap_or(0));
             }
         }
@@ -665,6 +674,9 @@ impl Past {
         match x {
             AcpIn::Permission { id, .. } | AcpIn::OtherRequest { id, .. } => {
                 self.answered.contains(&acp::id_text(id))
+            }
+            AcpIn::Response { id, .. } => {
+                id.as_u64().is_some_and(|n| self.asked_again.contains(&n))
             }
             _ => false,
         }
