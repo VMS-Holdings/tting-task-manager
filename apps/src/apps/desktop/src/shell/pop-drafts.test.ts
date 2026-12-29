@@ -4,7 +4,8 @@ const said: { kind: string; ready: boolean }[] = []
 let ready = false
 let listening: () => void = () => {}
 
-vi.mock('../api', () => ({
+vi.mock('../api', async (real) => ({
+  ...(await real<typeof import('../api')>()),
   inTauri: true,
   shell: vi.fn(),
   onShellEvent: () => new Promise<() => void>((r) => (listening = () => ((ready = true), r(() => {})))),
