@@ -6,6 +6,8 @@
   "error.keyring_timed_out": "시스템 키 저장소가 답하지 않습니다. tting-task-manager 가 키를 읽도록 허락해 달라는 창이 떠 있는지 확인하세요.",
   "notice.job_done": "예약 프롬프트 「{title}」을(를) 마쳤습니다",
   "notice.job_failed": "예약 프롬프트 「{title}」이(가) 실패했습니다: {error}",
+  "notice.reminder_events": "내일 일정: {events}",
+  "notice.reminder_result": "{title}: {text}",
   "notice.run_waiting": "Run 이 답을 기다리고 있습니다",
   "notice.run_draft": "Run 이 확인할 초안을 보냈습니다",
   "notice.trigger_queued": "자동화: 「{title}」을(를) {minutes}분 뒤 시작합니다",

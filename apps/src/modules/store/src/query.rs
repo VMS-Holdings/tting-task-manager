@@ -18,6 +18,7 @@ use crate::notices::FROM_PEOPLE;
 const MEMORY_ITEM_KEY: &str = "memory:items:";
 /// 색인에는 app 원본도 섞여 있어 거른 뒤 모자라지 않게 넉넉히 받는다.
 const OVERSAMPLE: usize = 4;
+const MAIL_BACKLOG: chrono::Duration = chrono::Duration::days(1);
 
 /// 전문 검색 색인에서 memory 원문 키를 BM25 순으로. 색인이 아직 없으면 `None`.
 fn ranked_ids(
@@ -247,14 +248,21 @@ pub async fn items_on_day(store: &Store, day: NaiveDate, limit: i64) -> AppResul
         .await
 }
 
-/// 사람이 보낸 받은 메일과 Notion 알림 메일, 새것부터. 내가 보낸 것 · 자동 메일은 뺀다. `heads` 면 본문은 보지 않는다.
-pub async fn received_mails(
-    store: &Store,
-    q: Option<&str>,
-    heads: bool,
-    limit: i64,
-) -> AppResult<Vec<Item>> {
-    let pat = q.filter(|q| !q.trim().is_empty()).map(like_pattern);
+#[derive(Debug, Default)]
+pub struct MailFind<'a> {
+    pub q: Option<&'a str>,
+    /// 본문은 보지 않는다
+    pub heads: bool,
+    /// 이 뒤에 모은 것. 받은 지 `MAIL_BACKLOG` 넘게 지나 모은 것은 뺀다
+    pub since: Option<DateTime<Utc>>,
+}
+
+/// 사람이 보낸 받은 메일과 Notion 알림 메일, 새것부터. 내가 보낸 것 · 자동 메일은 뺀다.
+pub async fn received_mails(store: &Store, find: MailFind<'_>, limit: i64) -> AppResult<Vec<Item>> {
+    let pat = find.q.filter(|q| !q.trim().is_empty()).map(like_pattern);
+    let since = find.since.map(Ms);
+    let oldest = find.since.map(|t| Ms(t - MAIL_BACKLOG));
+    let heads = find.heads;
     store
         .read(move |c| {
             items(
@@ -265,9 +273,10 @@ pub async fn received_mails(
                        AND {FROM_PEOPLE}
                        AND (?1 IS NULL OR title LIKE ?1 ESCAPE '\\' OR (NOT ?3 AND body LIKE ?1 ESCAPE '\\')
                             OR json_extract(meta, '$.from') LIKE ?1 ESCAPE '\\')
+                       AND (?4 IS NULL OR (inserted_at >= ?4 AND COALESCE(created_at, inserted_at) >= ?5))
                      ORDER BY COALESCE(created_at, inserted_at) DESC LIMIT ?2"
                 ),
-                params![pat, limit, heads],
+                params![pat, limit, heads, since, oldest],
             )
         })
         .await

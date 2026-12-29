@@ -8,7 +8,9 @@ import { ModelEffortPicker } from '../../parts/ModelEffortPicker'
 import { fromFields, joinModel, modelLabel, toFields } from '../../parts/models'
 import { useTargetRow } from '../../parts/target-row'
 import { act, useLatest } from '../../shell/data'
+import { go } from '../../shell/nav'
 import { SettingsBlock, SettingsRow, SettingsSection } from '../settings/parts'
+import { saveArgs } from './job-args'
 import { draftOf, nextLabel, RecurField, recurLabel, recurOf } from './recur'
 
 const HISTORY_LIMIT = 30
@@ -22,12 +24,18 @@ function lastLine(r: BatchJobRun | null): string {
   return `${t(`batch.state_${r.state}`)} ${ago(r.finished_at ?? r.started_at)}`
 }
 
-export function JobsSection({ active, picked }: { active: boolean; picked?: string }) {
+/** `result` 면 고른 작업의 기록을 바로 연다 (알림에서 왔을 때) */
+export function JobsSection({ active, picked, result }: { active: boolean; picked?: string; result?: boolean }) {
   const t = useT()
   const q = useLatest('jobs.list', {}, { active, scopes: ['jobs'] })
   useTargetRow(picked, !!q.data)
   const [editing, setEditing] = React.useState<Partial<BatchJob> | null>(null)
   const [history, setHistory] = React.useState<BatchJob | null>(null)
+  const asked = result ? q.data?.items.find((j) => j.id === picked) : undefined
+  const closeHistory = () => {
+    setHistory(null)
+    if (asked) go({ screen: 'trigger', tab: 'scheduler', ref: asked.id })
+  }
   return (
     <SettingsSection
       title={t('batch.jobs')}
@@ -55,7 +63,7 @@ export function JobsSection({ active, picked }: { active: boolean; picked?: stri
         q.data.items.map((j) => <JobRow key={j.id} j={j} picked={j.id === picked} reload={q.reload} onEdit={() => setEditing(j)} onHistory={() => setHistory(j)} />)
       )}
       {editing ? <JobDialog initial={editing} onClose={() => setEditing(null)} onSaved={q.reload} /> : null}
-      {history ? <HistoryDialog job={history} onClose={() => setHistory(null)} /> : null}
+      {(history ?? asked) ? <HistoryDialog job={(history ?? asked)!} onClose={closeHistory} /> : null}
     </SettingsSection>
   )
 }
@@ -64,17 +72,7 @@ function JobRow({ j, picked, reload, onEdit, onHistory }: { j: BatchJob; picked:
   const t = useT()
   const [del, setDel] = React.useState(false)
   const save = (enabled: boolean) =>
-    act('jobs.save', {
-      id: j.id,
-      title: j.title,
-      prompt: j.prompt,
-      recur: j.recur,
-      ...(j.model ? { model: j.model } : {}),
-      ...(j.effort ? { effort: j.effort } : {}),
-      tools: j.tools,
-      notify: j.notify,
-      enabled,
-    }).then((r) => r && reload())
+    act('jobs.save', { ...saveArgs(j), enabled }).then((r) => r && reload())
   const runNow = async () => {
     if (await act('jobs.run_now', { id: j.id })) {
       toast(t('batch.job_started', { title: j.title }), { level: 'ok' })
@@ -135,6 +133,7 @@ function JobDialog({ initial, onClose, onSaved }: { initial: Partial<BatchJob>; 
   const [model, setModel] = React.useState(() => fromFields(initial.model ?? '', initial.effort ?? ''))
   const [tools, setTools] = React.useState<BatchJob['tools']>(initial.tools ?? 'read')
   const [notify, setNotify] = React.useState(initial.notify ?? true)
+  const [skipEmpty, setSkipEmpty] = React.useState(initial.skip_empty ?? false)
   const [enabled, setEnabled] = React.useState(initial.enabled ?? true)
   const [busy, setBusy] = React.useState(false)
   const recur = recurOf(draft)
@@ -152,6 +151,7 @@ function JobDialog({ initial, onClose, onSaved }: { initial: Partial<BatchJob>; 
       ...(effort ? { effort } : {}),
       tools,
       notify,
+      skip_empty: skipEmpty,
       enabled,
     })
     setBusy(false)
@@ -202,6 +202,11 @@ function JobDialog({ initial, onClose, onSaved }: { initial: Partial<BatchJob>; 
             <Field inline label={t('batch.job_notify')}>
               <Switch checked={notify} onCheckedChange={setNotify} aria-label={t('batch.job_notify')} />
             </Field>
+            {notify ? (
+              <Field inline label={t('batch.job_skip_empty')} hint={t('batch.job_skip_empty_hint')}>
+                <Switch checked={skipEmpty} onCheckedChange={setSkipEmpty} aria-label={t('batch.job_skip_empty')} />
+              </Field>
+            ) : null}
             <Field inline label={t('batch.job_enabled')}>
               <Switch checked={enabled} onCheckedChange={setEnabled} aria-label={t('batch.job_enabled')} />
             </Field>

@@ -71,6 +71,8 @@ struct MailsArgs {
     /// 제목 · 보낸 사람에서만 찾는다.
     #[serde(default)]
     heads: bool,
+    /// 이 뒤에 모은 것만. 처음 연결해 한꺼번에 모은 옛 메일은 뺀다.
+    since: Option<DateTime<Utc>>,
     limit: Option<i64>,
 }
 
@@ -107,8 +109,12 @@ pub fn memory_rpc(ctx: Arc<Ctx>) -> Rpc {
     });
     r.handle(&ctx, "memory.mails", |c, a: MailsArgs| async move {
         let limit = a.limit.unwrap_or(MAILS_DEFAULT).clamp(1, MAILS_MAX);
-        let items =
-            query::received_mails(c.memory_sqlite()?, a.q.as_deref(), a.heads, limit).await?;
+        let find = query::MailFind {
+            q: a.q.as_deref(),
+            heads: a.heads,
+            since: a.since,
+        };
+        let items = query::received_mails(c.memory_sqlite()?, find, limit).await?;
         Ok(json!({"items": items}))
     });
     r.handle(&ctx, "memory.mail", |c, a: MailArgs| async move {

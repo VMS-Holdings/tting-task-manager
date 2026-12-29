@@ -150,7 +150,7 @@ pub fn service_with(
     s
 }
 
-/// Run 시스템 규칙: run-rules + 사람이 볼 HTML 의 규칙 + 역할 지침(`{{skill_dir}}` · `{{preview_dir}}` 치환) + 그 역할에 켜 둔 스킬.
+/// Run 시스템 규칙: run-rules + 사람이 볼 HTML 의 규칙 + 내 소개 + 역할 지침(`{{skill_dir}}` · `{{preview_dir}}` 치환) + 그 역할에 켜 둔 스킬.
 pub fn run_rules(ctx: &Arc<Ctx>, run: &Run) -> AppResult<String> {
     let skills = ctx.skills.get();
     let paths = &ctx.paths;
@@ -166,6 +166,7 @@ pub fn run_rules(ctx: &Arc<Ctx>, run: &Run) -> AppResult<String> {
         },
     )?];
     out.push(skills.page_rules()?);
+    out.extend(tting_task_manager_chat::about_me(ctx)?);
     let cfg = ctx.config();
     let role = run.role.as_deref().map(|r| cfg.role_name(r));
     // 그 사이 지운 역할이면 역할 지침 없이 돈다

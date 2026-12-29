@@ -37,6 +37,8 @@ pub struct Config {
     /// 알림 종류마다 앱 알림 · OS 알림, 방해 금지 시간
     pub notifications: NotificationSettings,
     pub assistant: AssistantSettings,
+    pub profile: ProfileSettings,
+    pub reminders: ReminderSettings,
     pub remote: RemoteSettings,
     pub runs: RunSettings,
     #[serde(flatten)]
@@ -392,6 +394,38 @@ pub struct AssistantSettings {
     pub desktop: DesktopAssistantSettings,
 }
 
+/// 나에 대해 적은 글. 모든 대화 · Run · 예약 프롬프트의 규칙에 들어간다.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProfileSettings {
+    pub about: Option<String>,
+    pub tone: Option<String>,
+    pub avoid: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ReminderSettings {
+    pub events: EventReminder,
+}
+
+/// 내일 일정을 전날 `at`(`HH:MM`, 앱 시간대)부터 알린다.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct EventReminder {
+    pub enabled: bool,
+    pub at: String,
+}
+
+impl Default for EventReminder {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            at: "18:00".into(),
+        }
+    }
+}
+
 /// ⌘(macOS) · Ctrl(그 밖)만 짧게 두 번 눌러 부르기. 끄면 바탕화면에서 키를 읽지 않는다
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -704,8 +738,8 @@ pub fn minute_of(hhmm: &str) -> Option<u32> {
     (h < 24 && m < 60 && hhmm.len() == 5).then_some(h * 60 + m)
 }
 
-pub const NOTICE_KINDS: [&str; 8] = [
-    "approval", "question", "result", "mail", "account", "work", "tting", "system",
+pub const NOTICE_KINDS: [&str; 9] = [
+    "approval", "question", "result", "reminder", "mail", "account", "work", "tting", "system",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -715,6 +749,8 @@ pub struct NotificationSettings {
     pub question: NoticePref,
     #[serde(deserialize_with = "result_pref")]
     pub result: NoticePref,
+    /// 켜 둔 브리핑 · 약속 · 제안
+    pub reminder: NoticePref,
     pub mail: NoticePref,
     pub account: NoticePref,
     pub work: NoticePref,
@@ -732,6 +768,7 @@ impl Default for NotificationSettings {
             approval: NoticePref::BOTH,
             question: NoticePref::BOTH,
             result: NoticePref::EVERYWHERE,
+            reminder: NoticePref::BOTH,
             mail: NoticePref::APP_ONLY,
             account: NoticePref::BOTH,
             work: NoticePref::APP_ONLY,
@@ -750,6 +787,7 @@ impl NotificationSettings {
             "approval" => self.approval,
             "question" => self.question,
             "result" => self.result,
+            "reminder" => self.reminder,
             "mail" => self.mail,
             "account" => self.account,
             "work" => self.work,

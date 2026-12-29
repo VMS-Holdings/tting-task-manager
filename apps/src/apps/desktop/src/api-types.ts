@@ -175,6 +175,16 @@ export interface StartState {
   desktop: CliState['id'][]
 }
 
+/** 「비서 세팅」에서 켜 두는 예약 프롬프트 */
+export type StarterJob = 'brief' | 'offers' | 'saved' | 'weekly'
+export type StarterStep = 'calendar' | 'mail' | 'messenger' | 'draft' | 'about' | 'tone' | 'avoid' | 'events' | StarterJob
+
+/** `app.starter`: 줄마다 켰는지. `show` 는 오늘 화면에 안내를 둘지 */
+export interface StarterState {
+  show: boolean
+  steps: Record<StarterStep, boolean>
+}
+
 /** `agents.clis`: 일을 맡길 수 있는 AI CLI 하나 */
 export interface CliState {
   id: 'claude' | 'agy'
@@ -797,7 +807,11 @@ export interface BatchJob {
   /** read = tting-task-manager 읽기 도구(할 일 · 대화 · Run · 기억 검색)를 쓴다 */
   tools: 'none' | 'read'
   notify: boolean
+  /** 알릴 것이 없다는 답이면 알리지 않는다 */
+  skip_empty: boolean
   enabled: boolean
+  /** 「비서 세팅」에서 켠 것 */
+  starter: StarterJob | null
   next_at: string | null
   last: BatchJobRun | null
   created_at: string
@@ -1314,7 +1328,7 @@ export type ServerEvent =
   | { kind: 'remote_event'; data: RemoteEvent }
 
 type NoticeLevel = 'info' | 'warn' | 'error' | 'ok'
-export const NOTICE_KINDS = ['approval', 'question', 'result', 'mail', 'account', 'work', 'tting', 'system'] as const
+export const NOTICE_KINDS = ['approval', 'question', 'result', 'reminder', 'mail', 'account', 'work', 'tting', 'system'] as const
 export type NoticeKind = (typeof NOTICE_KINDS)[number]
 
 /** 알림 목록의 한 줄 (`notices.list`) */
@@ -1945,6 +1959,10 @@ export interface SettingsView {
   telemetry: { usage: boolean | null }
   /** AI 비서. `call`: Ctrl 을 두 번 눌러 부르기. 이름 · persona 를 비워 두면 null */
   assistant: { call: { enabled: boolean }; name: string | null; persona: string | null; look: string | null; voice: { enabled: boolean }; desktop: { enabled: boolean } }
+  /** 내 소개 · 내 말투 · 싫어하는 것. 비워 두면 null */
+  profile: { about: string | null; tone: string | null; avoid: string | null }
+  /** 내일 일정을 전날 `at`(HH:MM)부터 알린다 */
+  reminders: { events: { enabled: boolean; at: string } }
   /** 내 스킬을 모아 둔 디렉토리의 절대 경로 */
   skills: { dirs: string[] }
   version: string

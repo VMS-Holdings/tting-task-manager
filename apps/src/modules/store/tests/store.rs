@@ -553,6 +553,23 @@ async fn mails_rpc_searches_heads_or_everything() {
     assert_eq!(found(json!({"q": "견적"})).await, ["m1", "m2"]);
     assert_eq!(found(json!({"q": "견적", "heads": true})).await, ["m1"]);
     assert_eq!(found(json!({"q": "mina", "heads": true})).await, ["m1"]);
+
+    let now = Utc::now();
+    let since = |mins| json!({"since": now - chrono::Duration::minutes(mins)});
+    assert_eq!(found(since(5)).await, ["m1", "m2"]);
+    assert!(found(since(-5)).await.is_empty());
+    // 막 연결해 모은 옛 메일은 새 메일이 아니다
+    store
+        .write(|tx| {
+            tting_task_manager_db::exec(
+                tx,
+                "UPDATE items SET created_at = 1000 WHERE source_id = 'm2'",
+                [],
+            )
+        })
+        .await
+        .unwrap();
+    assert_eq!(found(since(5)).await, ["m1"]);
 }
 
 /// 자동 메일 가운데 Notion 이 알린 것만 보인다.
@@ -590,7 +607,7 @@ async fn notion_notices_stay_among_the_mails_people_sent() {
         };
         items::upsert_item(&store, item).await.unwrap();
     }
-    let found = tting_task_manager_store::query::received_mails(&store, None, false, 10)
+    let found = tting_task_manager_store::query::received_mails(&store, Default::default(), 10)
         .await
         .unwrap();
     let mut ids: Vec<_> = found.iter().map(|m| m.source_id.as_str()).collect();

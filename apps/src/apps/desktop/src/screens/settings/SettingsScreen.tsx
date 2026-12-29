@@ -19,6 +19,7 @@ import type { MenuId } from './menus'
 import { ModelsPage } from './ModelsPage'
 import { NotificationsPage } from './NotificationsPage'
 import { RemotePage } from './RemotePage'
+import { StarterPage } from './StarterPage'
 import { StatusPage } from './StatusPage'
 import { ToolsDock } from './ToolsDock'
 import { ToolsPage } from './ToolsPage'
@@ -29,6 +30,7 @@ import { WorkspacePage } from './WorkspacePage'
 
 /** 스킬 · 프롬프트/스킬 테스트는 상세가 있어 스스로 화면을 채운다 */
 const PAGES: Record<Exclude<MenuId, 'skills' | 'lab'>, React.ComponentType> = {
+  starter: StarterPage,
   account: AccountPage,
   remote: RemotePage,
   appearance: AppearancePage,

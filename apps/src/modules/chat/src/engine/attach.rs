@@ -33,6 +33,8 @@ pub(super) struct Info {
     pub url: String,
     #[serde(default)]
     pub plugins: String,
+    #[serde(default)]
+    pub about_me: String,
     pub cwd: PathBuf,
     pub temp: Option<PathBuf>,
 }
@@ -97,6 +99,7 @@ impl Running {
             lang: info.lang,
             url: info.url,
             plugins: info.plugins,
+            about_me: info.about_me,
             pid: Some(from.pid),
             started: now.checked_sub(from.age).unwrap_or(now),
             cwd: info.cwd,

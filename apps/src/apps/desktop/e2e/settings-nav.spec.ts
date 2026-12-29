@@ -6,7 +6,7 @@ const open = (page: Page, hash: string, query = '') => page.goto(`${APP}/${query
 const appNav = (page: Page) => page.getByRole('navigation', { name: 'Main navigation' })
 const settingsNav = (page: Page) => page.getByRole('navigation', { name: 'Settings' })
 const item = (page: Page, id: string) => settingsNav(page).locator(`[data-menu="${id}"]`)
-const MENUS = ['Account', 'Remote', 'Appearance', 'Notifications', 'AI assistant', 'General', 'Workspace', 'Models', 'Chats & Runs', 'Skills', 'Prompt/Skill test', 'Service status', 'Connections', 'Import & export', 'Command line', 'Diagnostics', 'Advanced']
+const MENUS = ['Assistant setup', 'Account', 'Remote', 'Appearance', 'Notifications', 'AI assistant', 'General', 'Workspace', 'Models', 'Chats & Runs', 'Skills', 'Prompt/Skill test', 'Service status', 'Connections', 'Import & export', 'Command line', 'Diagnostics', 'Advanced']
 
 test('opening Settings replaces the app menu with the settings menu in the same frame', async ({ page }) => {
   await open(page, 'mail')
@@ -18,7 +18,7 @@ test('opening Settings replaces the app menu with the settings menu in the same 
   await expect(settingsNav(page).getByRole('button')).toHaveText([/^Back to app/, ...MENUS])
   expect(await settingsNav(page).boundingBox()).toEqual(frame)
   expect(await page.getByTestId('settings-back').boundingBox()).toEqual(first)
-  expect((await settingsNav(page).getByRole('textbox').boundingBox())!.y).toBeLessThan((await item(page, 'account').boundingBox())!.y)
+  expect((await settingsNav(page).getByRole('textbox').boundingBox())!.y).toBeLessThan((await item(page, 'starter').boundingBox())!.y)
   // 화면 자리에는 고른 메뉴의 내용만 있다
   await expect(page.locator('[data-screen="settings"]').getByRole('navigation')).toHaveCount(0)
   await expect(page.locator('[data-screen="settings"]').getByRole('heading', { name: 'Appearance', level: 1 })).toBeVisible()
@@ -97,10 +97,10 @@ test('the settings menu works from the keyboard', async ({ page }) => {
   await page.keyboard.press('Alt+Tab')
   await expect(settingsNav(page).getByRole('textbox')).toBeFocused()
   await page.keyboard.press('Alt+Tab')
-  await expect(item(page, 'account')).toBeFocused()
+  await expect(item(page, 'starter')).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/#\/settings\?tab=account$/)
-  await expect(item(page, 'account')).toBeFocused()
+  await expect(page).toHaveURL(/#\/settings\?tab=starter$/)
+  await expect(item(page, 'starter')).toBeFocused()
   await page.getByTestId('settings-back').focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/#\/mail$/)

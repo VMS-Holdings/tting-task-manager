@@ -1,9 +1,10 @@
 // 처음 켰을 때의 「시작하기」: 네 단계. 끝남은 서버가 실제 상태로 판정한다 (`app.setup`).
-import { Badge, Button, Card, IconButton, cn } from '@tting-task-manager/ui'
-import { Check, X } from 'lucide-react'
+import { Badge, Button, Card, IconButton } from '@tting-task-manager/ui'
+import { X } from 'lucide-react'
 import type { StartState, StartStep } from '../../api-types'
 import { type MsgKey, useT } from '../../i18n'
 import { providerName } from '../../parts/providers'
+import { StepMark } from '../../parts/StepMark'
 import { DESKTOP_NAMES } from '../../shell/clis'
 import { openSetupStep, SETUP_STEPS, setupProgress } from './today'
 
@@ -38,12 +39,7 @@ export function GettingStarted({ state, onClose }: { state: StartState; onClose:
           const finished = state.steps[k]
           return (
             <div key={k} data-step={k} data-done={finished} className="flex items-center gap-3 px-3 py-3">
-              <span
-                aria-hidden
-                className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border border-input text-meta tabular-nums text-ink2 [&_svg]:size-3.5', finished && 'bg-muted')}
-              >
-                {finished ? <Check /> : i + 1}
-              </span>
+              <StepMark n={i + 1} done={finished} />
               <div className="min-w-0 flex-1">
                 <div className="text-sub font-semibold text-ink">{t(TITLE[k])}</div>
                 <div className="mt-0.5 text-meta text-ink2">{about(k)}</div>

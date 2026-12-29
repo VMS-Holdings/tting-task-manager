@@ -1,5 +1,6 @@
 //! 대화 엔진(claude -p stream-json · agy acp)·LoopGuard·chat_* 저장·주제·맡긴 일·만든 파일·멀티 계정.
 
+mod about_me;
 mod acp;
 mod agents;
 mod approvals;
@@ -34,6 +35,7 @@ use tting_task_manager_mcp::ToolRegistry;
 use tting_task_manager_runtime::Ctx;
 use tting_task_manager_server_kit::{NoArgs, Rpc};
 
+pub use about_me::about_me;
 pub use agents::{clis, set_system_model};
 pub use approvals::CALL_READS;
 pub use authorize::{AuthOutcome, Authorizer};

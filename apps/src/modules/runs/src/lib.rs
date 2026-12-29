@@ -19,6 +19,7 @@ mod rules;
 mod schedules;
 mod schema;
 pub mod service;
+mod starter;
 mod tidy;
 mod tools;
 pub mod transfer;
@@ -70,6 +71,7 @@ pub use live::{
 pub use model::{NewRun, Run};
 pub use past_roles::carry_past_roles;
 pub use service::{Driver, TICKET_WAIT, service, service_with};
+pub use starter::{Starter, starters_on};
 pub use workspaces::ensure_workspaces;
 
 const KNOWLEDGE_ON_ACCEPT: i64 = 20;

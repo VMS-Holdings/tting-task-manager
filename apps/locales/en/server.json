@@ -6,6 +6,8 @@
   "error.keyring_timed_out": "The system credential store did not answer. Check whether it is asking for permission to let tting-task-manager read the key.",
   "notice.job_done": "Scheduled prompt “{title}” finished",
   "notice.job_failed": "Scheduled prompt “{title}” failed: {error}",
+  "notice.reminder_events": "Tomorrow: {events}",
+  "notice.reminder_result": "{title}: {text}",
   "notice.run_waiting": "A Run is waiting for your answer",
   "notice.run_draft": "A Run sent a draft for review",
   "notice.trigger_queued": "Automation: “{title}” starts in {minutes} min",

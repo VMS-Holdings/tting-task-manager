@@ -35,6 +35,7 @@ const SCOPES: [(&str, &[&str]); 15] = [
             "app.merge",
             "app.scrum_save",
             "app.setup_close",
+            "app.starter_close",
             "folders.create",
             "folders.update",
             "folders.move",
@@ -47,7 +48,10 @@ const SCOPES: [(&str, &[&str]); 15] = [
             "task_mcp.decide",
         ],
     ),
-    ("today:read", &["app.my_turn", "app.agenda", "app.setup"]),
+    (
+        "today:read",
+        &["app.my_turn", "app.agenda", "app.setup", "app.starter"],
+    ),
     ("runs:read", &["runs.list", "runs.live", "runs.place"]),
     ("chat:read", &["chat.rooms", "chat.room", "chat.messages"]),
     (

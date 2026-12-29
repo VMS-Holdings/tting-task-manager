@@ -10,7 +10,7 @@ import { summon } from '../../shell/assistant-state'
 import { AssistantLook } from '../../shell/AssistantLook'
 import { act, useLatest } from '../../shell/data'
 import { isDownloadError, onVoice, percentOf, voiceDownload, voiceError, voiceStatus, type VoiceStatus } from '../../shell/voice'
-import { SettingsBlock, SettingsPage, SettingsRow, SettingsSection } from './parts'
+import { SavedText, SettingsBlock, SettingsPage, SettingsRow, SettingsSection } from './parts'
 import { useSetter } from './useSettings'
 
 const MOODS: { id: AssistantMoodId; label: MsgKey }[] = [
@@ -35,18 +35,18 @@ export function AssistantPage() {
     <SettingsPage title={t('settings.menu.assistant')} description={t('assistant.page_description')}>
       <SettingsSection title={t('assistant.persona')}>
         <SettingsRow htmlFor="assistant-name" label={t('assistant.name')} hint={t('assistant.name_hint')}>
-          <Saved value={a.name ?? ''} onSave={(v) => set('assistant.name', v)}>
+          <SavedText value={a.name ?? ''} onSave={(v) => set('assistant.name', v)}>
             {(p) => <Input id="assistant-name" className="w-48" maxLength={40} placeholder={t('assistant.default_name')} disabled={busy} {...p} />}
-          </Saved>
+          </SavedText>
         </SettingsRow>
         <SettingsRow
           htmlFor="assistant-tone"
           label={t('assistant.tone')}
           hint={t('assistant.tone_hint')}
           below={
-            <Saved value={a.persona ?? ''} onSave={(v) => set('assistant.persona', v)}>
+            <SavedText value={a.persona ?? ''} onSave={(v) => set('assistant.persona', v)}>
               {(p) => <Textarea id="assistant-tone" rows={3} placeholder={t('assistant.tone_placeholder')} disabled={busy} {...p} />}
-            </Saved>
+            </SavedText>
           }
         />
         <SettingsRow
@@ -54,9 +54,9 @@ export function AssistantPage() {
           label={t('assistant.look')}
           hint={t('assistant.look_hint')}
           below={
-            <Saved value={a.look ?? ''} onSave={(v) => set('assistant.look', v)}>
+            <SavedText value={a.look ?? ''} onSave={(v) => set('assistant.look', v)}>
               {(p) => <Textarea id="assistant-look" rows={2} placeholder={t('assistant.look_placeholder')} disabled={busy} {...p} />}
-            </Saved>
+            </SavedText>
           }
         />
         <SettingsRow label={t('assistant.files')} hint={t('assistant.files_hint')} below={<Sources sources={lib?.sources ?? []} />} />
@@ -143,19 +143,6 @@ function VoiceModel() {
       )}
     </SettingsRow>
   )
-}
-
-/** 글 칸 하나: 쓰는 동안은 화면에만 두고, 칸을 떠날 때 바뀌었으면 저장한다 */
-function Saved({ value, onSave, children }: { value: string; onSave: (v: string) => Promise<unknown>; children: (p: { value: string; onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void; onBlur: () => void }) => React.ReactNode }) {
-  const [text, setText] = React.useState(value)
-  React.useEffect(() => setText(value), [value])
-  return children({
-    value: text,
-    onChange: (e) => setText(e.target.value),
-    onBlur: () => {
-      if (text.trim() !== value) void onSave(text)
-    },
-  })
 }
 
 async function base64(part: Blob): Promise<string> {

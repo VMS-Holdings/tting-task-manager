@@ -15,6 +15,8 @@
   "job_tools_none": "不使用工具",
   "job_tools_hint": "只读。不会修改或发送任何内容。",
   "job_notify": "完成后通知",
+  "job_skip_empty": "只在有事可说时",
+  "job_skip_empty_hint": "AI 回答没有要告诉的事时，不发通知。",
   "job_enabled": "开启",
   "job_run_now": "立即运行",
   "job_started": "已开始“{title}”",

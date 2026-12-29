@@ -15,6 +15,8 @@
   "job_tools_none": "No tools",
   "job_tools_hint": "Read-only. Never edits or sends anything.",
   "job_notify": "Notify when done",
+  "job_skip_empty": "Only when there is something to tell",
+  "job_skip_empty_hint": "No notification when the AI answers that there is nothing to tell.",
   "job_enabled": "On",
   "job_run_now": "Run now",
   "job_started": "Started “{title}”",

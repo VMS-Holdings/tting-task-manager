@@ -177,6 +177,8 @@ interface Methods {
   'app.agenda': [{}, T.Agenda]
   'app.setup': [{}, T.StartState]
   'app.setup_close': [{}, Ok]
+  'app.starter': [{}, T.StarterState]
+  'app.starter_close': [{}, Ok]
   'runs.start': [{ task: string; note: string; role?: string; model?: string }, T.Run]
   'runs.start_many': [
     Ws & { status?: string; topic?: string; q?: string; refs?: string[]; note: string; role?: string; model?: string; limit?: number },
@@ -211,7 +213,7 @@ interface Methods {
   'schedules.delete': [{ id: string }, Ok]
   'jobs.list': [{}, { items: T.BatchJob[] }]
   'jobs.save': [
-    { id?: string; title: string; prompt: string; recur: T.Recur; model?: string; effort?: T.Effort; tools: 'none' | 'read'; notify: boolean; enabled: boolean },
+    { id?: string; title: string; prompt: string; recur: T.Recur; model?: string; effort?: T.Effort; tools: 'none' | 'read'; notify: boolean; skip_empty?: boolean; enabled: boolean; starter?: T.StarterJob },
     T.BatchJob,
   ]
   'jobs.delete': [{ id: string }, Ok]

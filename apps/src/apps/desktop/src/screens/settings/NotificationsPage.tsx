@@ -1,8 +1,8 @@
 // 설정 → 알림: 종류마다 앱 알림(종 목록 · 토스트) · OS 알림 · tting 알림을 켜고 끈다. 방해 금지 시간에는 OS 알림만 막는다.
-import { cn, Input, Switch } from '@tting-task-manager/ui'
+import { cn, Switch } from '@tting-task-manager/ui'
 import type { NoticeKind } from '../../api-types'
 import { type MsgKey, useT } from '../../i18n'
-import { SettingsPage, SettingsRow, SettingsSection } from './parts'
+import { SettingsPage, SettingsRow, SettingsSection, TimeField } from './parts'
 import { useSetter } from './useSettings'
 
 interface KindRow {
@@ -11,7 +11,7 @@ interface KindRow {
   hint: MsgKey
   app: string
   os: string
-  /** tting 에서 받은 알림은 되보내지 않는다 */
+  /** 없으면 tting 으로 보내지 않는 종류다 */
   tting?: string
 }
 
@@ -19,6 +19,7 @@ const KINDS: KindRow[] = [
   { id: 'approval', label: 'settings.notifications.approval', hint: 'settings.notifications.approval_hint', app: 'notifications.approval.app', os: 'notifications.approval.os', tting: 'notifications.approval.tting' },
   { id: 'question', label: 'settings.notifications.question', hint: 'settings.notifications.question_hint', app: 'notifications.question.app', os: 'notifications.question.os', tting: 'notifications.question.tting' },
   { id: 'result', label: 'settings.notifications.result', hint: 'settings.notifications.result_hint', app: 'notifications.result.app', os: 'notifications.result.os', tting: 'notifications.result.tting' },
+  { id: 'reminder', label: 'settings.notifications.reminder', hint: 'settings.notifications.reminder_hint', app: 'notifications.reminder.app', os: 'notifications.reminder.os' },
   { id: 'mail', label: 'settings.notifications.mail', hint: 'settings.notifications.mail_hint', app: 'notifications.mail.app', os: 'notifications.mail.os', tting: 'notifications.mail.tting' },
   { id: 'account', label: 'settings.notifications.account', hint: 'settings.notifications.account_hint', app: 'notifications.account.app', os: 'notifications.account.os', tting: 'notifications.account.tting' },
   { id: 'work', label: 'settings.notifications.work', hint: 'settings.notifications.work_hint', app: 'notifications.work.app', os: 'notifications.work.os', tting: 'notifications.work.tting' },
@@ -79,15 +80,6 @@ function PlaceSwitch({ kind, place, checked, disabled, onChange }: { kind: strin
     <label className="flex items-center gap-2 text-meta text-ink2">
       {place}
       <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} aria-label={`${kind} · ${place}`} />
-    </label>
-  )
-}
-
-function TimeField({ label, value, disabled, onChange }: { label: string; value: string; disabled: boolean; onChange: (v: string) => void }) {
-  return (
-    <label className="flex items-center gap-2 text-meta text-ink2">
-      {label}
-      <Input size="sm" type="time" className="w-32" value={value} disabled={disabled} aria-label={label} onChange={(e) => e.target.value && onChange(e.target.value)} />
     </label>
   )
 }

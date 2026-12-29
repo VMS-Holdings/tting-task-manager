@@ -32,6 +32,8 @@ pub const EDITABLE: &[Editable] = &[
     Editable::new("notifications.result.app", Kind::Bool, false),
     Editable::new("notifications.result.os", Kind::Bool, false),
     Editable::new("notifications.result.tting", Kind::Bool, false),
+    Editable::new("notifications.reminder.app", Kind::Bool, false),
+    Editable::new("notifications.reminder.os", Kind::Bool, false),
     Editable::new("notifications.mail.app", Kind::Bool, false),
     Editable::new("notifications.mail.os", Kind::Bool, false),
     Editable::new("notifications.mail.tting", Kind::Bool, false),
@@ -62,6 +64,11 @@ pub const EDITABLE: &[Editable] = &[
     Editable::new("assistant.call.enabled", Kind::Bool, false),
     Editable::new("assistant.voice.enabled", Kind::Bool, false),
     Editable::new("assistant.desktop.enabled", Kind::Bool, false),
+    Editable::new("profile.about", Kind::Text(PERSONA_CHARS), false),
+    Editable::new("profile.tone", Kind::Text(PERSONA_CHARS), false),
+    Editable::new("profile.avoid", Kind::Text(PERSONA_CHARS), false),
+    Editable::new("reminders.events.enabled", Kind::Bool, false),
+    Editable::new("reminders.events.at", Kind::Time, false),
 ];
 
 const NAME_CHARS: usize = 40;
@@ -208,6 +215,8 @@ async fn get(ctx: &Ctx) -> AppResult<Value> {
         "embeddings": { "local": c.embeddings.local },
         "telemetry": { "usage": c.telemetry.usage },
         "assistant": c.assistant,
+        "profile": c.profile,
+        "reminders": c.reminders,
         "skills": { "dirs": c.skills.dirs },
         "version": tting_task_manager_base::VERSION,
         "platform": tting_task_manager_platform::platform_name(),

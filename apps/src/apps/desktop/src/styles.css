@@ -20,6 +20,7 @@
   [data-settings-menus] { padding-block: 0; }
   [data-settings-menus] > div { padding-block: calc(var(--spacing) * 0.5); }
   [data-settings-menus] button { height: calc(var(--spacing) * 6); }
+  [data-settings-menus] > div > div { padding-block: calc(var(--spacing) * 0.5) 0; }
 }
 
 /* 바탕화면의 AI 비서 창은 투명하다: 캐릭터와 말풍선만 보인다 */

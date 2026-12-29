@@ -79,6 +79,17 @@ impl Recur {
         }
     }
 
+    /// `decide` 와 같지만 `late` 안에 지나간 회차는 건너뛰지 않고 한 번 돈다.
+    pub fn decide_late(&self, last: DateTime<Utc>, now: DateTime<Utc>, late: Duration) -> Action {
+        let due = |from| self.next_after(from).is_some_and(|d| d <= now);
+        match self {
+            _ if !due(last) => Action::Wait,
+            Recur::Every { .. } => Action::Fire,
+            _ if due(last.max(now - late)) => Action::Fire,
+            _ => Action::Skip,
+        }
+    }
+
     /// `after` 다음(같은 분 제외)에 오는 첫 회차
     pub fn next_after(&self, after: DateTime<Utc>) -> Option<DateTime<Utc>> {
         match self {
@@ -301,12 +312,21 @@ mod tests {
             weekdays: vec![2],
             at_minute: 60,
         };
+        // 60분마다는 오래 꺼져 있었어도 한 번 돈다
+        let hours = Duration::hours;
+        assert_eq!(every.decide_late(t0, t0 + hours(9), hours(1)), Action::Fire);
         let mon = Utc.with_ymd_and_hms(2026, 5, 4, 12, 0, 0).unwrap();
         let due = Utc.with_ymd_and_hms(2026, 5, 5, 1, 0, 0).unwrap();
         assert_eq!(weekly.next_after(mon), Some(due));
         assert_eq!(weekly.next_after(due), Some(due + Duration::days(7)));
         assert_eq!(weekly.decide(mon, due + Duration::minutes(2)), Action::Fire);
         assert_eq!(weekly.decide(mon, due - Duration::minutes(1)), Action::Wait);
+        let late = |now| weekly.decide_late(mon, now, hours(4));
+        assert_eq!(late(due - Duration::minutes(1)), Action::Wait);
+        assert_eq!(late(due + hours(3)), Action::Fire);
+        assert_eq!(late(due + hours(5)), Action::Skip);
+        // 여러 회차를 놓쳤으면 가장 최근 회차가 늦은 만큼만 본다
+        assert_eq!(late(due + Duration::days(7) + hours(1)), Action::Fire);
         assert!(
             Recur::Weekly {
                 weekdays: vec![],

@@ -102,7 +102,7 @@ test('mark all read clears the count, and the settings link opens Notifications'
 test('each kind has an app, an OS and a tting switch, and quiet hours unlock their times', async ({ page }) => {
   await page.goto(`${APP}/#/settings?tab=notifications`)
   const rows = page.locator('[data-notice-kind]')
-  await expect(rows).toHaveCount(8)
+  await expect(rows).toHaveCount(9)
   const mailOs = page.getByRole('switch', { name: 'Mail drafts · macOS notification' })
   await expect(mailOs).not.toBeChecked()
   await expect(page.getByRole('switch', { name: 'Mail drafts · In the app' })).toBeChecked()

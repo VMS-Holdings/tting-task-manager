@@ -15,6 +15,8 @@
   "job_tools_none": "ツールなし",
   "job_tools_hint": "読むだけです。編集や送信はしません。",
   "job_notify": "終わったら通知",
+  "job_skip_empty": "知らせることがあるときだけ",
+  "job_skip_empty_hint": "AI が知らせることはないと答えたら通知しません。",
   "job_enabled": "オン",
   "job_run_now": "今すぐ実行",
   "job_started": "「{title}」を開始しました",
