@@ -294,6 +294,14 @@
   background-color: color-mix(in srgb, var(--ok) 20%, transparent);
 }
 
+/* 잡아 끌 수 있는 제목 줄 · 이름 줄 (components/panes.tsx 의 grip). 안의 단추는 제 모양 그대로다 */
+[data-pane-grip] {
+  cursor: grab;
+}
+[data-pane-grip] :is(button, a, input, [role='tab']) {
+  cursor: default;
+}
+
 /* 칸으로 끌어 옮기는 동안 (lib/pane-drag.ts): 글이 골라지지 않고, 어디서나 잡은 손 모양이다 */
 [data-pane-dragging],
 [data-pane-dragging] * {

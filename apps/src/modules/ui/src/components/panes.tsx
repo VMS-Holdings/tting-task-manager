@@ -16,8 +16,8 @@ export interface PaneControl {
   selected: boolean
   /** 화면에 보인다 (하나만 볼 때 나머지는 감춘다) */
   shown: boolean
-  /** 제목 줄에 붙인다: 끌어서 옮긴다 */
-  grip: (info?: Omit<PaneDrag, 'open'>) => Partial<ReturnType<typeof paneDragProps>>
+  /** 제목 줄 · 이름 줄에 붙인다: 끌어서 옮긴다. 하나만 볼 때는 칸이 하나뿐일 때만 끌린다 */
+  grip: (info?: Omit<PaneDrag, 'open'>) => Partial<ReturnType<typeof paneDragProps> & { 'data-pane-grip': string }>
 }
 
 export interface PaneLabels {
@@ -146,7 +146,7 @@ export function PaneGrid({
               }}
               onFocusCapture={() => !on && !pressing.current && onSelect(open)}
             >
-              {children(open, { rect, many, selected: on, shown, grip: (info) => ((many || mate) && !solo ? paneDragProps(open, info && { hint: labels.moving, ...info }) : {}) })}
+              {children(open, { rect, many, selected: on, shown, grip: (info) => ((many ? !solo : mate) ? { ...paneDragProps(open, info && { hint: labels.moving, ...info }), 'data-pane-grip': '' } : {}) })}
               {many && on && !solo ? <div aria-hidden className="pointer-events-none absolute inset-0 z-20 border-2 border-ink" /> : null}
               {/* 떠난 자리는 흐려진다. 안의 iframe 이 끌기를 가로채지 않게 덮는다 */}
               {taken === open ? <div aria-hidden data-testid="pane-leaving" className="absolute inset-0 z-30 bg-bg/60" /> : null}
