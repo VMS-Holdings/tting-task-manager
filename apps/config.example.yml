@@ -48,6 +48,7 @@ notifications:                  # 종류마다 앱 알림(종 목록 · 토스�
   approval: { app: true, os: true, tting: false }
   question: { app: true, os: true, tting: false }
   result: { app: true, os: true, tting: true }
+  reminder: { app: true, os: true }  # 비서 세팅에서 켠 브리핑 · 약속 · 제안
   mail: { app: true, os: false, tting: false }
   account: { app: true, os: true, tting: false }
   work: { app: true, os: false, tting: false }
@@ -55,6 +56,10 @@ notifications:                  # 종류마다 앱 알림(종 목록 · 토스�
   system: { app: true, os: true, tting: false }
   tting_text: false             # true 면 tting 으로 보낼 때 알림 문장도 싣는다
   quiet: { enabled: false, from: "21:00", to: "08:00" }   # 이 시간에는 OS 알림만 막는다
+
+profile: {}                     # { about, tone, avoid } 내 소개 · 내 말투 · 싫어하는 것. 모든 대화 · Run · 예약 프롬프트의 규칙에 들어간다. Settings → 비서 세팅
+reminders:
+  events: { enabled: false, at: "18:00" }   # 내일 일정을 전날 이 시각부터 알린다. Settings → 비서 세팅
 
 remote: { enabled: false }      # true 면 폰 · 웹의 tting 에서 이 컴퓨터를 보고 시킨다. 통신 기록이 tting 서버에 최대 1일 저장된다. Settings → 리모트
 

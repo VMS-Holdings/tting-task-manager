@@ -15,6 +15,8 @@
   "job_tools_none": "도구 없이",
   "job_tools_hint": "읽기만 해요. 고치거나 보내는 도구는 쓰지 않아요.",
   "job_notify": "끝나면 알림",
+  "job_skip_empty": "알릴 것이 있을 때만",
+  "job_skip_empty_hint": "AI 가 알릴 것이 없다고 답하면 알리지 않아요.",
   "job_enabled": "켜짐",
   "job_run_now": "지금 실행",
   "job_started": "「{title}」을 시작했어요",

@@ -1,9 +1,10 @@
 // 고정 자료: app.* (search/notes/timeline 제외) + knowledge 중복 검사 · 대기 지식
-import type { AgendaItem, DuplicateCheck, Item, ItemActivity, JudgedDuplicate, KnowledgeConflict, Run, Session, TaskDraft, TaskOrigin, TaskStatus } from '../api-types'
+import type { AgendaItem, DuplicateCheck, Item, ItemActivity, JudgedDuplicate, KnowledgeConflict, Run, Session, StarterJob, TaskDraft, TaskOrigin, TaskStatus } from '../api-types'
 import { connections } from './accounts'
 import { CLIS } from './clis'
 import { CONNECTIONS, day, EMPTY, findTask, iso, MEMOS, newId, PEOPLE, RUNS, SESSIONS, slackTitle, stopRun, TASKS, WAITING } from './data'
-import { hasProject } from './system'
+import { JOBS } from './jobs'
+import { hasProject, SETTINGS } from './system'
 import { receivedMail } from './mailbox'
 import { noteMadeTask, notePageOfTask, noteTaskRefs, noteTitle } from './note'
 import { FixtureError, type Handlers } from './types'
@@ -239,6 +240,7 @@ const AGENDA: AgendaItem[] = EMPTY
     ]
 
 let setupClosed = false
+let starterClosed = false
 
 const handlers = {
   'app.today': ({ workspace }) => ({
@@ -257,6 +259,32 @@ const handlers = {
 
   'app.setup_close': () => {
     setupClosed = true
+    return { ok: true }
+  },
+
+  'app.starter': () => {
+    const caps = connections().flatMap((c) => c.accounts.flatMap((a) => a.caps))
+    const { profile, reminders } = SETTINGS
+    const on = (id: StarterJob) => JOBS.some((j) => j.starter === id && j.enabled)
+    const steps = {
+      calendar: caps.includes('cal_read'),
+      mail: caps.includes('mail_read'),
+      messenger: connections().some((c) => ['slack', 'kakaotalk', 'teams', 'line', 'whatsapp', 'apple_messages'].includes(c.provider)),
+      draft: false,
+      about: !!profile.about,
+      tone: !!profile.tone,
+      avoid: !!profile.avoid,
+      events: reminders.events.enabled,
+      brief: on('brief'),
+      offers: on('offers'),
+      saved: on('saved'),
+      weekly: on('weekly'),
+    }
+    return { show: !starterClosed && !Object.values(steps).every(Boolean), steps }
+  },
+
+  'app.starter_close': () => {
+    starterClosed = true
     return { ok: true }
   },
 

@@ -1,6 +1,6 @@
 // 설정 화면 부품: 페이지 머리, 행을 구분선으로 잇는 묶음.
 import * as React from 'react'
-import { cn, Section } from '@tting-task-manager/ui'
+import { cn, Input, Section } from '@tting-task-manager/ui'
 
 export function SettingsPage({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
@@ -101,4 +101,26 @@ export function SettingsRow({
 /** 행 대신 칸 전체를 쓰는 내용 (출력 · 빈 화면 · 불러오는 중) */
 export function SettingsBlock({ children, className }: { children: React.ReactNode; className?: string }) {
   return <div className={cn('px-4 py-3', className)}>{children}</div>
+}
+
+/** 글 칸 하나: 쓰는 동안은 화면에만 두고, 칸을 떠날 때 바뀌었으면 저장한다 */
+export function SavedText({ value, onSave, children }: { value: string; onSave: (v: string) => Promise<unknown>; children: (p: { value: string; onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void; onBlur: () => void }) => React.ReactNode }) {
+  const [text, setText] = React.useState(value)
+  React.useEffect(() => setText(value), [value])
+  return children({
+    value: text,
+    onChange: (e) => setText(e.target.value),
+    onBlur: () => {
+      if (text.trim() !== value) void onSave(text)
+    },
+  })
+}
+
+export function TimeField({ label, value, disabled, onChange }: { label: string; value: string; disabled: boolean; onChange: (v: string) => void }) {
+  return (
+    <label className="flex items-center gap-2 text-meta text-ink2">
+      {label}
+      <Input size="sm" type="time" className="w-32" value={value} disabled={disabled} aria-label={label} onChange={(e) => e.target.value && onChange(e.target.value)} />
+    </label>
+  )
 }

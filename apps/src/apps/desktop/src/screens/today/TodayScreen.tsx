@@ -18,6 +18,7 @@ import { act, useLatest, useServerEvent } from '../../shell/data'
 import { CONNECTIONS, go, type ScreenProps } from '../../shell/nav'
 import { CheckSection } from './Checks'
 import { GettingStarted } from './GettingStarted'
+import { StarterCard } from './StarterCard'
 import { MyTurnSection } from './MyTurn'
 import { agendaDetail, isPast, toCheck } from './today'
 
@@ -39,6 +40,7 @@ export default function TodayScreen({ active }: ScreenProps) {
   const pending = useLatest('knowledge.pending', {}, { active, scopes: ['knowledge'] })
   const agenda = useLatest('app.agenda', {}, { active, scopes: ['accounts'], pollMs: AGENDA_POLL_MS })
   const setup = useLatest('app.setup', {}, { active, scopes: ['tasks', 'accounts', 'projects', 'agents', 'settings'] })
+  const starter = useLatest('app.starter', {}, { active, scopes: ['accounts', 'settings', 'jobs', 'outputs'] })
   useServerEvent((e) => {
     if (changesLive(e)) turn.reload()
   })
@@ -46,10 +48,13 @@ export default function TodayScreen({ active }: ScreenProps) {
   const checkRef = React.useRef<HTMLDivElement>(null)
 
   const reload = () => {
-    for (const q of [today, turn, pending, agenda, setup]) q.reload()
+    for (const q of [today, turn, pending, agenda, setup, starter]) q.reload()
   }
   const closeSetup = async () => {
     if ((await act('app.setup_close', {})) !== undefined) setup.reload()
+  }
+  const closeStarter = async () => {
+    if ((await act('app.starter_close', {})) !== undefined) starter.reload()
   }
 
   const d = today.data
@@ -72,6 +77,7 @@ export default function TodayScreen({ active }: ScreenProps) {
         <div className="flex flex-col gap-5 px-screen-x pt-4 pb-float-clear">
           {today.error || turn.error ? <ErrorLine onRetry={reload} retryLabel={t('common.retry')}>{t('common.load_failed')}</ErrorLine> : null}
           {starting ? <GettingStarted state={starting} onClose={() => void closeSetup()} /> : null}
+          {setup.data && !starting && starter.data?.show ? <StarterCard state={starter.data} onClose={() => void closeStarter()} /> : null}
           {bare ? null : (
             <div className="grid grid-cols-11 gap-5">
               <div className="col-span-7 flex min-w-0 flex-col gap-5">

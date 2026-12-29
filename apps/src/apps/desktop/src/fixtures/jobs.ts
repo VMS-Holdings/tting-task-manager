@@ -56,6 +56,8 @@ export const JOBS: BatchJob[] = [
     effort: null,
     tools: 'read',
     notify: true,
+    skip_empty: false,
+    starter: null,
     enabled: true,
   }),
   job({
@@ -67,6 +69,8 @@ export const JOBS: BatchJob[] = [
     effort: 'high',
     tools: 'read',
     notify: true,
+    skip_empty: false,
+    starter: null,
     enabled: true,
   }),
   job({
@@ -78,6 +82,8 @@ export const JOBS: BatchJob[] = [
     effort: null,
     tools: 'none',
     notify: false,
+    skip_empty: false,
+    starter: null,
     enabled: false,
   }),
 ]
@@ -100,6 +106,7 @@ export default {
     if (!a.prompt.trim()) throw new FixtureError('invalid', 'Instructions are required')
     if (a.recur.kind === 'cron' && a.recur.expr.trim().split(/\s+/).length !== 5) throw new FixtureError('invalid', 'cron needs five fields')
     const prev = a.id ? find(a.id) : undefined
+    if (!prev && a.starter && JOBS.some((j) => j.starter === a.starter)) throw new FixtureError('conflict', 'this starter job already exists')
     const fields = {
       title: a.title.trim(),
       prompt: a.prompt.trim(),
@@ -108,6 +115,8 @@ export default {
       effort: a.effort || null,
       tools: a.tools,
       notify: a.notify,
+      skip_empty: a.skip_empty ?? prev?.skip_empty ?? false,
+      starter: prev?.starter ?? a.starter ?? null,
       enabled: a.enabled,
     }
     const j = prev ? Object.assign(prev, fields) : job({ id: newId('J'), ...fields })

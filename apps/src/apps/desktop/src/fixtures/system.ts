@@ -47,6 +47,7 @@ export const SETTINGS: SettingsView = {
     approval: { app: true, os: true, tting: false },
     question: { app: true, os: true, tting: false },
     result: { app: true, os: true, tting: true },
+    reminder: { app: true, os: true, tting: false },
     mail: { app: true, os: false, tting: false },
     account: { app: true, os: true, tting: false },
     work: { app: true, os: false, tting: false },
@@ -56,6 +57,8 @@ export const SETTINGS: SettingsView = {
     tting_text: false,
   },
   assistant: { call: { enabled: ASK.get('call') !== 'off' }, name: null, persona: null, look: null, voice: { enabled: true }, desktop: { enabled: ASK.get('desktop') !== 'off' } },
+  profile: { about: null, tone: null, avoid: null },
+  reminders: { events: { enabled: false, at: '18:00' } },
   knowledge: { skip_issues: ['atlas'], link_existing: false },
   mail: { profiles: [] },
   embeddings: { local: true },
@@ -182,6 +185,9 @@ export default {
       remoteSince = value ? Date.now() : null
       if (value) setTimeout(() => changed('remote'), REMOTE_CONNECT_MS)
     }
+    if (path === 'reminders.events.enabled') SETTINGS.reminders.events.enabled = value === true
+    if (path === 'reminders.events.at') SETTINGS.reminders.events.at = String(value)
+    if (head === 'profile' && key) (SETTINGS.profile as Record<string, string | null>)[key] = String(value).trim() || null
     const [, kind, field] = path.split('.')
     if (head === 'notifications' && kind && field) (SETTINGS.notifications as unknown as Record<string, Record<string, unknown>>)[kind]![field] = value
     SETTINGS.revision = `r-${Date.now()}`

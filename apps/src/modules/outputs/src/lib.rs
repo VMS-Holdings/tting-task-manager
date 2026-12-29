@@ -52,6 +52,20 @@ pub use message::{WaitingMessage, route as message_route, waiting_messages};
 pub use messenger::tools as messenger_tools;
 pub use slack::tools as slack_tools;
 
+/// 메일이나 메신저로 보낼 글을 쓴 적이 있는가.
+pub async fn has_drafted(ctx: &Ctx) -> AppResult<bool> {
+    let kinds = Json([mail::KIND, kakaotalk::KIND, slack::KIND, teams::KIND]);
+    ctx.app_sqlite()?
+        .read(move |c| {
+            scalar(
+                c,
+                "SELECT EXISTS (SELECT 1 FROM outputs WHERE kind IN (SELECT value FROM json_each(?1)))",
+                [kinds],
+            )
+        })
+        .await
+}
+
 /// 앱이 뜰 때 한 번: 보내던 중에 꺼진 것은 나갔는지 모른다고 표시한다.
 pub async fn boot(ctx: &Ctx) {
     mail::boot(ctx).await;

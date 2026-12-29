@@ -2,6 +2,7 @@
 
 mod find;
 mod live;
+mod reminders;
 mod today;
 #[cfg(test)]
 mod tools_tests;
@@ -282,6 +283,7 @@ fn spawn_loops(ctx: &Arc<Ctx>, rpc: &Arc<Rpc>, cut_off: Vec<String>) {
     tting_task_manager_market::spawn_loops(ctx.clone());
     tting_task_manager_chat::spawn_loops(ctx.clone(), cut_off);
     tting_task_manager_runs::spawn_loops(ctx.clone());
+    reminders::spawn_loops(ctx.clone());
     tting_task_manager_knowledge::spawn_loops(ctx.clone());
     tting_task_manager_index::spawn_loops(
         ctx.clone(),

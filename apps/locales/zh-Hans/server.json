@@ -6,6 +6,8 @@
   "error.keyring_timed_out": "系统凭据存储没有响应。请检查它是否在请求允许 tting-task-manager 读取密钥。",
   "notice.job_done": "定时提示词“{title}”已完成",
   "notice.job_failed": "定时提示词“{title}”失败：{error}",
+  "notice.reminder_events": "明天的日程：{events}",
+  "notice.reminder_result": "{title}：{text}",
   "notice.run_waiting": "Run 正在等待你的回答",
   "notice.run_draft": "Run 发来了待确认的草稿",
   "notice.trigger_queued": "自动化：“{title}”将在 {minutes} 分钟后开始",

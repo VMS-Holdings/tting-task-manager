@@ -1,4 +1,4 @@
-//! 오늘 화면이 읽는 것: `app.my_turn`(내가 답해야 하는 것) · `app.agenda`(오늘 일정) · `app.setup`(처음 켰을 때의 「시작하기」).
+//! 오늘 화면이 읽는 것: `app.my_turn`(내가 답해야 하는 것) · `app.agenda`(오늘 일정) · `app.setup`(처음 켰을 때의 「시작하기」) · `app.starter`(「비서 세팅」).
 //! 「내 차례」의 승인 · 질문 · 결과는 heading 「진행 중인 작업」(`app.live`)과 같은 줄에서, 나머지(`asked`)는 두 곳이 함께 쓴다.
 //! 끝낼지 묻는 할 일 · 메일 초안 · 다시 로그인은 알림 저장소가 풀렸는지 보는 것과 같은 상태에서 만든다.
 //! 할 일인지 정할 것은 Task MCP 가 받아 둔 것 가운데 AI 가 애매하다고 한 것이다.
@@ -16,7 +16,7 @@ use tting_task_manager_base::time::{day_range, today_kst};
 use tting_task_manager_base::{AppError, AppResult};
 use tting_task_manager_config::{Config, Person};
 use tting_task_manager_outputs::{WaitingMail, WaitingMessage};
-use tting_task_manager_runs::{Live, LiveKind};
+use tting_task_manager_runs::{Live, LiveKind, Starter};
 use tting_task_manager_runtime::Ctx;
 use tting_task_manager_server_kit::{NoArgs, Rpc};
 
@@ -322,6 +322,7 @@ async fn agenda(ctx: &Arc<Ctx>) -> AppResult<Value> {
 struct SetupMark {
     opened_at: Option<DateTime<Utc>>,
     closed_at: Option<DateTime<Utc>>,
+    starter_closed_at: Option<DateTime<Utc>>,
 }
 
 fn setup_file(ctx: &Ctx) -> PathBuf {
@@ -404,6 +405,74 @@ fn close_setup(ctx: &Arc<Ctx>) -> AppResult<Value> {
     Ok(json!({"ok": true}))
 }
 
+/// 「비서 세팅」의 줄마다 켰는지. 늘 켜져 있는 안전 줄은 화면이 안다.
+#[derive(Debug, Default, Serialize)]
+struct StarterSteps {
+    calendar: bool,
+    mail: bool,
+    messenger: bool,
+    draft: bool,
+    about: bool,
+    tone: bool,
+    avoid: bool,
+    brief: bool,
+    events: bool,
+    offers: bool,
+    saved: bool,
+    weekly: bool,
+}
+
+impl StarterSteps {
+    fn all(&self) -> bool {
+        self.calendar
+            && self.mail
+            && self.messenger
+            && self.draft
+            && self.about
+            && self.tone
+            && self.avoid
+            && self.brief
+            && self.events
+            && self.offers
+            && self.saved
+            && self.weekly
+    }
+}
+
+async fn starter(ctx: &Arc<Ctx>) -> AppResult<Value> {
+    let cfg = ctx.config();
+    let on = tting_task_manager_runs::starters_on(ctx).await?;
+    let has = |cap: Cap| {
+        cfg.accounts
+            .keys()
+            .any(|a| tting_task_manager_accounts::caps_of(&cfg, a).contains(&cap))
+    };
+    let written = |v: &Option<String>| v.as_deref().is_some_and(|s| !s.trim().is_empty());
+    let steps = StarterSteps {
+        calendar: has(Cap::CalRead),
+        mail: has(Cap::MailRead),
+        messenger: tting_task_manager_accounts::names::messenger_connected(&cfg),
+        draft: tting_task_manager_outputs::has_drafted(ctx).await?,
+        about: written(&cfg.profile.about),
+        tone: written(&cfg.profile.tone),
+        avoid: written(&cfg.profile.avoid),
+        brief: on.contains(&Starter::Brief),
+        events: cfg.reminders.events.enabled,
+        offers: on.contains(&Starter::Offers),
+        saved: on.contains(&Starter::Saved),
+        weekly: on.contains(&Starter::Weekly),
+    };
+    let show = read_mark(ctx).starter_closed_at.is_none() && !steps.all();
+    Ok(json!({"show": show, "steps": steps}))
+}
+
+fn close_starter(ctx: &Arc<Ctx>) -> AppResult<Value> {
+    let mut mark = read_mark(ctx);
+    mark.starter_closed_at = Some(Utc::now());
+    write_mark(ctx, &mark)?;
+    Ok(json!({"ok": true}))
+}
+
 pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     let mut r = Rpc::new();
     r.handle(&ctx, "app.my_turn", |c, a: TurnArgs| async move {
@@ -419,6 +488,12 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     );
     r.handle(&ctx, "app.setup_close", |c, _: NoArgs| async move {
         close_setup(&c)
+    });
+    r.handle(&ctx, "app.starter", |c, _: NoArgs| async move {
+        starter(&c).await
+    });
+    r.handle(&ctx, "app.starter_close", |c, _: NoArgs| async move {
+        close_starter(&c)
     });
     r
 }
@@ -771,6 +846,39 @@ mod tests {
         assert_eq!(setup(&ctx).await.unwrap()["show"], false);
     }
 
+    #[tokio::test]
+    async fn starter_steps_follow_the_real_state_until_closed() {
+        let t = tting_task_manager_testkit::TestCtx::sqlite(
+            "connections:\n  g: {name: 나, provider: google, setup: oauth, method: oauth}\naccounts:\n  cal: {source: gcal, connection: g}\n  talk: {source: kakaotalk}\nprofile:\n  tone: 짧은 존댓말\n  avoid: ' '\nreminders:\n  events: {enabled: true}\n",
+        )
+        .await;
+        let v = starter(&t.ctx).await.unwrap();
+        let on = |v: &Value| -> Vec<String> {
+            let steps = v["steps"].as_object().unwrap().iter();
+            steps
+                .filter(|(_, x)| **x == json!(true))
+                .map(|(k, _)| k.clone())
+                .collect()
+        };
+        let mut got = on(&v);
+        got.sort();
+        assert_eq!(got, ["calendar", "events", "messenger", "tone"]);
+        assert_eq!(v["show"], true);
+
+        let job = json!({
+            "title": "아침 브리핑", "prompt": "오늘을 정리해 줘", "tools": "read", "notify": true,
+            "enabled": true, "starter": "brief", "recur": {"kind": "weekly", "weekdays": [0], "at_minute": 0},
+        });
+        let runs = tting_task_manager_runs::rpc(t.ctx.clone());
+        runs.call("jobs.save", job).await.unwrap();
+        close_starter(&t.ctx).unwrap();
+        let v = starter(&t.ctx).await.unwrap();
+        assert!(on(&v).contains(&"brief".to_string()));
+        assert_eq!(v["show"], false);
+        // 「시작하기」 표시는 그대로다
+        assert!(read_mark(&t.ctx).closed_at.is_none());
+    }
+
     /// 처음 켰을 때 열리고, 첫 단계를 끝내도 남고, 다 끝나거나 닫으면 사라진다.
     #[test]
     fn setup_opens_on_an_empty_home_and_stays_until_done_or_closed() {
@@ -785,7 +893,7 @@ mod tests {
 
         let opened = SetupMark {
             opened_at: Some(at(0)),
-            closed_at: None,
+            ..Default::default()
         };
         let one_done = Steps {
             connect: true,

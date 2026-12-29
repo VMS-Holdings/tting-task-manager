@@ -8,7 +8,8 @@ use tting_task_manager_config::{AccountConfig, Config, ConnectionConfig};
 use tting_task_manager_mcp::ResultHook;
 use tting_task_manager_runtime::Ctx;
 
-use crate::{providers, store};
+use crate::providers::{self, Kind};
+use crate::store;
 
 pub const NAME_MAX: usize = 20;
 pub const NOTE_MAX: usize = 200;
@@ -160,6 +161,14 @@ pub fn pick<'a>(
 /// 이 소스를 연결했는가.
 pub fn connected(cfg: &Config, source: &str) -> bool {
     cfg.accounts.values().any(|a| a.source == source)
+}
+
+/// 카카오톡 · Slack 같은 메신저를 하나라도 연결했는가.
+pub fn messenger_connected(cfg: &Config) -> bool {
+    cfg.accounts.values().any(|a| {
+        providers::provider(&a.source)
+            .is_ok_and(|p| p.setups.iter().any(|s| s.kind == Kind::Messenger))
+    })
 }
 
 /// 연결 이름으로 고른 이 소스의 계정. 하나뿐이면 이름을 비워도 된다.

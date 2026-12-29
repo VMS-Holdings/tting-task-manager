@@ -22,7 +22,7 @@ Checks whether the page behind a link has changed. When it has, a comment on the
 Creates a task and hands over a run at the times you set.
 
 - In **New schedule**, write a title and what to do, then set how it repeats: days and time, every so many minutes, or cron. You can also pick a model and a role.
-- **Scheduled prompts** do not create tasks. They run the instruction you wrote on a model and keep the result in **History**. With tools set to **May read my tasks, chats and memory**, the job only reads. It does not change or send anything.
+- **Scheduled prompts** do not create tasks. They run the instruction you wrote on a model and keep the result in **History**. With tools set to **May read my tasks, chats and memory**, the job only reads. It does not change or send anything. Turn on **Only when there is something to tell** and a run where the AI answers that there is nothing to tell sends no notification. Ready-made jobs such as the morning briefing are in Settings → Assistant setup.
 - **Start runs on many tasks** starts a run with the same instruction on every task you filter by status, topic or search, up to 20 at a time.
 
 ## System loops

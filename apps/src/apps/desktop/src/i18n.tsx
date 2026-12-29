@@ -25,6 +25,7 @@ import type en_settings from '../../../../locales/en/settings.json'
 import type en_shell from '../../../../locales/en/shell.json'
 import type en_skillhub from '../../../../locales/en/skillhub.json'
 import type en_lab from '../../../../locales/en/lab.json'
+import type en_starter from '../../../../locales/en/starter.json'
 import type en_store from '../../../../locales/en/store.json'
 import type en_tasks from '../../../../locales/en/tasks.json'
 import type en_today from '../../../../locales/en/today.json'
@@ -65,7 +66,7 @@ export function setFrameLang(l: string) {
   if (next !== current) apply(next)
 }
 
-type Catalog = { assistant: typeof en_assistant; batch: typeof en_batch; chat: typeof en_chat; common: typeof en_common; computers: typeof en_computers; docs: typeof en_docs; explorer: typeof en_explorer; graph: typeof en_graph; help: typeof en_help; lab: typeof en_lab; mail: typeof en_mail; market: typeof en_market; note: typeof en_note; notes: typeof en_notes; people: typeof en_people; plugins: typeof en_plugins; roles: typeof en_roles; search: typeof en_search; server: typeof en_server; settings: typeof en_settings; shell: typeof en_shell; skillhub: typeof en_skillhub; store: typeof en_store; tasks: typeof en_tasks; today: typeof en_today; tools: typeof en_tools; trigger: typeof en_trigger; voice: typeof en_voice; work: typeof en_work }
+type Catalog = { assistant: typeof en_assistant; batch: typeof en_batch; chat: typeof en_chat; common: typeof en_common; computers: typeof en_computers; docs: typeof en_docs; explorer: typeof en_explorer; graph: typeof en_graph; help: typeof en_help; lab: typeof en_lab; mail: typeof en_mail; market: typeof en_market; note: typeof en_note; notes: typeof en_notes; people: typeof en_people; plugins: typeof en_plugins; roles: typeof en_roles; search: typeof en_search; server: typeof en_server; settings: typeof en_settings; shell: typeof en_shell; skillhub: typeof en_skillhub; starter: typeof en_starter; store: typeof en_store; tasks: typeof en_tasks; today: typeof en_today; tools: typeof en_tools; trigger: typeof en_trigger; voice: typeof en_voice; work: typeof en_work }
 /** 문구 키 `<ns>.<key>`: en 파일에 있는 키만 (오타는 타입 오류) */
 export type MsgKey = { [N in keyof Catalog]: `${N}.${Extract<keyof Catalog[N], string>}` }[keyof Catalog]
 

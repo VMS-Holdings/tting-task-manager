@@ -15,6 +15,8 @@
   "job_tools_none": "Sin herramientas",
   "job_tools_hint": "Solo lectura. Nunca edita ni envía nada.",
   "job_notify": "Notificar al terminar",
+  "job_skip_empty": "Solo cuando haya algo que contar",
+  "job_skip_empty_hint": "Sin aviso cuando la IA responde que no hay nada que contar.",
   "job_enabled": "Activado",
   "job_run_now": "Ejecutar ahora",
   "job_started": "Se inició «{title}»",

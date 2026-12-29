@@ -20,6 +20,7 @@ use tting_task_manager_server_kit::NoticeLevel;
 use tting_task_manager_slack as slack;
 
 use crate::recur::{Action, Recur};
+use crate::starter::{self, Starter};
 
 const TITLE_MAX: usize = 120;
 const PROMPT_MAX: usize = 20_000;
@@ -30,6 +31,8 @@ const HISTORY_MAX: i64 = 100;
 const KEEP_RUNS: i64 = 200;
 const NOTICE_CHARS: usize = 80;
 const SKILL: &str = "batch/prompt-job";
+/// 협업 제안을 직접 돌려 볼 때 보는 메일
+const TRY_MAILS: chrono::Duration = chrono::Duration::hours(24);
 
 /// `tools = read` 일 때 허락하는 도구 (쓰기 도구는 목록에 없어 거절된다)
 const READ_TOOLS: [&str; 24] = [
@@ -69,7 +72,10 @@ pub struct Job {
     pub effort: Option<String>,
     pub tools: String,
     pub notify: bool,
+    /// 알릴 것이 없다는 답이면 알리지 않는다
+    pub skip_empty: bool,
     pub enabled: bool,
+    pub starter: Option<Starter>,
     pub last_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
 }
@@ -87,8 +93,7 @@ pub struct JobRun {
     pub finished_at: Option<DateTime<Utc>>,
 }
 
-const JOB_COLS: &str =
-    "id, title, prompt, recur, model, effort, tools, notify, enabled, last_at, created_at";
+const JOB_COLS: &str = "id, title, prompt, recur, model, effort, tools, notify, skip_empty, enabled, starter, last_at, created_at";
 const RUN_COLS: &str =
     "id, job_id, state, origin, output, error, cost_usd, started_at, finished_at";
 
@@ -102,7 +107,11 @@ pub struct SaveArgs {
     pub effort: Option<String>,
     pub tools: String,
     pub notify: bool,
+    /// 비우면 그대로 (새 작업은 끔)
+    pub skip_empty: Option<bool>,
     pub enabled: bool,
+    /// 새로 만들 때만 본다
+    pub starter: Option<Starter>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -122,7 +131,11 @@ impl Job {
             effort: r.get("effort")?,
             tools: r.get("tools")?,
             notify: r.get("notify")?,
+            skip_empty: r.get("skip_empty")?,
             enabled: r.get("enabled")?,
+            starter: r
+                .get::<_, Option<String>>("starter")?
+                .and_then(|s| Starter::parse(&s)),
             last_at: r.time_opt("last_at")?,
             created_at: r.time("created_at")?,
         })
@@ -130,6 +143,13 @@ impl Job {
 
     fn baseline(&self) -> DateTime<Utc> {
         self.last_at.unwrap_or(self.created_at)
+    }
+
+    fn decide(&self, now: DateTime<Utc>) -> Action {
+        match self.starter {
+            Some(s) => self.recur.decide_late(self.baseline(), now, s.late()),
+            None => self.recur.decide(self.baseline(), now),
+        }
     }
 }
 
@@ -248,21 +268,24 @@ pub async fn save(ctx: &Arc<Ctx>, a: SaveArgs) -> AppResult<Value> {
         effort,
         a.tools,
         a.notify,
+        a.skip_empty,
         a.enabled,
+        a.starter.map(Starter::as_str),
         Ms::now(),
     );
     let id = ctx
         .app_sqlite()?
         .write(move |tx| {
-            let (title, prompt, recur, model, effort, tools, notify, enabled, now) = args;
+            let (title, prompt, recur, model, effort, tools, notify, skip_empty, enabled, starter, now) = args;
             match a.id {
                 Some(id) => {
                     let n = exec(
                         tx,
                         "UPDATE batch_jobs SET title=?2, prompt=?3, recur=?4, model=?5, effort=?6, tools=?7, notify=?8, enabled=?9,
-                           last_at = CASE WHEN json(recur) = json(?4) THEN last_at ELSE ?10 END
+                           skip_empty = COALESCE(?11, skip_empty),
+                           last_at = CASE WHEN json(recur) = json(?4) AND enabled = ?9 THEN last_at ELSE ?10 END
                          WHERE id=?1",
-                        params![id, title, prompt, recur, model, effort, tools, notify, enabled, now],
+                        params![id, title, prompt, recur, model, effort, tools, notify, enabled, now, skip_empty],
                     )?;
                     if n == 0 {
                         return Err(AppError::not_found(format!("scheduled job {id}")));
@@ -270,12 +293,20 @@ pub async fn save(ctx: &Arc<Ctx>, a: SaveArgs) -> AppResult<Value> {
                     Ok(id)
                 }
                 None => {
+                    let taken: i64 = scalar(
+                        tx,
+                        "SELECT count(*) FROM batch_jobs WHERE starter = ?1",
+                        [starter],
+                    )?;
+                    if taken > 0 {
+                        return Err(AppError::conflict("this starter job already exists"));
+                    }
                     let id = new_id();
                     exec(
                         tx,
-                        "INSERT INTO batch_jobs (id, title, prompt, recur, model, effort, tools, notify, enabled, created_at)
-                         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
-                        params![id, title, prompt, recur, model, effort, tools, notify, enabled, now],
+                        "INSERT INTO batch_jobs (id, title, prompt, recur, model, effort, tools, notify, enabled, created_at, skip_empty, starter)
+                         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,COALESCE(?11, 0),?12)",
+                        params![id, title, prompt, recur, model, effort, tools, notify, enabled, now, skip_empty, starter],
                     )?;
                     Ok(id)
                 }
@@ -393,11 +424,15 @@ async fn insert_run(
 }
 
 async fn start(ctx: &Arc<Ctx>, job: Job, origin: &str) -> AppResult<JobRun> {
+    let since = match origin {
+        "manual" => Utc::now() - TRY_MAILS,
+        _ => starter::unread_since(ctx, &job.id, job.created_at).await?,
+    };
     let run = insert_run(ctx, &job.id, "running", origin, None).await?;
     ctx.events.changed("jobs");
     let (c, run_id) = (ctx.clone(), run.id.clone());
     tokio::spawn(async move {
-        let result = tokio::time::timeout(RUN_TIMEOUT, execute(&c, &job))
+        let result = tokio::time::timeout(RUN_TIMEOUT, execute(&c, &job, since))
             .await
             .unwrap_or_else(|_| {
                 Err(AppError::unavailable(
@@ -417,7 +452,9 @@ async fn finish(
     run_id: &str,
     result: AppResult<(String, f64)>,
 ) -> AppResult<()> {
+    let quiet = job.skip_empty && matches!(&result, Ok((text, _)) if starter::is_nothing(text));
     let (state, output, error, cost) = match result {
+        Ok((_, cost)) if quiet => ("done", None, None, Some(cost)),
         Ok((text, cost)) => (
             "done",
             Some(clip(&tting_task_manager_scrub::scrub(&text), OUTPUT_MAX)),
@@ -429,19 +466,21 @@ async fn finish(
     let args = (
         run_id.to_owned(),
         state,
-        output,
+        output.clone(),
         error.clone(),
         cost,
         Ms::now(),
         job.id.clone(),
+        quiet,
     );
     ctx.app_sqlite()?
         .write(move |tx| {
-            let (run_id, state, output, error, cost, now, job_id) = args;
+            let (run_id, state, output, error, cost, now, job_id, quiet) = args;
             exec(
                 tx,
-                "UPDATE batch_job_runs SET state=?2, output=?3, error=?4, cost_usd=?5, finished_at=?6 WHERE id=?1",
-                params![run_id, state, output, error, cost, now],
+                "UPDATE batch_job_runs SET state=?2, output=?3, error=?4, cost_usd=?5, finished_at=?6,
+                   seen_at = CASE WHEN ?7 THEN ?6 ELSE seen_at END WHERE id=?1",
+                params![run_id, state, output, error, cost, now, quiet],
             )?;
             exec(
                 tx,
@@ -452,8 +491,13 @@ async fn finish(
         })
         .await?;
     ctx.events.changed("jobs");
-    if job.notify || state == "failed" {
+    if (job.notify && !quiet) || state == "failed" {
         let (level, key, vars) = match &error {
+            None if job.starter.is_some() => (
+                NoticeLevel::Ok,
+                "server.notice.reminder_result",
+                json!({"title": job.title, "text": starter::headline(&output.unwrap_or_default())}),
+            ),
             None => (
                 NoticeLevel::Ok,
                 "server.notice.job_done",
@@ -469,7 +513,7 @@ async fn finish(
             level,
             key,
             vars,
-            Some(json!({"screen": "trigger", "tab": "scheduler"})),
+            Some(json!({"screen": "trigger", "tab": "scheduler", "ref": job.id, "key": "result"})),
         );
     }
     Ok(())
@@ -505,7 +549,7 @@ pub async fn tick(ctx: &Arc<Ctx>, now: DateTime<Utc>) -> AppResult<usize> {
         .await?;
     let mut fired = 0;
     for job in jobs {
-        let action = job.recur.decide(job.baseline(), now);
+        let action = job.decide(now);
         if action == Action::Wait {
             continue;
         }
@@ -520,12 +564,39 @@ pub async fn tick(ctx: &Arc<Ctx>, now: DateTime<Utc>) -> AppResult<usize> {
             )
             .await?;
             ctx.events.changed("jobs");
-        } else if !running(ctx, &job.id).await? {
+        } else if !running(ctx, &job.id).await? && has_work(ctx, &job).await? {
             start(ctx, job, "schedule").await?;
             fired += 1;
         }
     }
     Ok(fired)
+}
+
+/// 협업 제안은 새 메일이 없으면 모델을 부르지 않는다.
+async fn has_work(ctx: &Arc<Ctx>, job: &Job) -> AppResult<bool> {
+    if job.starter != Some(Starter::Offers) {
+        return Ok(true);
+    }
+    let since = starter::unread_since(ctx, &job.id, job.created_at).await?;
+    match starter::new_mails(ctx, since).await {
+        Ok(mails) => Ok(!mails.is_empty()),
+        Err(e) => {
+            tracing::warn!(error = %e, "new mail not read for a scheduled job");
+            Ok(false)
+        }
+    }
+}
+
+async fn input(ctx: &Arc<Ctx>, job: &Job, since: DateTime<Utc>) -> AppResult<String> {
+    if job.starter != Some(Starter::Offers) {
+        return Ok(job.prompt.clone());
+    }
+    let mails = starter::new_mails(ctx, since).await?;
+    let slots = tting_task_manager_skills::slots! {
+        "prompt" => job.prompt.as_str(),
+        "mails" => starter::mail_lines(&mails),
+    };
+    ctx.skills.get().render(SKILL, "new-mail", &slots)
 }
 
 fn rules(ctx: &Ctx, job: &Job) -> AppResult<String> {
@@ -538,15 +609,23 @@ fn rules(ctx: &Ctx, job: &Job) -> AppResult<String> {
             "tools-none"
         },
     );
-    skills.render(
+    let skip = job.skip_empty.then(|| skills.section(SKILL, "skip-empty"));
+    let ours = skills.render(
         SKILL,
         "rules",
         &tting_task_manager_skills::slots! {
             "today" => tting_task_manager_base::time::today_kst().to_string(),
             "language" => ctx.lang_label(),
             "tools" => tools.unwrap_or_default(),
+            "skip_empty" => skip.flatten(),
         },
-    )
+    )?;
+    let me = tting_task_manager_chat::about_me(ctx)?;
+    Ok([Some(ours), me]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("\n\n"))
 }
 
 /// 읽기 도구를 가진 MCP 서버의 설정과 허락할 도구 이름. Slack · Figma 는 연결했을 때만 더하고, 플러그인은 읽기 도구만 허락한다.
@@ -582,7 +661,7 @@ pub(crate) fn read_servers(
 }
 
 /// 모델을 한 번 돌려 (본문, 비용) 을 돌려준다
-async fn execute(ctx: &Arc<Ctx>, job: &Job) -> AppResult<(String, f64)> {
+async fn execute(ctx: &Arc<Ctx>, job: &Job, since: DateTime<Utc>) -> AppResult<(String, f64)> {
     let cfg = ctx.config();
     let model = job
         .model
@@ -590,12 +669,13 @@ async fn execute(ctx: &Arc<Ctx>, job: &Job) -> AppResult<(String, f64)> {
         .unwrap_or_else(|| cfg.models.batch.clone());
     let model = catalog::resolve(&model);
     let system = rules(ctx, job)?;
+    let input = input(ctx, job, since).await?;
     if engine_of_model(&model) == Engine::Agy {
         // agy 는 도구를 끄고 글 하나만 받는다
         let out = tting_task_manager_model::run_json(tting_task_manager_model::ModelCall {
             model: &model,
             system: &system,
-            input: &job.prompt,
+            input: &input,
             schema: &crate::schema::JOB_RESULT,
             timeout: RUN_TIMEOUT,
             language: "",
@@ -651,7 +731,7 @@ async fn execute(ctx: &Arc<Ctx>, job: &Job) -> AppResult<(String, f64)> {
         .map_err(|e| AppError::unavailable(format!("claude CLI failed to start: {e}")))?;
     if let Some(mut stdin) = child.stdin.take() {
         stdin
-            .write_all(job.prompt.as_bytes())
+            .write_all(input.as_bytes())
             .await
             .map_err(AppError::internal)?;
     }

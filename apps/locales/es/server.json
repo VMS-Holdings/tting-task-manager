@@ -6,6 +6,8 @@
   "error.keyring_timed_out": "El almacén de credenciales del sistema no respondió. Comprueba si está pidiendo permiso para que tting-task-manager lea la clave.",
   "notice.job_done": "El prompt programado «{title}» terminó",
   "notice.job_failed": "El prompt programado «{title}» falló: {error}",
+  "notice.reminder_events": "Mañana: {events}",
+  "notice.reminder_result": "{title}: {text}",
   "notice.run_waiting": "Un Run espera tu respuesta",
   "notice.run_draft": "Un Run envió un borrador para revisar",
   "notice.trigger_queued": "Automatización: «{title}» empieza en {minutes} min",

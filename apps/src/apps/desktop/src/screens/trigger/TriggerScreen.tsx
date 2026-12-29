@@ -136,7 +136,7 @@ export default function TriggerScreen({ route, active }: ScreenProps) {
             <Section title={t('batch.schedules')} actions={<span className="text-meta text-ink2">{t('batch.schedules_hint')}</span>}>
               <ScheduleList q={schedules} active={active} picked={route.ref} onEdit={setEditing} />
             </Section>
-            <JobsSection active={active && tab === 'scheduler'} picked={route.ref} />
+            <JobsSection active={active && tab === 'scheduler'} picked={route.ref} result={route.key === 'result'} />
           </TabsContent>
           <TabsContent value="loops">
             <LoopsSection />

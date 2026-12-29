@@ -24,6 +24,7 @@ use tting_task_manager_base::{AppError, AppResult};
 use tting_task_manager_cli_host::{Conn, Exit, Hosts, Spawn, Why};
 use tting_task_manager_runtime::{Approved, Card, Ctx, PluginServer, plugin_tool};
 
+use crate::about_me::{self, about_me};
 use crate::acp::{self, AcpIn};
 use crate::authorize::{Authorizer, LocalAuthorizer};
 use crate::claude::{self, Parsed, StreamParser};
@@ -191,6 +192,8 @@ pub struct Running {
     url: String,
     /// 띄울 때 켜져 있던 플러그인 (`plugin_mark`)
     plugins: String,
+    /// 띄울 때의 내 소개 · 말투 · 싫어하는 것 (`about_me::mark`)
+    about_me: String,
     pub pid: Option<u32>,
     pub started: Instant,
     cwd: PathBuf,
@@ -951,6 +954,7 @@ impl ChatEngine {
             out.push(skills.render("app-sessions/task-chat-room-rules", "rules", &slots)?);
         }
         out.push(skills.page_rules()?);
+        out.extend(about_me(&self.ctx)?);
         Ok(out.join("\n\n"))
     }
 
@@ -961,12 +965,15 @@ impl ChatEngine {
         }
     }
 
-    /// 말을 보낼 수 있는 프로세스. 쉬는 동안 앱 언어 · 앱 서버 주소(CLI 의 MCP 설정) · 켜진 플러그인이 바뀌었으면 없는 것으로 친다.
+    /// 말을 보낼 수 있는 프로세스. 쉬는 동안 앱 언어 · 앱 서버 주소(CLI 의 MCP 설정) · 켜진 플러그인 · 내 소개가 바뀌었으면 없는 것으로 친다.
     fn usable(&self, session_id: &str) -> Option<Arc<Running>> {
         let (lang, url) = (self.ctx.lang(), self.ctx.config().ports.app_url());
         let plugins = plugin_mark(&self.ctx.plugin_servers());
-        self.get(session_id)
-            .filter(|r| (r.lang == lang && r.url == url && r.plugins == plugins) || r.occupied())
+        let me = about_me::mark(&self.ctx.config());
+        let same = |r: &Running| {
+            r.lang == lang && r.url == url && r.plugins == plugins && r.about_me == me
+        };
+        self.get(session_id).filter(|r| same(r) || r.occupied())
     }
 
     /// 켜진 플러그인을 알리는 규칙. 적어 주지 않으면 모델이 앱 도구만 뒤진다.
@@ -1074,6 +1081,7 @@ impl ChatEngine {
             lang: self.ctx.lang(),
             url: self.ctx.config().ports.app_url(),
             plugins: plugin_mark(&plugins),
+            about_me: about_me::mark(&self.ctx.config()),
             cwd: PathBuf::from(&cwd),
             temp: temp.clone(),
         };
