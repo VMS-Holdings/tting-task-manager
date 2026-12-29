@@ -146,9 +146,10 @@ impl Reader {
     }
 
     pub fn read(&mut self) -> AppResult<Snapshot> {
+        // 코어를 먼저 읽는다. Linux 에서는 프로세스를 읽은 바로 뒤에 읽으면 간격이 짧다고 건너뛴다.
+        self.sys.refresh_cpu_usage();
         self.sys
             .refresh_processes_specifics(ProcessesToUpdate::All, true, what_to_read());
-        self.sys.refresh_cpu_usage();
         self.sys.refresh_memory();
         self.disks
             .refresh_specifics(true, DiskRefreshKind::everything());
