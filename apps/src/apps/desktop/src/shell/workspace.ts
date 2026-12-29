@@ -54,6 +54,8 @@ const subscribe = (f: () => void) => {
   }
 }
 
+export const peekWorkspace = (): string | null => current
+
 export function useWorkspace(): string | null {
   return React.useSyncExternalStore(subscribe, () => current)
 }

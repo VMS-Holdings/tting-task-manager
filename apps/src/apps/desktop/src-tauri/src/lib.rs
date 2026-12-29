@@ -9,6 +9,7 @@ mod local_open;
 mod page_scheme;
 mod plugin_drop;
 mod plugin_scheme;
+mod pop;
 mod quit;
 mod rpc;
 mod term;
@@ -380,6 +381,7 @@ pub fn run() {
             open_local_path,
             open_chat_file,
             quit::quit_answer,
+            pop::pop_open,
             pick_folder,
             set_theme,
             autostart_set,

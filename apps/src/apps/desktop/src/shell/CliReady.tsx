@@ -23,7 +23,8 @@ const Ctx = React.createContext<CliReady>({ clis: undefined, none: false, setup:
 
 export const useCliReady = () => React.useContext(Ctx)
 
-export function CliReadyProvider({ children }: { children: React.ReactNode }) {
+/** `onSetup`: 준비 화면을 스스로 띄우지 않는 창이 대신 할 일 */
+export function CliReadyProvider({ onSetup, children }: { onSetup?: () => void; children: React.ReactNode }) {
   const [pollMs, setPollMs] = React.useState<number>()
   const { data, reload } = useLatest('agents.clis', {}, { scopes: ['agents'], pollMs })
   const [setup, setSetup] = React.useState<boolean | null>(null)
@@ -35,6 +36,6 @@ export function CliReadyProvider({ children }: { children: React.ReactNode }) {
   }, [clis, none])
   const next = setup ? WATCH_MS : none ? IDLE_MS : undefined
   React.useEffect(() => setPollMs(next), [next])
-  const value = React.useMemo(() => ({ clis, none, setup, openSetup: () => setSetup(true), closeSetup: () => setSetup(false), reload }), [clis, none, setup, reload])
+  const value = React.useMemo(() => ({ clis, none, setup, openSetup: onSetup ?? (() => setSetup(true)), closeSetup: () => setSetup(false), reload }), [clis, none, setup, reload, onSetup])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

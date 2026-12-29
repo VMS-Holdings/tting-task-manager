@@ -59,6 +59,7 @@ export function RunBench({
   outputsOpen,
   dragOf,
   outputDrag,
+  alone,
 }: {
   taskRef: string
   runs: Run[]
@@ -76,6 +77,8 @@ export function RunBench({
   /** 탭 · 결과물 카드를 끌어 칸에 놓으면 거기에 열린다 */
   dragOf?: (run: Run, label: string) => RunDrag
   outputDrag?: (p: Preview) => RunDrag
+  /** 이 Run 만 띄운 창: Run 탭 대신 할 일 제목을 적고, 지우면 `onGone` */
+  alone?: { title: string; onGone: () => void }
 }) {
   const t = useT()
   const names = React.useMemo(() => runNames(runs), [runs])
@@ -151,26 +154,30 @@ export function RunBench({
                 {t('chat.runs')}
               </Button>
             ) : null}
-            <div className="no-scrollbar min-w-0 overflow-x-auto">
-              <DragTabs
-                aria-label={t('chat.runs')}
-                value={run.id}
-                onChange={onRun}
-                tabs={sorted.map((r) => {
-                  const label = names.get(r.id) ?? ''
-                  return {
-                    value: r.id,
-                    label: (
-                      <>
-                        <Dot tone={waitingKind(r) ? 'accent' : runTone(r.state)} />
-                        {label}
-                      </>
-                    ),
-                    drag: dragOf?.(r, label),
-                  }
-                })}
-              />
-            </div>
+            {alone ? (
+              <span className="min-w-0 truncate text-sub font-semibold text-ink">{alone.title}</span>
+            ) : (
+              <div className="no-scrollbar min-w-0 overflow-x-auto">
+                <DragTabs
+                  aria-label={t('chat.runs')}
+                  value={run.id}
+                  onChange={onRun}
+                  tabs={sorted.map((r) => {
+                    const label = names.get(r.id) ?? ''
+                    return {
+                      value: r.id,
+                      label: (
+                        <>
+                          <Dot tone={waitingKind(r) ? 'accent' : runTone(r.state)} />
+                          {label}
+                        </>
+                      ),
+                      drag: dragOf?.(r, label),
+                    }
+                  })}
+                />
+              </div>
+            )}
           </>
         }
         actions={
@@ -280,7 +287,7 @@ export function RunBench({
 
       <div className="min-h-0 flex-1">
         {previewing ? (
-          <OutputView task={taskRef} items={mine} value={file} onChange={setFile} runs={runs} active={active} widens={!!pane} onSent={() => (reload(), view.reload())} dragOf={outputDrag} />
+          <OutputView task={taskRef} items={mine} value={file} onChange={setFile} runs={runs} active={active} widens={!!pane && !alone} onSent={() => (reload(), view.reload())} dragOf={outputDrag} />
         ) : (
           <ChatPane
             session={run.session_id}
@@ -318,6 +325,7 @@ export function RunBench({
         run={deleting ? run : null}
         onClose={() => setDeleting(false)}
         onDeleted={() => {
+          if (alone) return alone.onGone()
           onBack?.()
           reload()
         }}

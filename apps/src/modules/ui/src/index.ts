@@ -7,7 +7,7 @@ export * from './lib/highlight'
 export * from './lib/file-links'
 export { slackHtml, slackPlain } from './lib/slack-text'
 export * from './lib/pane-tree'
-export { type DragPoint, type DropZone, endPaneDrag, type PaneDrag, paneDragProps, type PaneDragProps, paneDragStart, remoteDrag, usePaneDrag, usePaneDragging, usePaneDrop, watchPaneDrag } from './lib/pane-drag'
+export { type DragPoint, type DropZone, endPaneDrag, type PaneDrag, paneDragProps, type PaneDragProps, paneDragStart, remoteDrag, usePaneDrag, usePaneDragging, usePaneDragOut, usePaneDrop, watchPaneDrag } from './lib/pane-drag'
 export * from './plugin-css'
 
 export * from './components/button'

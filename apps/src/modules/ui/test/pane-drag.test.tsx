@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DragTabs } from '../src/components/tabs'
-import { type DropZone, endPaneDrag, type PaneDrag, paneDragProps, paneDragStart, remoteDrag, usePaneDrag, usePaneDrop, watchPaneDrag } from '../src/lib/pane-drag'
+import { type DropZone, endPaneDrag, type PaneDrag, paneDragProps, paneDragStart, remoteDrag, usePaneDrag, usePaneDragOut, usePaneDrop, watchPaneDrag } from '../src/lib/pane-drag'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -142,6 +142,45 @@ describe('끌어서 칸에 놓기', () => {
     expect(ghost()).toBeNull()
     pointer(window, 'pointerup', 60, 60)
     expect(got).not.toHaveBeenCalled()
+  })
+
+  it('창 밖에 놓으면 그것을 받는 곳에 알리고, 창 안의 빈 곳 · Esc · 받지 않는 것은 알리지 않는다', () => {
+    const out = vi.fn()
+    function Outside() {
+      usePaneDragOut(true, { accepts: (o) => o.startsWith('run:'), hint: 'New window', onOut: (d) => out(d.open) })
+      return null
+    }
+    act(() =>
+      root.render(
+        <>
+          <div data-testid="card" {...paneDragProps('run:R1', { title: 'Run A', hint: 'Drop on a pane' })} />
+          <div data-testid="other" {...paneDragProps('list', { title: 'Runs' })} />
+          <Outside />
+        </>,
+      ),
+    )
+    const drag = (from: string, x: number, y: number) => {
+      pointer(q(from), 'pointerdown', 10, 10)
+      pointer(window, 'pointermove', 60, 60)
+      pointer(window, 'pointermove', x, y)
+    }
+    drag('card', -40, 80)
+    expect(ghost()?.textContent).toBe('Run ANew window')
+    expect(ghost()?.style.transform).toContain('translate(14px, 94px)')
+    pointer(window, 'pointermove', 90, 80)
+    expect(ghost()?.textContent).toBe('Run ADrop on a pane')
+    pointer(window, 'pointerup', 90, 80)
+    drag('other', -40, 80)
+    pointer(window, 'pointerup', -40, 80)
+    drag('card', -40, 80)
+    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })))
+    pointer(window, 'pointerup', -40, 80)
+    act(() => void vi.runAllTimers())
+    expect(out).not.toHaveBeenCalled()
+    drag('card', window.innerWidth + 5, 80)
+    pointer(window, 'pointerup', window.innerWidth + 5, 80)
+    act(() => void vi.runAllTimers())
+    expect(out.mock.calls).toEqual([['run:R1']])
   })
 
   it('받지 않는 곳에는 놓이지 않는다', () => {
