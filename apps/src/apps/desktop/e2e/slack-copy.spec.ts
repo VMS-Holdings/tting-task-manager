@@ -40,6 +40,7 @@ test('the scrum copies as rich text, and its titles open the original without st
   expect(copied!['text/html']).toContain(`<li><a href="${LINK}">${TITLE}</a>`)
   expect(copied!['text/html']).toMatch(/^<p><b>[^<]+<\/b><\/p><ul>/)
   expect(copied!['text/plain']).toContain(`• ${TITLE} ${LINK}`)
+  expect(copied!['text/plain']).not.toMatch(/[*`]/)
 
   await scrum.getByRole('link', { name: TITLE }).click()
   await expect.poll(async () => (await seen(page)).opened).toEqual([LINK])

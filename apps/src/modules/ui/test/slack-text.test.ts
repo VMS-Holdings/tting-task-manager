@@ -27,6 +27,30 @@ describe('what goes to the clipboard', () => {
   })
 
   it('plain text puts the address after the title', () => {
-    expect(slackPlain(`*Done*\n• <${ISSUE}|정산>\n• Run ${ISSUE}`)).toBe(`*Done*\n• 정산 ${ISSUE}\n• Run ${ISSUE}`)
+    expect(slackPlain(`*Done*\n• <${ISSUE}|정산>\n• Run ${ISSUE}`)).toBe(`Done\n• 정산 ${ISSUE}\n• Run ${ISSUE}`)
+  })
+
+  it('html turns backticks into code, but not inside a bare address', () => {
+    expect(slackHtml(`• <${ISSUE}|fix \`a<b\`> \`x\` \`y`)).toBe(`<ul><li><a href="${ISSUE}">fix <code>a&lt;b</code></a> <code>x</code> \`y</li></ul>`)
+    expect(slackHtml('https://a.example/`b`')).toBe('<p><a href="https://a.example/`b`">https://a.example/`b`</a></p>')
+  })
+
+  // Slack 에 실제로 붙여 보고 정한 것: 일반 글이 마크다운으로 보이면 Slack 은 함께 넣은 html 을 버린다
+  it.each([
+    ['`foo()` in `a.ts`', 'foo() in a.ts'],
+    ['__init__.py and _this_ (_that_)', '\u2060__init__.py and \u2060_this_ (\u2060_that_)'],
+    ['**big** "*two words*" ~gone~ ~~all~~', '∗∗big∗∗ "∗two words∗" ∼gone∼ ∼∼all∼∼'],
+    ['[t](https://a.example)', '[t]\u2060(https://a.example)'],
+    ['# title', '\u2060# title'],
+    ['• > quote', '• \u2060> quote'],
+    ['---', '\u2060---'],
+    ['  - [ ] todo', '  \u2060- [ ] todo'],
+    ['1. one', '\u20601. one'],
+  ])('plain text does not read as markdown: %s', (text, plain) => {
+    expect(slackPlain(text)).toBe(plain)
+  })
+
+  it.each(['snake_case_name', '2*3*4 = 24', '*.txt and *.md', '10~20일, 30~40일', '#419 고치기', '설정 > 연결', 'a | b', `https://a.example/_b_/*c*#d`])('plain text leaves %s as it is', (text) => {
+    expect(slackPlain(text)).toBe(text)
   })
 })

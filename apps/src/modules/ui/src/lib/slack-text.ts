@@ -46,7 +46,8 @@ const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 const lineHtml = (line: string) =>
   slackPieces(line)
     .map((p) => {
-      const inner = p.url ? `<a href="${escapeHtml(p.url)}">${escapeHtml(p.text)}</a>` : escapeHtml(p.text)
+      const words = escapeHtml(p.text).replace(/`([^`]+)`/g, '<code>$1</code>')
+      const inner = p.url ? `<a href="${escapeHtml(p.url)}">${p.url === p.text ? escapeHtml(p.text) : words}</a>` : words
       return p.bold ? `<b>${inner}</b>` : inner
     })
     .join('')
@@ -71,17 +72,31 @@ export function slackHtml(text: string): string {
   return out.join('')
 }
 
-/** 링크를 못 살리는 곳에 붙일 글: `제목 주소` */
+const JOINER = '\u2060'
+const LINE_MARK = /^(\s*(?:• )?)(?=#+ |[>|]|-{3}|[-*+] |\d+[.)] )/
+const WRAPPED = /(^|[^\p{L}\p{N}*~_])([*~]+)([^\s*~](?:[^*~]*[^\s*~])?)([*~]+)/gu
+const LOOKALIKE: Record<string, string> = { '*': '∗', '~': '∼' }
+const UNDERSCORES = /(^|[^\p{L}\p{N}_])(?=_+[^\s_])/gu
+
+const unmark = (text: string) =>
+  text
+    .replaceAll('`', '')
+    .replace(WRAPPED, (all) => all.replace(/[*~]/g, (mark) => LOOKALIKE[mark]!))
+    .replace(UNDERSCORES, `$1${JOINER}`)
+    .replaceAll('](', `]${JOINER}(`)
+
+/**
+ * 링크를 못 살리는 곳에 붙일 글: `제목 주소`.
+ * Slack 은 이 글이 마크다운으로 보이면 `slackHtml` 을 버린다. 그래서 마크다운 표시를 빼거나, 앞에 안 보이는 글자를 두거나, 닮은 글자로 바꾼다.
+ */
 export function slackPlain(text: string): string {
   return text
     .split('\n')
     .map((line) =>
       slackPieces(line)
-        .map((p) => {
-          const words = p.bold ? `*${p.text}*` : p.text
-          return p.url && p.url !== p.text ? `${words} ${p.url}` : words
-        })
-        .join(''),
+        .map((p) => (p.url === p.text ? p.text : p.url ? `${unmark(p.text)} ${p.url}` : unmark(p.text)))
+        .join('')
+        .replace(LINE_MARK, `$1${JOINER}`),
     )
     .join('\n')
 }
