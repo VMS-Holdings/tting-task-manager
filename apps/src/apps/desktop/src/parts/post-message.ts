@@ -13,7 +13,7 @@ export function postTo(target: Window, msg: unknown, self: Window = window, tran
   }
 }
 
-export function postPort(port: MessagePort, msg: unknown): void {
+export function postPort(port: Pick<MessagePort, 'postMessage'>, msg: unknown): void {
   port.postMessage(msg)
 }
 

@@ -1,6 +1,7 @@
 // 할 일 방에서 떼어 낸 창 (#/pop): 여는 길, 주소, 앱 창과 주고받는 말. 브라우저(고정 자료 · 시험)에서는 팝업 창과 BroadcastChannel 로 한다.
 import { inTauri, onShellEvent, shell } from '../api'
 import { fillDraft, onDraft, peekDraft } from '../parts/draft'
+import { postPort } from '../parts/post-message'
 import { debounce } from './debounce'
 import { deskOpenApp } from './desk'
 import { peekWorkspace } from './workspace'
@@ -45,7 +46,7 @@ const channel = !inTauri && typeof BroadcastChannel !== 'undefined' ? new Broadc
 function tell(m: Peer): void {
   const sent: Sent = { ...m, from: me }
   if (inTauri) void import('@tauri-apps/api/event').then(({ emit }) => emit(PEER, sent))
-  else channel?.postMessage(sent)
+  else if (channel) postPort(channel, sent)
 }
 
 function hear(cb: (m: Peer) => void): void {
