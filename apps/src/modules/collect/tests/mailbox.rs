@@ -666,6 +666,25 @@ async fn sent_mail_of_other_apps_is_in_the_sent_box() {
     assert_eq!(r.list(MailBox::Sent).await.len(), 4);
 }
 
+/// 처음 모을 때 최근에 보낸 메일이 없어도, 다음 수집이 옛 메일을 처음부터 받아 오지 않는다.
+#[tokio::test]
+async fn old_sent_mail_stays_on_the_server() {
+    let r = rig(FakeMailbox::new("app-password")).await;
+    let sent = |id: &str, h| {
+        let m = mail(id, "나 <me@acme.com>", id, h, "");
+        r.mailbox.file(On::Sent, &m);
+    };
+    sent("작년", 24 * 60);
+    for _ in 0..3 {
+        r.collect().await;
+        assert_eq!(titles(&r.list(MailBox::Sent).await), [""; 0]);
+    }
+    sent("오늘", 0);
+    r.collect().await;
+    r.collect().await;
+    assert_eq!(titles(&r.list(MailBox::Sent).await), ["오늘"]);
+}
+
 async fn live(r: &Rig, q: ThreadQuery) -> Vec<Thread> {
     let q = ThreadQuery { limit: 50, ..q };
     mailbox::threads(&r.env, &q).await.unwrap().0

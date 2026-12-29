@@ -40,6 +40,15 @@ async fn reads_inbox_and_resumes() {
     let next = batch(Some((first.uid_validity, first.last_uid))).await;
     assert!(next.mails.is_empty(), "읽은 자리 다음만");
     assert_eq!(next.last_uid, first.last_uid);
+
+    // 읽은 메일이 아직 없는 자리(UID 0)에서는 날짜부터 읽는다.
+    let tomorrow = Next {
+        after: Some((first.uid_validity, 0)),
+        since: (Utc::now() + Duration::days(2)).date_naive(),
+        limit: 200,
+    };
+    let none = mb.batch(&srv, &user, &pw, &Place::Inbox, tomorrow).await;
+    assert!(none.unwrap().mails.is_empty());
 }
 
 /// 메일을 옮기고 되돌린다. 실제 메일함을 건드리지 않게 이 컴퓨터에 띄운 시험 서버에서만 돈다.
