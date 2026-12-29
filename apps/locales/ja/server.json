@@ -208,6 +208,7 @@
   "notice.approval_needed": "「{tool}」ツールを使ってよいか確認を待っています",
   "notice.approval_run": "新しい Run を始めてよいか確認を待っています",
   "notice.approval_card": "{plugin}：{title}",
+  "notice.approval_terminal": "「{project}」のターミナルで Claude Code が承認を求めました",
   "notice.run_result": "「{title}」の結果を確認してください",
   "notice.tting_title": "{title}",
   "notice.tting_message": "{title} — {body}",
@@ -354,5 +355,10 @@
   "error.remote_unreached": "tting に接続できませんでした。インターネット接続を確認してもう一度お試しください。",
   "error.remote_old": "そのコンピューターの tting-task-manager を最新バージョンに更新してください。",
   "error.remote_too_large": "内容が多すぎてここには表示できません。そのコンピューターで確認してください。",
-  "error.remote_refused": "そのコンピューターで処理できませんでした: {message}"
+  "error.remote_refused": "そのコンピューターで処理できませんでした: {message}",
+  "error.terminal_answered": "すでに回答済みか、ターミナル側で終了しています。",
+  "error.no_claude_code": "このコンピューターに Claude Code が見つかりません。一度実行してから、もう一度オンにしてください。",
+  "error.program_not_opened": "{name} を開けませんでした。設定 → リモートで選び直してください。",
+  "error.not_a_program": "プログラムではないため、追加できませんでした。",
+  "error.too_many_programs": "プログラムは{max}個まで追加できます。"
 }

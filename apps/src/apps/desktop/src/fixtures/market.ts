@@ -3,7 +3,7 @@ import { emitLocal } from '../api'
 import type { MarketRun, RemoteStatus, SkuCard, SkuKind } from '../api-types'
 import { logins, startLogin } from './accounts'
 import { FixtureError, type Handlers } from './types'
-import { cloudRuns, REMOTE_CONNECT_MS, remoteSwitchedOn } from './system'
+import { cloudRuns, REMOTE_CONNECT_MS, remoteSetup, remoteSwitchedOn } from './system'
 import { changed } from './changed'
 import { samplePicture } from './plugins'
 
@@ -99,7 +99,25 @@ export default {
   },
   'remote.status': () => {
     const since = remoteSwitchedOn()
-    return { enabled: since !== null, state: remoteState(since), name: 'Alex’s MacBook Pro' }
+    return { enabled: since !== null, state: remoteState(since), name: 'Alex’s MacBook Pro', terminal_approvals: remoteSetup.terminal, claude_code: true }
+  },
+  'remote.set_terminal_approvals': ({ on }) => {
+    remoteSetup.terminal = on
+    changed('remote')
+    return { ok: true }
+  },
+  'buttons.setup': () => structuredClone(remoteSetup.buttons),
+  'buttons.add_app': ({ path }) => {
+    const name = /([^/]+)\.app$/.exec(path)?.[1]
+    if (!name) throw new FixtureError('invalid', path, 'server.error.not_a_program')
+    remoteSetup.buttons.apps.push({ id: `app-${remoteSetup.buttons.apps.length + 1}`, name, path })
+    changed('remote')
+    return { ok: true }
+  },
+  'buttons.remove_app': ({ id }) => {
+    remoteSetup.buttons.apps = remoteSetup.buttons.apps.filter((a) => a.id !== id)
+    changed('remote')
+    return { ok: true }
   },
   'market.home': () => ({
     sections: [

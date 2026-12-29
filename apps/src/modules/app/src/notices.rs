@@ -35,7 +35,7 @@ const WORK_PREFIXES: [&str; 6] = [
 pub fn kind_of(key: &str) -> &'static str {
     let k = key.strip_prefix("server.notice.").unwrap_or(key);
     match k {
-        "approval_needed" | "approval_run" | "approval_card" => "approval",
+        "approval_needed" | "approval_run" | "approval_card" | "approval_terminal" => "approval",
         "run_waiting" => "question",
         "run_draft" | "run_result" => "result",
         _ if k.starts_with("reminder_") => "reminder",

@@ -1,5 +1,6 @@
 //! `tting-task-manager` 명령줄 도구. 앱 서버 RPC 를 부른다 (서버가 꺼져 있으면 알려 준다).
 
+mod approval_hook;
 mod mcp;
 mod usage_hook;
 
@@ -69,6 +70,11 @@ enum Cmd {
     PluginMcp { id: String },
     /// 에이전트의 hook 이 부른다: 표준 입력의 사건에서 쓴 스킬 · MCP 의 이름만 남긴다
     UsageHook { agent: String },
+    /// Claude Code 의 hook 이 부른다: 터미널의 승인을 폰에 묻는다
+    ApprovalHook {
+        #[arg(value_parser = ["claude"])]
+        agent: String,
+    },
     /// stdio MCP ↔ 앱 서버 HTTP MCP 중계 (기본 `/mcp/connect`)
     Mcp {
         #[arg(long, default_value = mcp::DEFAULT_PATH)]
@@ -83,6 +89,10 @@ async fn main() -> anyhow::Result<()> {
     let paths = tting_task_manager_config::Paths::from_env();
     if let Cmd::UsageHook { agent } = &cli.cmd {
         usage_hook::run(&paths, agent);
+        return Ok(());
+    }
+    if matches!(cli.cmd, Cmd::ApprovalHook { .. }) {
+        approval_hook::run(&paths.hook_dir()).await;
         return Ok(());
     }
     let config = tting_task_manager_config::load(&paths).unwrap_or_default();
@@ -153,7 +163,7 @@ async fn main() -> anyhow::Result<()> {
             }
         }
         Cmd::Kg { action } => print(&server.call(&format!("kg.{action}"), json!({})).await?),
-        Cmd::UsageHook { .. } => {}
+        Cmd::UsageHook { .. } | Cmd::ApprovalHook { .. } => {}
         Cmd::Mcp { path } => {
             let url = format!("{app}{path}");
             mcp::bridge(

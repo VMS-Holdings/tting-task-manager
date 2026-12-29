@@ -1960,6 +1960,16 @@ export interface RemoteStatus {
   enabled: boolean
   state: 'off' | 'login_required' | 'connecting' | 'online' | 'unavailable'
   name: string | null
+  terminal_approvals: boolean
+  /** 이 컴퓨터에 Claude Code 의 설정 폴더가 있다 */
+  claude_code: boolean
+}
+
+/** 폰에서 누르는 버튼. 프로그램의 경로는 이 화면에만 온다 */
+export interface RemoteButtons {
+  lock: boolean
+  sound: boolean
+  apps: { id: string; name: string; path: string }[]
 }
 
 /** 같은 계정으로 로그인한 내 다른 컴퓨터. 이 컴퓨터는 들지 않는다 */

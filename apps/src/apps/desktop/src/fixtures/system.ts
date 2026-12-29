@@ -1,5 +1,5 @@
 // 고정 자료: settings · workspace · vault · outputs · doctor
-import type { DoctorCheck, MailProfile, Notice, SettingsView, Vault, Workspace } from '../api-types'
+import type { DoctorCheck, MailProfile, Notice, RemoteButtons, SettingsView, Vault, Workspace } from '../api-types'
 import { EMPTY, iso, PLUGIN_UPDATE, TASKS } from './data'
 import { FixtureError, type Handlers } from './types'
 import { changed } from './changed'
@@ -44,7 +44,7 @@ export const SETTINGS: SettingsView = {
   ports: { app: 7990 },
   plugins: { repo: 'VMS-Holdings/tting-task-manager-plugin', channel: 'stable' },
   notifications: {
-    approval: { app: true, os: true, tting: false },
+    approval: { app: true, os: true, tting: true },
     question: { app: true, os: true, tting: false },
     result: { app: true, os: true, tting: true },
     reminder: { app: true, os: true, tting: false },
@@ -72,6 +72,10 @@ export const SETTINGS: SettingsView = {
 let remoteSince: number | null = null
 export const REMOTE_CONNECT_MS = 400
 export const remoteSwitchedOn = () => remoteSince
+export const remoteSetup: { terminal: boolean; buttons: RemoteButtons } = {
+  terminal: false,
+  buttons: { lock: true, sound: true, apps: [{ id: 'app-1', name: 'Figma', path: '/Applications/Figma.app' }] },
+}
 
 const VAULT_ROOT = '/Users/alex/.tting/vault'
 const VAULTS: Vault[] = [
@@ -185,6 +189,8 @@ export default {
       remoteSince = value ? Date.now() : null
       if (value) setTimeout(() => changed('remote'), REMOTE_CONNECT_MS)
     }
+    if (path === 'remote.buttons.lock') remoteSetup.buttons.lock = value === true
+    if (path === 'remote.buttons.sound') remoteSetup.buttons.sound = value === true
     if (path === 'reminders.events.enabled') SETTINGS.reminders.events.enabled = value === true
     if (path === 'reminders.events.at') SETTINGS.reminders.events.at = String(value)
     if (head === 'profile' && key) (SETTINGS.profile as Record<string, string | null>)[key] = String(value).trim() || null

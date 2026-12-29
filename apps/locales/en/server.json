@@ -208,6 +208,7 @@
   "notice.approval_needed": "Asking to use the {tool} tool",
   "notice.approval_run": "Asking to start a new Run",
   "notice.approval_card": "{plugin}: {title}",
+  "notice.approval_terminal": "Claude Code asked for approval in the {project} terminal",
   "notice.run_result": "The result for “{title}” is ready to review",
   "notice.tting_title": "{title}",
   "notice.tting_message": "{title} — {body}",
@@ -354,5 +355,10 @@
   "error.remote_unreached": "Could not reach tting. Check the internet connection and try again.",
   "error.remote_old": "Update tting-task-manager on that computer to the latest version.",
   "error.remote_too_large": "There is too much to show here. See it on that computer.",
-  "error.remote_refused": "That computer could not do it: {message}"
+  "error.remote_refused": "That computer could not do it: {message}",
+  "error.terminal_answered": "This was already answered or has ended in the terminal.",
+  "error.no_claude_code": "Claude Code was not found on this computer. Run it once, then turn this on again.",
+  "error.program_not_opened": "Could not open {name}. Choose it again in Settings → Remote.",
+  "error.not_a_program": "That is not a program, so it was not added.",
+  "error.too_many_programs": "You can add up to {max} programs."
 }

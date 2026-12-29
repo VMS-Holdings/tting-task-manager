@@ -249,6 +249,30 @@ impl Reader {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Load {
+    /// 모든 코어의 평균 0~100.
+    pub cpu: f32,
+    pub mem_total: u64,
+    pub mem_used: u64,
+}
+
+const LOAD_SPAN: Duration = Duration::from_millis(500);
+
+/// 지금부터 [`LOAD_SPAN`] 동안의 사용량. 프로세스 목록은 읽지 않는다.
+pub fn load() -> AppResult<Load> {
+    let mut sys = System::new().map_err(failed("processes"))?;
+    sys.refresh_cpu_usage();
+    std::thread::sleep(LOAD_SPAN.max(MINIMUM_CPU_UPDATE_INTERVAL));
+    sys.refresh_cpu_usage();
+    sys.refresh_memory();
+    Ok(Load {
+        cpu: sys.global_cpu_usage().clamp(0.0, 100.0),
+        mem_total: sys.total_memory(),
+        mem_used: sys.used_memory(),
+    })
+}
+
 fn shown(p: &Path) -> Option<String> {
     let s = p.to_string_lossy();
     (!s.is_empty()).then(|| s.into_owned())

@@ -13,7 +13,7 @@ const items: Computer[] = COMPUTERS
   : []
 
 /** 그 컴퓨터가 받는 명령 (`remote/src/allow.rs`) */
-const ALLOWED = ['chat.rooms', 'chat.room', 'chat.messages', 'app.my_turn', 'runs.live', 'runs.list', 'app.tasks', 'app.item', 'chat.create', 'chat.send', 'chat.approve', 'chat.stop', 'app.capture', 'runs.reply', 'runs.accept', 'runs.discard', 'runs.stop']
+const ALLOWED = ['chat.rooms', 'chat.room', 'chat.messages', 'app.my_turn', 'runs.live', 'runs.list', 'app.tasks', 'app.item', 'terminal.approvals', 'buttons.list', 'agents.limits', 'process.load', 'chat.create', 'chat.send', 'chat.approve', 'chat.stop', 'app.capture', 'runs.reply', 'runs.accept', 'runs.discard', 'runs.stop', 'terminal.answer', 'buttons.press']
 
 let following = false
 function follow(): void {

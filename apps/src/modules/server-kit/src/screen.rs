@@ -17,6 +17,7 @@ static TOKEN: OnceLock<String> = OnceLock::new();
 
 tokio::task_local! {
     static FROM_SCREEN: bool;
+    static FROM_REMOTE: ();
 }
 
 /// 서버가 뜰 때 한 번 부른다. 값을 못 받으면 화면에서만 되는 일이 모두 거절된다.
@@ -54,6 +55,19 @@ pub fn require_screen() -> AppResult<()> {
     )
 }
 
+/// 같은 계정의 폰 · 웹 · 다른 컴퓨터가 리모트로 시킨 일로 돌린다. 인자로는 흉내 낼 수 없다.
+pub async fn as_remote<F: Future>(f: F) -> F::Output {
+    FROM_REMOTE.scope((), f).await
+}
+
+/// 앱 화면이나 리모트에서 사람이 누른 것만. 같은 컴퓨터의 에이전트 · 플러그인 · 명령줄은 거절한다.
+pub fn require_person() -> AppResult<()> {
+    if FROM_REMOTE.try_with(|()| ()).is_ok() {
+        return Ok(());
+    }
+    require_screen()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -65,6 +79,11 @@ mod tests {
         assert!(as_screen(async { require_screen() }).await.is_ok());
         let in_task = as_screen(async { tokio::spawn(async { require_screen() }).await.unwrap() });
         assert!(in_task.await.is_err(), "따로 띄운 작업에는 이어지지 않는다");
+
+        assert!(require_person().is_err());
+        assert!(as_screen(async { require_person() }).await.is_ok());
+        assert!(as_remote(async { require_person() }).await.is_ok());
+        assert!(as_remote(async { require_screen() }).await.is_err());
 
         let mut h = HeaderMap::new();
         h.insert(SCREEN_HEADER, "".parse().unwrap());

@@ -15,8 +15,8 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tting_task_manager_accounts::oauth::TokenBundle;
 use tting_task_manager_accounts::store::{Owner, save_bundle};
 use tting_task_manager_base::{AppError, AppResult};
-use tting_task_manager_remote::testing::{Timing, run};
-use tting_task_manager_server_kit::Rpc;
+use tting_task_manager_remote::testing::{Timing, run, serve_hook};
+use tting_task_manager_server_kit::{Rpc, call_local};
 use tting_task_manager_testkit::{TestCtx, serve};
 
 const FRAME_MAX: usize = 24 * 1024;
@@ -400,7 +400,7 @@ async fn a_command_runs_the_app_rpc_and_its_answer_goes_back() {
     let hello = r.command(4, "remote.hello", Value::Null).await;
     let h = &hello["result"];
     assert_eq!(h["app_version"], tting_task_manager_base::VERSION);
-    assert_eq!(h["methods"].as_array().unwrap().len(), 20);
+    assert_eq!(h["methods"].as_array().unwrap().len(), 26);
     assert!(
         h["methods"]
             .as_array()
@@ -447,6 +447,55 @@ async fn a_task_made_from_the_phone_is_recorded_as_remote() {
     assert_eq!(detail["activity"][0]["actor"], "remote");
     r.event("changed", |e| e["data"] == json!({"scope": "tasks"}))
         .await;
+}
+
+#[tokio::test]
+async fn the_phone_answers_a_terminal_and_a_hook_that_hangs_up_leaves_no_card() {
+    let r = rig(
+        "remote: { enabled: true, terminal_approvals: true }\n",
+        true,
+    )
+    .await;
+    r.start_with(tting_task_manager_remote::rpc(r.t.ctx.clone()), quick());
+    r.online(1).await;
+    tokio::spawn(serve_hook(r.t.ctx.clone()));
+    let dir = r.t.ctx.paths.hook_dir();
+    until("the hook channel", async || {
+        dir.join("endpoint").exists().then_some(())
+    })
+    .await;
+    let ask = || {
+        let dir = dir.clone();
+        let args =
+            json!({"session": "S", "cwd": "/w/shop", "tool": "Bash", "input": {"command": "ls"}});
+        tokio::spawn(async move { call_local(&dir, "terminal.ask", args).await.unwrap() })
+    };
+    let changes = async |n: usize| {
+        until("the change", async || {
+            let all = r.server.events("changed");
+            let ours = all.iter().filter(|e| e["data"]["scope"] == "terminal");
+            (ours.count() >= n).then_some(())
+        })
+        .await;
+    };
+
+    let hook = ask();
+    changes(1).await;
+    let list = r.command(1, "terminal.approvals", json!({})).await;
+    let card = &list["result"]["items"][0];
+    assert_eq!(card["detail"], "ls");
+    let answer = json!({"id": card["id"], "allow": true});
+    let ok = r.command(2, "terminal.answer", answer).await;
+    assert_eq!(ok["result"], json!({"ok": true}));
+    assert_eq!(hook.await.unwrap(), Some(json!({"allow": true})));
+
+    changes(2).await;
+    let hook = ask();
+    changes(3).await;
+    hook.abort();
+    changes(4).await;
+    let list = r.command(3, "terminal.approvals", json!({})).await;
+    assert_eq!(list["result"], json!({"items": []}));
 }
 
 #[tokio::test]

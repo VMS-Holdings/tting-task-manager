@@ -4,6 +4,7 @@ mod client;
 mod events;
 mod guard;
 mod http;
+mod local_rpc;
 mod log;
 pub mod model_files;
 mod rpc;
@@ -20,12 +21,14 @@ pub use client::{AgentClient, CALL_PATH, DEFAULT_TIMEOUT, error_from, open_envel
 pub use events::{EventBus, NoticeLevel, NoticeSink, ReceivedNotice, ServerEvent, events_route};
 pub use guard::local_only;
 pub use http::{http_client, loopback_client};
+pub use local_rpc::{call_local, serve_local};
 pub use log::init_tracing;
 pub use rpc::{
     INTERNAL_PATH, LANG_HEADER, NoArgs, Observer, Rpc, Translator, internal_route, rpc_route,
 };
 pub use screen::{
-    SCREEN_ENV, SCREEN_HEADER, SCREEN_STDIN, as_screen, read_screen_token, require_screen,
+    SCREEN_ENV, SCREEN_HEADER, SCREEN_STDIN, as_remote, as_screen, read_screen_token,
+    require_person, require_screen,
 };
 
 /// `/api/v1/health`. 워치독이 10초마다 부른다.

@@ -208,6 +208,7 @@
   "notice.approval_needed": "正在询问是否可以使用“{tool}”工具",
   "notice.approval_run": "正在询问是否可以启动新的 Run",
   "notice.approval_card": "{plugin}：{title}",
+  "notice.approval_terminal": "“{project}”终端中的 Claude Code 请求了你的批准",
   "notice.run_result": "“{title}”的结果可以查看了",
   "notice.tting_title": "{title}",
   "notice.tting_message": "{title} — {body}",
@@ -354,5 +355,10 @@
   "error.remote_unreached": "无法连接 tting。请检查网络连接后重试。",
   "error.remote_old": "请将那台电脑上的 tting-task-manager 更新到最新版本。",
   "error.remote_too_large": "内容过多，无法在此显示。请在那台电脑上查看。",
-  "error.remote_refused": "那台电脑无法处理：{message}"
+  "error.remote_refused": "那台电脑无法处理：{message}",
+  "error.terminal_answered": "这项请求已经回答，或已在终端中结束。",
+  "error.no_claude_code": "在这台电脑上找不到 Claude Code。请先运行一次，再重新开启。",
+  "error.program_not_opened": "无法打开 {name}。请在“设置 → Remote”中重新选择。",
+  "error.not_a_program": "这不是程序，因此没有添加。",
+  "error.too_many_programs": "最多可以添加 {max} 个程序。"
 }

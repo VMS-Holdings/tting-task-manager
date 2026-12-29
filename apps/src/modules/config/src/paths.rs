@@ -70,6 +70,10 @@ impl Paths {
     pub fn runtime_dir(&self) -> PathBuf {
         self.data_dir().join("runtime")
     }
+    /// 다른 앱에 넣은 hook 이 앱 서버와 말하는 통로.
+    pub fn hook_dir(&self) -> PathBuf {
+        self.runtime_dir().join("hook")
+    }
     pub fn logs_dir(&self) -> PathBuf {
         self.home.join("logs")
     }

@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use tting_task_manager_base::{AppError, AppResult, vars};
 use tting_task_manager_config::{EditOp, MailProfile, Paths};
 use tting_task_manager_runtime::Ctx;
-use tting_task_manager_server_kit::{NoArgs, Rpc};
+use tting_task_manager_server_kit::{NoArgs, Rpc, require_screen};
 
 /// 화면이 `settings.set` 으로 고칠 수 있는 경로. 새 설정 키는 여기 · 화면 · 7개 언어 문구 · 시험을 같은 변경에서 더한다.
 pub const EDITABLE: &[Editable] = &[
@@ -53,6 +53,8 @@ pub const EDITABLE: &[Editable] = &[
     Editable::new("notifications.quiet.from", Kind::Time, false),
     Editable::new("notifications.quiet.to", Kind::Time, false),
     Editable::new("remote.enabled", Kind::Bool, false),
+    Editable::new("remote.buttons.lock", Kind::Bool, false),
+    Editable::new("remote.buttons.sound", Kind::Bool, false),
     Editable::new("telemetry.usage", Kind::Bool, false),
     Editable::new("knowledge.skip_issues", Kind::Words, false),
     Editable::new("knowledge.link_existing", Kind::Bool, false),
@@ -164,6 +166,7 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
         |c, a: LanguageArgs| async move { set(&c, "language", Value::String(a.language), None) },
     );
     r.handle(&ctx, "settings.save_raw", |c, a: RawArgs| async move {
+        check_remote(&c, &a.raw)?;
         let rev = tting_task_manager_config::replace_config_file(
             &c.paths,
             a.revision.as_deref(),
@@ -196,6 +199,16 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
         |c, a: prompts::SkillArgs| async move { prompts::reset(&c, &a.id) },
     );
     r
+}
+
+/// 폰의 버튼이 여는 프로그램과 터미널 승인은 사람이 화면에서만 바꾼다.
+fn check_remote(ctx: &Ctx, raw: &str) -> AppResult<()> {
+    let next = tting_task_manager_config::parse(raw)?.remote;
+    let now = &ctx.config().remote;
+    if next.terminal_approvals != now.terminal_approvals || next.buttons.apps != now.buttons.apps {
+        require_screen()?;
+    }
+    Ok(())
 }
 
 async fn get(ctx: &Ctx) -> AppResult<Value> {
@@ -356,6 +369,7 @@ fn validate(ed: &Editable, value: Value) -> AppResult<serde_yaml::Value> {
 mod tests {
     use super::*;
     use tting_task_manager_secrets::{SecretKey, SecretString};
+    use tting_task_manager_server_kit::as_screen;
     use tting_task_manager_testkit::TestCtx;
 
     fn ctx() -> (TestCtx, Arc<Ctx>) {
@@ -465,6 +479,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn raw_save_cannot_add_a_phone_button_from_outside_the_screen() {
+        let (_d, c) = ctx();
+        let r = rpc(c.clone());
+        for remote in [
+            "{ terminal_approvals: true }",
+            "{ buttons: { apps: [{ id: x, name: Figma, path: /tmp/x }] } }",
+        ] {
+            let raw = json!({ "raw": format!("remote: {remote}\n") });
+            let e = r.call("settings.save_raw", raw.clone()).await.unwrap_err();
+            assert_eq!(e.key(), Some("server.error.screen_only"), "{remote}");
+            as_screen(r.call("settings.save_raw", raw)).await.unwrap();
+            let same = json!({ "raw": format!("language: fr\nremote: {remote}\n") });
+            r.call("settings.save_raw", same).await.unwrap();
+        }
+    }
+
+    #[tokio::test]
     async fn notification_settings() {
         let (_d, c) = ctx();
         let r = rpc(c.clone());
@@ -474,6 +505,8 @@ mod tests {
             json!({"app": true, "os": false, "tting": false})
         );
         assert_eq!(v["notifications"]["result"]["tting"], true);
+        assert_eq!(v["notifications"]["approval"]["tting"], true);
+        assert_eq!(v["notifications"]["question"]["tting"], false);
         assert_eq!(v["notifications"]["tting_text"], false);
         assert_eq!(v["notifications"]["quiet"]["enabled"], false);
         let set = |path: &'static str, value: Value| {
@@ -528,6 +561,19 @@ mod tests {
         assert!(r.call("settings.set", set(json!("yes"))).await.is_err());
         r.call("settings.set", set(json!(true))).await.unwrap();
         assert!(c.config().remote.enabled);
+
+        let on = |c: &Ctx| {
+            let b = c.config().remote.buttons.clone();
+            (b.lock, b.sound)
+        };
+        assert_eq!(on(&c), (true, true));
+        for path in ["remote.buttons.lock", "remote.buttons.sound"] {
+            let off = json!({ "path": path, "value": false });
+            r.call("settings.set", off).await.unwrap();
+        }
+        assert_eq!(on(&c), (false, false));
+        let by_hand = json!({ "path": "remote.terminal_approvals", "value": true });
+        assert!(r.call("settings.set", by_hand).await.is_err());
     }
 
     #[tokio::test]

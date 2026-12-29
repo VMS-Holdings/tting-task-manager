@@ -2,6 +2,7 @@
 //!
 //! 에이전트 폴더에 쓰는 일(저장 · 넣기 · 빼기 · 지우기), 모델 평가, MCP 서버 상태 확인 · 로그인은 화면에서 사람이 누를 때만 한다.
 
+pub mod approval_hook;
 mod auth;
 mod events;
 mod folder;

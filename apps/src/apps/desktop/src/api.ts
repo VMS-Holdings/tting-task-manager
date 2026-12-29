@@ -307,6 +307,10 @@ interface Methods {
   'tting.sign_in': [{}, T.ConnectOutcome]
   'tting.sign_out': [{}, { signed_in: false }]
   'remote.status': [{}, T.RemoteStatus]
+  'remote.set_terminal_approvals': [{ on: boolean }, { ok: true }]
+  'buttons.setup': [{}, T.RemoteButtons]
+  'buttons.add_app': [{ path: string }, { ok: true }]
+  'buttons.remove_app': [{ id: string }, { ok: true }]
   'remote.computers': [{}, { items: T.Computer[] }]
   'remote.call': [{ computer: string; method: string; params?: unknown }, unknown]
   'remote.follow': [{ computer: string }, { ok: true; seconds: number }]
@@ -641,6 +645,11 @@ export async function updateRestart(): Promise<boolean> {
 /** OS 창으로 폴더를 고른다. 닫았거나 Tauri 밖이면 null (경로를 직접 적는다) */
 export async function pickFolder(): Promise<string | null> {
   return (await shell<string | null>('pick_folder')) ?? null
+}
+
+/** OS 창으로 프로그램을 고른다. 닫았거나 Tauri 밖이면 null (경로를 직접 적는다) */
+export async function pickProgram(): Promise<string | null> {
+  return (await shell<string | null>('pick_program')) ?? null
 }
 
 /** 경로를 파일 관리자로 (폴더는 열고, 파일은 골라 보여 준다). Tauri 밖에서는 false */

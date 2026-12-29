@@ -8,6 +8,7 @@ use tting_task_manager_base::{AppError, AppResult};
 #[cfg(feature = "ax")]
 pub mod ax;
 mod claude_desktop;
+mod controls;
 mod desktop_app;
 mod display;
 mod downloads;
@@ -26,6 +27,7 @@ pub mod sandbox;
 mod teams;
 
 pub use claude_desktop::claude_desktop_dirs;
+pub use controls::{Sound, change_sound, is_program, launch_program, lock_screen, pick_program};
 pub use desktop_app::{DesktopApp, has_desktop_app};
 pub use display::prefer_x11_on_wayland;
 pub use downloads::{downloads_dir, mark_from_outside, safe_name, save_new};
@@ -469,6 +471,26 @@ pub fn shell_command(bin: &Path, args: &str) -> String {
     format!("[ ! -x {quoted} ] || {quoted} {args}")
 }
 
+/// Claude Code 의 hook 에 적을 명령과 `args`. Windows 에서는 bash 나 PowerShell 가운데 무엇이 읽을지 몰라 둘 다 그대로 읽는 모양으로 적고,
+/// 그럴 수 없는 경로면 셸을 거치지 않는 `args` 로 나눈다.
+pub fn hook_command(bin: &Path, args: &[&str]) -> (String, Option<Vec<String>>) {
+    hook_command_on(bin, args, cfg!(windows))
+}
+
+fn hook_command_on(bin: &Path, args: &[&str], windows: bool) -> (String, Option<Vec<String>>) {
+    if !windows {
+        return (shell_command(bin, &args.join(" ")), None);
+    }
+    let path = bin.to_string_lossy();
+    let plain = |c: char| c.is_ascii_alphanumeric() || "\\/:._-".contains(c);
+    if path.chars().all(plain) {
+        let path = path.replace('\\', "/");
+        return (format!("{path} {}", args.join(" ")), None);
+    }
+    let args = args.iter().map(|a| a.to_string()).collect();
+    (path.into_owned(), Some(args))
+}
+
 /// `std::fs::canonicalize` 와 같되 Windows 의 `\\?\C:\…` 를 `C:\…` 로 돌려준다. git 같은 다른 프로그램은 `\\?\` 경로를 못 읽는다.
 /// 260자를 넘는 경로와 네트워크 경로(`\\?\UNC\…`)는 그대로 둔다.
 pub fn canonicalize(p: &Path) -> std::io::Result<PathBuf> {
@@ -518,6 +540,21 @@ pub fn runs_shebang_scripts() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hook_on_windows_reads_the_same_in_bash_and_powershell() {
+        let on = |p: &str| hook_command_on(Path::new(p), &["approval-hook", "claude"], true);
+        assert_eq!(
+            on(r"C:\Users\kim\AppData\Local\tting\tool.exe"),
+            (
+                "C:/Users/kim/AppData/Local/tting/tool.exe approval-hook claude".into(),
+                None
+            )
+        );
+        let spaced = r"C:\Users\Kim Lee\tool.exe";
+        let args = vec!["approval-hook".to_string(), "claude".to_string()];
+        assert_eq!(on(spaced), (spaced.into(), Some(args)));
+    }
 
     #[test]
     fn claude_config_dir_holds_both_the_folder_and_the_json() {

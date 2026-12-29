@@ -1,4 +1,5 @@
 //! 이 컴퓨터에서 도는 프로세스의 RPC (`process.*`). 앱 화면에는 없고, 권한을 받은 플러그인이 쓴다.
+//! `process.load` 만은 폰의 「내 컴퓨터」가 쓰고, 프로세스 이름을 싣지 않는다.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -8,7 +9,7 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tting_task_manager_base::{AppError, AppResult};
-use tting_task_manager_platform::processes::{self, Reader, Snapshot, Target};
+use tting_task_manager_platform::processes::{self, Load, Reader, Snapshot, Target};
 use tting_task_manager_scrub::scrubbed_line;
 use tting_task_manager_server_kit::{NoArgs, Rpc};
 
@@ -108,6 +109,10 @@ async fn list(_: NoArgs) -> AppResult<Snapshot> {
     blocking(|| snapshot(FRESH)).await
 }
 
+async fn load(_: NoArgs) -> AppResult<Load> {
+    blocking(processes::load).await
+}
+
 async fn detail(t: Target) -> AppResult<Value> {
     blocking(move || {
         Ok(json!({
@@ -158,6 +163,7 @@ async fn slow(a: SlowArgs) -> AppResult<Value> {
 pub fn rpc() -> Rpc {
     let mut rpc = Rpc::new();
     rpc.typed("process.list", list)
+        .typed("process.load", load)
         .typed("process.detail", detail)
         .typed("process.ports", ports)
         .typed("process.holders", holders)
