@@ -135,6 +135,14 @@ pub struct Next {
     pub limit: usize,
 }
 
+impl Next {
+    /// 이미 읽은 마지막 UID. 읽은 메일이 아직 없으면(UID 0) `None` 이고, 옛 메일을 처음부터 받지 않게 `since` 부터 읽는다.
+    fn resume(&self, validity: u32) -> Option<u32> {
+        let (_, uid) = self.after.filter(|(v, uid)| *v == validity && *uid > 0)?;
+        Some(uid)
+    }
+}
+
 /// IMAP 경계. 앱은 [`LiveMailbox`], 시험은 `fake::FakeMailbox`.
 #[async_trait]
 pub trait Mailbox: Send + Sync {
@@ -357,11 +365,7 @@ async fn fetch_batch(
     user: &str,
     password: &str,
     at: &Place,
-    Next {
-        after,
-        since,
-        limit,
-    }: Next,
+    next: Next,
 ) -> AppResult<Batch> {
     let mut s = mailbox::open(srv, user, password).await?;
     let folder = folders::raw_name(&mut s, at).await?;
@@ -370,18 +374,19 @@ async fn fetch_batch(
         .await
         .map_err(|e| unavailable("examine", e))?;
     let validity = mbox.uid_validity.unwrap_or(0);
-    let query = match after {
-        Some((v, uid)) if v == validity => format!("UID {}:*", uid + 1),
-        _ => format!("SINCE {}", since.format("%d-%b-%Y")),
+    let resume = next.resume(validity);
+    let query = match resume {
+        Some(uid) => format!("UID {}:*", uid + 1),
+        None => format!("SINCE {}", next.since.format("%d-%b-%Y")),
     };
-    let floor = after.filter(|(v, _)| *v == validity).map_or(0, |(_, u)| u);
+    let floor = resume.unwrap_or(0);
     let mut uids: Vec<u32> = mailbox::search(&mut s, &query)
         .await?
         .into_iter()
         .filter(|u| *u > floor)
         .collect();
     uids.sort_unstable();
-    uids.truncate(limit);
+    uids.truncate(next.limit);
     let mut mails = Vec::new();
     for chunk in uids.chunks(50) {
         let set = chunk

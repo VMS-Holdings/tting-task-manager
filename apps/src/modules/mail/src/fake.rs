@@ -210,14 +210,16 @@ impl Mailbox for FakeMailbox {
         next: Next,
     ) -> AppResult<Batch> {
         self.login(srv, user, password)?;
-        let floor = next
-            .after
-            .filter(|(v, _)| *v == self.validity())
-            .map_or(0, |(_, u)| u);
+        let resume = next.resume(self.validity());
+        let floor = resume.unwrap_or(0);
+        let fits = |m: &Mail| match resume {
+            Some(uid) => m.uid > uid,
+            None => m.date.is_none_or(|d| d.date_naive() >= next.since),
+        };
         let held = self.held.lock().unwrap();
         let mut mails: Vec<Mail> = held
             .iter()
-            .filter(|h| h.of(user) && h.at(at, self.gmail) && h.mail.uid > floor)
+            .filter(|h| h.of(user) && h.at(at, self.gmail) && fits(&h.mail))
             .map(|h| h.mail.clone())
             .collect();
         mails.sort_by_key(|m| m.uid);
