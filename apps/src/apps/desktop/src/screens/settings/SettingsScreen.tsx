@@ -27,8 +27,9 @@ import { useSettings } from './useSettings'
 import { WorkPage } from './WorkPage'
 import { WorkspacePage } from './WorkspacePage'
 
+type Page = React.ComponentType<{ route: Route }>
 /** 스킬 · 프롬프트/스킬 테스트는 상세가 있어 스스로 화면을 채운다 */
-const PAGES: Record<Exclude<MenuId, 'skills' | 'lab'>, React.ComponentType> = {
+const PAGES: Record<Exclude<MenuId, 'skills' | 'lab'>, Page> = {
   account: AccountPage,
   remote: RemotePage,
   appearance: AppearancePage,
@@ -70,7 +71,7 @@ export function SettingsScreen({ menu, route, onBack }: { menu: MenuId; route: R
           </ErrorLine>
         </div>
       ) : null}
-      <Page />
+      <Page route={route} />
     </ScrollArea>
   ) : menu === 'lab' ? (
     <LabPage route={route} />

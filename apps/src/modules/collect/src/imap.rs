@@ -1,11 +1,11 @@
-//! IMAP 받은편지함(네이버 · Gmail 앱 비밀번호 · 다른 서버). 계정 `server` · `username` 과 앱 서버가 내주는 비밀번호로 읽기만 한다.
+//! IMAP 받은편지함(네이버 · Gmail 앱 비밀번호 · 다른 서버). 계정 `server` · `username` 과 앱 서버가 내주는 비밀번호로 읽는다.
 //! 보낸 사람은 명부 사람이면 `from` 으로 잇는다. 이어 읽을 자리는 `UIDVALIDITY:UID` 커서.
 
 use async_trait::async_trait;
 use chrono::Duration;
 use serde_json::json;
 use tting_task_manager_base::AppResult;
-use tting_task_manager_mail::Mail;
+use tting_task_manager_mail::{Mail, Next, Place};
 use tting_task_manager_store::items::{self, NewItem};
 use tting_task_manager_store::{mails, ops};
 
@@ -15,13 +15,13 @@ use crate::{Collector, mailbox};
 
 pub(crate) const SOURCE: &str = "imap";
 /// 처음 읽을 때 거슬러 올라가는 날수.
-const FIRST_DAYS: i64 = 14;
+pub(crate) const FIRST_DAYS: i64 = 14;
 /// 한 회차에 읽는 메일 수. 넘치면 다음 회차에 이어 읽는다.
-const PER_RUN: usize = 200;
+pub(crate) const PER_RUN: usize = 200;
 
 pub struct Imap;
 
-fn cursor(s: Option<&str>) -> Option<(u32, u32)> {
+pub(crate) fn cursor(s: Option<&str>) -> Option<(u32, u32)> {
     let (v, u) = s?.split_once(':')?;
     Some((v.parse().ok()?, u.parse().ok()?))
 }
@@ -38,11 +38,14 @@ impl Collector for Imap {
         let sub =
             ops::ensure_subscription(&env.store, &acc.name, SOURCE, "account", &acc.name, None)
                 .await?;
-        let after = cursor(ops::get_cursor(&env.store, &sub.id).await?.as_deref());
-        let since = tting_task_manager_base::time::today_kst() - Duration::days(FIRST_DAYS);
+        let next = Next {
+            after: cursor(ops::get_cursor(&env.store, &sub.id).await?.as_deref()),
+            since: tting_task_manager_base::time::today_kst() - Duration::days(FIRST_DAYS),
+            limit: PER_RUN,
+        };
         let batch = env
             .mailbox
-            .inbox(srv, user, password.expose(), after, since, PER_RUN)
+            .batch(srv, user, password.expose(), &Place::Inbox, next)
             .await?;
         for m in &batch.mails {
             // Message-ID 가 없으면 번호가 이름이다.
@@ -64,6 +67,7 @@ impl Collector for Imap {
 }
 
 /// 메일 하나 → `kind=mail`. `extra` 는 소스마다 다른 meta(UID · 스레드 등).
+/// 저장한 원문의 id. 다른 연결이 같은 메일을 이미 모았으면 `None`.
 pub(crate) async fn save_mail(
     env: &CollectEnv,
     acc: &Account,
@@ -72,7 +76,7 @@ pub(crate) async fn save_mail(
     m: &Mail,
     extra: serde_json::Value,
     rep: &mut Report,
-) -> AppResult<()> {
+) -> AppResult<Option<String>> {
     // 자동 메일의 보낸 주소는 사람이 아니다: 명부에 있을 때만 잇는다
     let from = match &m.from {
         Some(a) if m.automated => items::person_for(&env.store, "email", &a.email).await?,
@@ -100,6 +104,9 @@ pub(crate) async fn save_mail(
         "account": acc.name,
         "files": m.files,
     });
+    if !m.bcc.is_empty() {
+        meta["bcc"] = json!(m.bcc);
+    }
     if let (Some(meta), serde_json::Value::Object(more)) = (meta.as_object_mut(), extra) {
         meta.extend(more);
     }
@@ -120,7 +127,7 @@ pub(crate) async fn save_mail(
         && taken(env, &item, "message_id", "mail", id).await?
     {
         rep.bump("drop:duplicate");
-        return Ok(());
+        return Ok(None);
     }
     let verb = match item.meta.get("sent") {
         Some(_) => "sent",
@@ -133,7 +140,7 @@ pub(crate) async fn save_mail(
     if m.automated {
         rep.bump("automated");
     }
-    Ok(())
+    Ok(Some(item.id))
 }
 
 #[cfg(test)]

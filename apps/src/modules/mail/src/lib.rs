@@ -20,12 +20,14 @@ use tting_task_manager_base::{AppError, AppResult};
 pub mod compose;
 #[cfg(any(test, feature = "fake"))]
 pub mod fake;
+mod folders;
 mod full;
 mod mailbox;
 pub mod smtp;
 
+pub use folders::{Folder, Folders, Place};
 pub use full::{Full, Part, full, part};
-pub use mailbox::{Change, Changed, Key, Known, Mark, Marks, Place, Uids};
+pub use mailbox::{Ask, Change, Changed, Flags, Key, Known, Listing, Located, Mark, Marks, Uids};
 
 const IMAPS_PORT: u16 = 993;
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -103,6 +105,8 @@ pub struct Mail {
     pub from: Option<Addr>,
     pub to: Vec<Addr>,
     pub cc: Vec<Addr>,
+    /// 내가 보낸 메일에만 있다.
+    pub bcc: Vec<Addr>,
     pub date: Option<DateTime<Utc>>,
     pub text: Option<String>,
     pub list_id: Option<String>,
@@ -123,20 +127,27 @@ pub struct Batch {
     pub mails: Vec<Mail>,
 }
 
+/// 이어 읽을 자리: `after`(UIDVALIDITY, UID) 다음 메일을, 자리가 없거나 바뀌었으면 `since` 날짜부터 읽는다.
+#[derive(Debug, Clone, Copy)]
+pub struct Next {
+    pub after: Option<(u32, u32)>,
+    pub since: NaiveDate,
+    pub limit: usize,
+}
+
 /// IMAP 경계. 앱은 [`LiveMailbox`], 시험은 `fake::FakeMailbox`.
 #[async_trait]
 pub trait Mailbox: Send + Sync {
     /// 로그인하고 받은편지함을 열어 본다. 비밀번호 확인용.
     async fn check(&self, srv: &Server, user: &str, password: &str) -> AppResult<()>;
-    /// 받은편지함에서 `after`(UIDVALIDITY, UID) 다음 메일을, 자리가 없거나 바뀌었으면 `since` 날짜부터 읽는다. 최대 `limit` 통(오래된 것부터).
-    async fn inbox(
+    /// 폴더 `at` 의 다음 메일들. 오래된 것부터 최대 `next.limit` 통.
+    async fn batch(
         &self,
         srv: &Server,
         user: &str,
         password: &str,
-        after: Option<(u32, u32)>,
-        since: NaiveDate,
-        limit: usize,
+        at: &Place,
+        next: Next,
     ) -> AppResult<Batch>;
     /// 받은편지함에 지금 있는 메일들의 읽음 · 별표.
     async fn marks(
@@ -152,7 +163,7 @@ pub trait Mailbox: Send + Sync {
         srv: &Server,
         user: &str,
         password: &str,
-        at: Place,
+        at: &Place,
         keys: &[Key],
         change: Change,
     ) -> AppResult<Vec<Changed>>;
@@ -162,9 +173,36 @@ pub trait Mailbox: Send + Sync {
         srv: &Server,
         user: &str,
         password: &str,
-        at: Place,
+        at: &Place,
         key: &Key,
     ) -> AppResult<Option<Vec<u8>>>;
+    /// 폴더 하나의 메일을 최근 것부터.
+    async fn list(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        at: &Place,
+        ask: &Ask,
+    ) -> AppResult<Listing>;
+    /// 다른 앱이 옮긴 메일을 Message-ID 로 찾는다.
+    async fn locate(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        ids: &[String],
+    ) -> AppResult<Vec<Option<Located>>>;
+    /// 사용자가 만든 폴더(Gmail 은 라벨).
+    async fn folders(&self, srv: &Server, user: &str, password: &str) -> AppResult<Folders>;
+    /// 폴더를 만들고 그 이름을 돌려준다. 이미 있으면 그대로 쓴다.
+    async fn create_folder(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        title: &str,
+    ) -> AppResult<String>;
 }
 
 #[derive(Debug, Default)]
@@ -180,16 +218,15 @@ impl Mailbox for LiveMailbox {
         s.logout().await.map_err(|e| unavailable("logout", e))
     }
 
-    async fn inbox(
+    async fn batch(
         &self,
         srv: &Server,
         user: &str,
         password: &str,
-        after: Option<(u32, u32)>,
-        since: NaiveDate,
-        limit: usize,
+        at: &Place,
+        next: Next,
     ) -> AppResult<Batch> {
-        fetch_inbox(srv, user, password, after, since, limit).await
+        fetch_batch(srv, user, password, at, next).await
     }
 
     async fn marks(
@@ -207,7 +244,7 @@ impl Mailbox for LiveMailbox {
         srv: &Server,
         user: &str,
         password: &str,
-        at: Place,
+        at: &Place,
         keys: &[Key],
         change: Change,
     ) -> AppResult<Vec<Changed>> {
@@ -219,10 +256,45 @@ impl Mailbox for LiveMailbox {
         srv: &Server,
         user: &str,
         password: &str,
-        at: Place,
+        at: &Place,
         key: &Key,
     ) -> AppResult<Option<Vec<u8>>> {
         mailbox::source(srv, user, password, at, key).await
+    }
+
+    async fn list(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        at: &Place,
+        ask: &Ask,
+    ) -> AppResult<Listing> {
+        mailbox::list(srv, user, password, at, ask).await
+    }
+
+    async fn locate(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        ids: &[String],
+    ) -> AppResult<Vec<Option<Located>>> {
+        mailbox::locate(srv, user, password, ids).await
+    }
+
+    async fn folders(&self, srv: &Server, user: &str, password: &str) -> AppResult<Folders> {
+        mailbox::folders(srv, user, password).await
+    }
+
+    async fn create_folder(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        title: &str,
+    ) -> AppResult<String> {
+        mailbox::create_folder(srv, user, password, title).await
     }
 }
 
@@ -280,17 +352,21 @@ async fn login(
     }
 }
 
-async fn fetch_inbox(
+async fn fetch_batch(
     srv: &Server,
     user: &str,
     password: &str,
-    after: Option<(u32, u32)>,
-    since: NaiveDate,
-    limit: usize,
+    at: &Place,
+    Next {
+        after,
+        since,
+        limit,
+    }: Next,
 ) -> AppResult<Batch> {
-    let mut s = login(srv, user, password).await?;
+    let mut s = mailbox::open(srv, user, password).await?;
+    let folder = folders::raw_name(&mut s, at).await?;
     let mbox = s
-        .examine(INBOX)
+        .examine(&folder)
         .await
         .map_err(|e| unavailable("examine", e))?;
     let validity = mbox.uid_validity.unwrap_or(0);
@@ -337,7 +413,7 @@ async fn fetch_inbox(
             mails.extend(fetched.iter().map(|(uid, (raw, at))| parse(*uid, raw, *at)));
         }
     }
-    s.logout().await.map_err(|e| unavailable("logout", e))?;
+    mailbox::keep(srv, user, password, s);
     mails.sort_by_key(|m| m.uid);
     let last_uid = mails.last().map_or(floor, |m| m.uid.max(floor));
     Ok(Batch {
@@ -413,20 +489,8 @@ pub fn parse(uid: u32, raw: &[u8], internal: Option<DateTime<Utc>>) -> Mail {
     let Some(m) = MessageParser::default().parse(raw) else {
         return Mail {
             uid,
-            message_id: None,
-            in_reply_to: None,
-            references: vec![],
-            subject: None,
-            from: None,
-            to: vec![],
-            cc: vec![],
             date: internal,
-            text: None,
-            list_id: None,
-            automated: false,
-            files: vec![],
-            seen: None,
-            flagged: false,
+            ..Default::default()
         };
     };
     let lower = |s: Option<String>| s.map(|v| v.trim().to_ascii_lowercase());
@@ -449,6 +513,7 @@ pub fn parse(uid: u32, raw: &[u8], internal: Option<DateTime<Utc>>) -> Mail {
         from: addrs(m.from()).into_iter().next(),
         to: addrs(m.to()),
         cc: addrs(m.cc()),
+        bcc: addrs(m.bcc()),
         date: m
             .date()
             .and_then(|d| DateTime::from_timestamp(d.to_timestamp(), 0))

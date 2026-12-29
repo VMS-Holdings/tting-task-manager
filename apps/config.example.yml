@@ -58,6 +58,7 @@ notifications:                  # 종류마다 앱 알림(종 목록 · 토스�
 
 remote: { enabled: false }      # true 면 폰 · 웹의 tting 에서 이 컴퓨터를 보고 시킨다. 통신 기록이 tting 서버에 최대 1일 저장된다. Settings → 리모트
 
+mail: { profiles: [] }          # [{ name: 회사, accounts: [work_imap] }] 메일 화면에서 함께 볼 계정 묶음. Settings → 메일
 
 knowledge: {}                   # { skip_issues: [atlas] } 제목 · 프로젝트 · 저장소 이름에 이 말이 든 이슈에서는 지식을 뽑지 않는다. Settings → 일반
 

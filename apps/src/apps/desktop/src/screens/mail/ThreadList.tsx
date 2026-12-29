@@ -1,13 +1,13 @@
 // 메일 목록: 한 줄이 주고받은 메일 묶음 하나다. 고르기 · 별표 · 오른쪽 클릭 메뉴. 글쇠는 MailScreen 이 맡는다.
 import { Badge, cn, IconButton, type FileKind } from '@tting-task-manager/ui'
-import { File, FileArchive, FileAudio, FileSpreadsheet, FileText, FileVideo, Image, type LucideIcon, Star } from 'lucide-react'
+import { Clock, File, FileArchive, FileAudio, FileSpreadsheet, FileText, FileVideo, Image, type LucideIcon, Star } from 'lucide-react'
 import * as React from 'react'
 import type { MailInbox, MailRow, MailThread } from '../../api-types'
 import { useT } from '../../i18n'
 import { fileKind } from '../../parts/files'
 import { people } from './address'
-import { accountHue } from './Boxes'
-import { isOf, keyOf, listTime, senderNames } from './model'
+import { accountHue, folderHue, folderTitle } from './Boxes'
+import { type Box, isOf, keyOf, listTime, mailTime, senderNames } from './model'
 
 export type Density = 'dense' | 'compact' | 'default' | 'expanded'
 /** 누를 때 함께 누른 글쇠: 하나만 · 더하고 빼기(⌘) · 그 사이 모두(⇧) */
@@ -22,8 +22,9 @@ const FILE_ICON: Record<FileKind, [LucideIcon, string]> = {
   archive: [FileArchive, 'text-hue-yellow'],
   other: [File, 'text-ink2'],
 }
-/** 한 줄에 이름을 보이는 첨부 */
+/** 한 줄에 이름을 보이는 첨부와 라벨 */
 const FILES_SHOWN = 2
+const LABELS_SHOWN = 2
 
 const pickHow = (e: React.MouseEvent): PickHow => (e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'one')
 export const rowId = (key: string): string => `mail-row-${key}`
@@ -70,22 +71,31 @@ function RowFrame({ id, on, line, density, unread, children, ...p }: RowProps & 
 
 export function ThreadRow({
   thread: m,
+  box,
   account,
   hue,
+  labels,
   density,
   onStar,
   ...p
 }: Omit<RowProps, 'id' | 'unread'> & {
   thread: MailThread
+  box: Box
   /** 여러 계정을 함께 볼 때만 보이는 계정 이름 */
   account?: string
   hue: string
+  /** 붙은 라벨. 지금 보고 있는 라벨은 뺀다 */
+  labels: LabelInfo[]
   onStar: () => void
 }) {
   const t = useT()
   const unread = m.unread.length > 0
   const title = m.title || t('mail.no_subject')
-  const names = (
+  // 보낸 메일은 받는 사람으로 알아본다
+  const mine = box === 'sent' || (m.people.length > 0 && m.people.every((p) => p.me))
+  const names = mine ? (
+    <span className="min-w-0 truncate font-semibold">{people(m.to) || t('mail.no_recipient')}</span>
+  ) : (
     <span className="min-w-0 truncate">
       {senderNames(m.people, t('mail.me')).map((s, i) => (
         <React.Fragment key={i}>
@@ -117,7 +127,21 @@ export function ThreadRow({
       <Star className={cn(m.flagged && 'fill-current text-hue-yellow')} />
     </IconButton>
   )
-  const time = <time className={cn('shrink-0 text-meta tabular-nums', unread ? 'font-medium text-accent' : 'text-ink2')}>{listTime(m.at)}</time>
+  const back = m.returned_at && m.returned_at > m.at ? m.returned_at : null
+  const time = (
+    <time className={cn('flex shrink-0 items-center gap-1 text-meta tabular-nums', unread ? 'font-medium text-accent' : 'text-ink2')}>
+      {back || box === 'snoozed' ? <Clock role="img" aria-label={t('mail.snoozed')} className="size-3.5 text-hue-blue" /> : null}
+      {box === 'snoozed' && m.snoozed_until ? mailTime(m.snoozed_until) : listTime(back ?? m.at)}
+    </time>
+  )
+  const chips = labels.length ? (
+    <span className="flex min-w-0 shrink-0 items-center gap-1">
+      {labels.slice(0, LABELS_SHOWN).map((l) => (
+        <LabelChip key={l.name} {...l} />
+      ))}
+      {labels.length > LABELS_SHOWN ? <span className="text-min text-ink2">+{labels.length - LABELS_SHOWN}</span> : null}
+    </span>
+  ) : null
 
   return (
     <RowFrame id={keyOf(m)} density={density} unread={unread} {...p}>
@@ -127,6 +151,7 @@ export function ThreadRow({
             {names}
             {count}
           </span>
+          {chips}
           <span className="min-w-0 flex-1 truncate text-ink2">
             <span className="text-ink">{title}</span> {m.snippet}
           </span>
@@ -144,6 +169,7 @@ export function ThreadRow({
           </div>
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate">{title}</span>
+            {chips}
             {density === 'compact' ? mark : null}
           </div>
           {density === 'compact' ? null : (
@@ -156,6 +182,22 @@ export function ThreadRow({
         </>
       )}
     </RowFrame>
+  )
+}
+
+export interface LabelInfo {
+  name: string
+  title: string
+}
+
+/** 라벨 하나. `children` 은 뒤에 붙는 단추 */
+export function LabelChip({ name, title, children }: LabelInfo & { children?: React.ReactNode }) {
+  return (
+    <span title={name} className="flex max-w-28 min-w-0 items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-min font-normal text-ink">
+      <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full bg-current', folderHue(name))} />
+      <span className="truncate">{title}</span>
+      {children}
+    </span>
   )
 }
 
@@ -200,6 +242,8 @@ export function WrittenRow({ row: r, density, ...p }: Omit<RowProps, 'id' | 'unr
 
 export function ThreadRows({
   items,
+  box,
+  folder,
   picked,
   density,
   inboxes,
@@ -209,6 +253,9 @@ export function ThreadRows({
   onStar,
 }: {
   items: MailThread[]
+  box: Box
+  /** 지금 보고 있는 폴더나 라벨 */
+  folder?: string
   picked: string[]
   density: Density
   inboxes: MailInbox[]
@@ -218,14 +265,17 @@ export function ThreadRows({
   onStar: (m: MailThread) => void
 }) {
   const on = (m?: MailThread) => !!m && picked.some((k) => isOf(m, k))
+  const inbox = (key: string) => inboxes.find((x) => x.key === key)
   return items.map((m, i) => (
     <ThreadRow
       key={keyOf(m)}
       thread={m}
+      box={box}
+      labels={m.labels.filter((l) => l !== folder).map((name) => ({ name, title: folderTitle(inbox(m.account), name) }))}
       on={on(m)}
       line={i < items.length - 1 && !on(m) && !on(items[i + 1])}
       density={density}
-      account={showAccount ? inboxes.find((x) => x.key === m.account)?.name : undefined}
+      account={showAccount ? inbox(m.account)?.name : undefined}
       hue={accountHue(inboxes, m.account)}
       onStar={() => onStar(m)}
       onClick={(e) => onPick(keyOf(m), pickHow(e))}

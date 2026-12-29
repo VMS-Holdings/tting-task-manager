@@ -249,13 +249,21 @@ pub async fn record_sent(env: &CollectEnv, a: SentArgs) -> AppResult<()> {
         from: Some(a.from),
         to: a.to,
         cc: a.cc,
+        bcc: a.bcc,
         date: Some(a.at),
         text: Some(a.text),
         ..Default::default()
     };
-    let extra = json!({"sent": true, "bcc": a.bcc});
+    // 메일 서버가 보낸 메일 폴더에 넣은 것을 먼저 모았으면 그것이 이 메일이다.
+    if let Some(id) = &mail.message_id
+        && mailbox::already_sent(env, &acc.name, id).await?.is_some()
+    {
+        return Ok(());
+    }
+    let extra = json!({"sent": true});
     let mut rep = Report::new(&acc);
-    imap::save_mail(env, &acc, &source, a.id, &mail, extra, &mut rep).await
+    imap::save_mail(env, &acc, &source, a.id, &mail, extra, &mut rep).await?;
+    Ok(())
 }
 
 fn store_account(cfg: &Config, name: &str) -> AppResult<Account> {
@@ -291,8 +299,16 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     r
 }
 
-/// 설정 `loops.collect` 간격(기본 10분)마다 수집한다. DB 가 없으면 조용히 쉰다.
+/// 다시 알릴 메일을 보는 간격.
+const WAKE_EVERY: Duration = Duration::from_secs(20);
+
+/// 설정 `loops.collect` 간격(기본 10분)마다 수집하고, 다시 알릴 메일을 본다. DB 가 없으면 조용히 쉰다.
 pub fn spawn_loops(ctx: Arc<Ctx>) {
+    let c = ctx.clone();
+    tting_task_manager_runtime::every("mail_snooze", WAKE_EVERY, move || {
+        let ctx = c.clone();
+        async move { mailbox::wake(&ctx).await }
+    });
     let c = ctx.clone();
     tting_task_manager_runtime::every_setting(c, "collect", move || {
         let ctx = ctx.clone();

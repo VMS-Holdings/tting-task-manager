@@ -1,4 +1,4 @@
-//! 메일함 화면: 스레드 읽기와, 읽음 · 별표 · 보관 · 휴지통. 바꾸면 메일 서버에도 바로 반영한다(IMAP).
+//! 메일함 화면: 스레드 읽기와, 읽음 · 별표 · 라벨 · 옮기기 · 다시 알림. 바꾸면 메일 서버에도 바로 반영한다(IMAP).
 //! 메일을 지우지는 않는다. 다른 메일 앱에서 바꾼 것은 수집할 때마다 맞춘다.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -10,23 +10,31 @@ use base64::engine::general_purpose::STANDARD;
 use chrono::Utc;
 use futures::{StreamExt, stream};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 use tting_task_manager_accounts::{client, names};
 use tting_task_manager_base::{AppError, AppResult};
 use tting_task_manager_feed::Feeds;
-use tting_task_manager_mail::{Change, Changed, Key, Known, Server};
+use tting_task_manager_mail::{Key, Place as On, Server};
 use tting_task_manager_platform as platform;
 use tting_task_manager_runtime::Ctx;
 use tting_task_manager_secrets::SecretString;
-use tting_task_manager_server_kit::{NoArgs, Rpc, require_screen};
-use tting_task_manager_store::mails::{self, Held, Mail, Place, ThreadQuery};
+use tting_task_manager_server_kit::{NoArgs, NoticeLevel, Rpc, require_screen};
+use tting_task_manager_store::mails::{self, At, Place, ThreadQuery};
 
-use crate::env::{Account, CollectEnv, Report};
+use crate::env::{Account, CollectEnv};
 use crate::{gmail, imap, live_env, outlook, store_account};
+
+mod live;
+mod mark;
+mod sync;
+
+use live::Remote;
+pub use live::{adopt, thread};
+pub use mark::{Done, Label, MarkArgs, Was, mark};
+pub(crate) use sync::{already_sent, sync};
 
 const LIMIT_DEFAULT: usize = 60;
 const LIMIT_MAX: usize = 10_000;
-const IDS_MAX: usize = 500;
 /// 방금 연 메일을 다시 받지 않는다.
 const CACHE_BYTES: usize = 64 * 1024 * 1024;
 const IMAGES_MAX: usize = 120;
@@ -68,215 +76,21 @@ pub(crate) async fn login(
     Ok((tting_task_manager_mail::server(&server)?, user, password))
 }
 
-/// 받은편지함의 읽음 · 별표 · 옮긴 메일을 맞춘다.
-pub(crate) async fn sync(
-    env: &CollectEnv,
-    acc: &Account,
-    (srv, user, password): &(Server, String, SecretString),
-    rep: &mut Report,
-) -> AppResult<()> {
-    let known = mails::known(&env.store, &acc.name).await?;
-    let Some(since) = known.since else {
-        return Ok(());
-    };
-    let started = Utc::now();
-    let ask = Known {
-        uid_validity: known.uid_validity,
-        first_uid: known.first_uid,
-        uids: known.uids,
-        since: Some(since.date_naive()),
-    };
-    let found = env
-        .mailbox
-        .marks(srv, user, password.expose(), &ask)
-        .await?;
-    let marks = found
-        .mails
-        .into_iter()
-        .map(|m| mails::Mark {
-            uid: m.uid,
-            seen: m.seen,
-            flagged: m.flagged,
-            message_id: m.message_id,
-        })
-        .collect();
-    let n = mails::apply(
-        &env.store,
-        &acc.name,
-        found.uid_validity,
-        found.first_uid,
-        Some(since),
-        marks,
-        started,
-    )
-    .await?;
-    if n > 0 {
-        rep.add("marked", n as i64);
-    }
-    Ok(())
-}
-
-/// 메일 서버에서 그 자리. 다른 앱이 옮긴 메일은 어디 있는지 모른다.
-fn on_server(p: Place) -> Option<tting_task_manager_mail::Place> {
-    match p {
-        Place::Inbox => Some(tting_task_manager_mail::Place::Inbox),
-        Place::Archive => Some(tting_task_manager_mail::Place::Archive),
-        Place::Trash => Some(tting_task_manager_mail::Place::Trash),
+/// 메일 서버에서 그 자리. 찾지 못한 메일은 어디 있는지 모른다.
+fn on_server(at: &At) -> Option<On> {
+    match at.place {
+        Place::Inbox => Some(On::Inbox),
+        Place::Archive => Some(On::Archive),
+        Place::Folder => at.folder.clone().map(On::Folder),
+        Place::Spam => Some(On::Spam),
+        Place::Trash => Some(On::Trash),
         Place::Gone => None,
     }
 }
 
-#[derive(Debug, Default, Deserialize)]
-pub struct MarkArgs {
-    pub ids: Vec<String>,
-    pub seen: Option<bool>,
-    pub flagged: Option<bool>,
-    pub place: Option<Place>,
-}
-
-fn cannot_move(cfg: &tting_task_manager_config::Config, account: &str) -> AppError {
-    let name = names::of_account(cfg, account);
-    AppError::invalid(format!("{name}: mail cannot be moved from here")).keyed(
-        "server.error.mail_move_off",
-        "account",
-        name,
-    )
-}
-
 fn moved_away() -> AppError {
-    AppError::invalid("the mail is no longer where this app left it")
+    AppError::invalid("the mail is no longer on the mail server")
         .with_key("server.error.mail_moved_away", Default::default())
-}
-
-/// 옮긴 메일들이 있던 곳. 실행 취소는 이것만 되돌린다.
-#[derive(Debug, PartialEq, Eq, Serialize)]
-pub struct Was {
-    pub place: Place,
-    pub ids: Vec<String>,
-}
-
-/// 메일 서버를 먼저 고치고, 된 것만 앱에 적는다. 계정이 여럿이면 앞 계정에서 바꾼 것은 남는다.
-/// 다른 앱이 옮겨 그 자리에 없는 메일은 `gone` 으로 적고 넘어간다. 옮긴 것이 하나도 없으면 오류다.
-pub async fn mark(env: &CollectEnv, a: &MarkArgs) -> AppResult<Vec<Was>> {
-    if a.ids.len() > IDS_MAX || a.place == Some(Place::Gone) {
-        return Err(AppError::invalid("too many mails or an unknown place"));
-    }
-    let imap = |account: &str| {
-        let acc = store_account(&env.config, account).ok();
-        acc.filter(|x| x.source == imap::SOURCE)
-    };
-    let mut groups: BTreeMap<(String, Place), Vec<Held>> = BTreeMap::new();
-    for h in mails::held(&env.store, &a.ids).await? {
-        if !h.sent {
-            groups
-                .entry((h.account.clone(), h.place))
-                .or_default()
-                .push(h);
-        }
-    }
-    let moves = |at: Place| a.place.filter(|to| *to != at);
-    let asked = groups.keys().any(|(_, at)| moves(*at).is_some());
-    // 앞 계정을 옮긴 뒤에 옮길 수 없는 계정을 만나지 않게 먼저 본다.
-    let off = groups
-        .keys()
-        .find(|(account, at)| moves(*at).is_some() && imap(account).is_none());
-    if let Some((account, _)) = off {
-        return Err(cannot_move(&env.config, account));
-    }
-    let mut was: BTreeMap<Place, Vec<String>> = BTreeMap::new();
-    for ((account, at), mut held) in groups {
-        let acc = imap(&account);
-        let mut now = at;
-        let mut gone: BTreeSet<String> = BTreeSet::new();
-        let mut landed: BTreeSet<String> = BTreeSet::new();
-        if let (Some(to), Some(acc), Some(from)) = (moves(at), &acc, on_server(at)) {
-            let c = Change::Move(on_server(to).unwrap_or(from));
-            let done = change(env, acc, from, &held, c).await?;
-            for (h, done) in held.iter_mut().zip(done) {
-                match done {
-                    Changed::Done(uids) => {
-                        h.uids = uids;
-                        landed.insert(h.id.clone());
-                    }
-                    Changed::Missing => {
-                        gone.insert(h.id.clone());
-                    }
-                }
-            }
-            now = to;
-        }
-        // 옮겼으면 새 자리에서 표시한다.
-        if let (Some(acc), Some(on)) = (&acc, on_server(now)) {
-            for c in [a.seen.map(Change::Seen), a.flagged.map(Change::Flagged)]
-                .into_iter()
-                .flatten()
-            {
-                let left: Vec<Held> = held
-                    .iter()
-                    .filter(|h| !gone.contains(&h.id))
-                    .cloned()
-                    .collect();
-                let done = change(env, acc, on, &left, c).await?;
-                let missing = left
-                    .iter()
-                    .zip(done)
-                    .filter(|(_, d)| *d == Changed::Missing);
-                gone.extend(missing.map(|(h, _)| h.id.clone()));
-            }
-        }
-        let set = held
-            .into_iter()
-            .map(|h| {
-                let place = match (gone.contains(&h.id), landed.contains(&h.id)) {
-                    (true, _) => Some((Place::Gone, None)),
-                    (_, true) => Some((now, h.uids)),
-                    _ => None,
-                };
-                let (seen, flagged) = (a.seen, a.flagged);
-                let set = mails::Set {
-                    seen,
-                    flagged,
-                    place,
-                };
-                (h.id, set)
-            })
-            .collect();
-        mails::set(&env.store, set).await?;
-        if !landed.is_empty() {
-            was.entry(at).or_default().extend(landed);
-        }
-    }
-    if asked && was.is_empty() {
-        return Err(moved_away());
-    }
-    Ok(was
-        .into_iter()
-        .map(|(place, ids)| Was { place, ids })
-        .collect())
-}
-
-async fn change(
-    env: &CollectEnv,
-    acc: &Account,
-    at: tting_task_manager_mail::Place,
-    held: &[Held],
-    c: Change,
-) -> AppResult<Vec<Changed>> {
-    if held.is_empty() {
-        return Ok(vec![]);
-    }
-    let (srv, user, password) = login(env, acc).await?;
-    let keys: Vec<Key> = held.iter().map(key).collect();
-    env.mailbox
-        .change(&srv, &user, password.expose(), at, &keys, c)
-        .await
-}
-
-fn key(h: &Held) -> Key {
-    Key {
-        uids: h.uids.clone(),
-        message_id: h.message_id.clone(),
-    }
 }
 
 type Raw = Arc<Vec<u8>>;
@@ -300,26 +114,45 @@ fn cache(id: &str, raw: Raw) {
 
 /// 메일 서버에 있는 원문. 원문을 받을 수 없는 연결이거나 서버에 없으면 `None`.
 async fn source(env: &CollectEnv, id: &str) -> AppResult<Option<Raw>> {
-    let held = mails::held(&env.store, std::slice::from_ref(&id.to_string())).await?;
-    let Some(h) = held.first() else {
-        return Err(AppError::not_found(format!("mail {id}")));
+    let (account, at, key) = match Remote::read(id) {
+        Some(r) => (r.0.clone(), Some(r.1.clone()), r.key()),
+        None => {
+            let held = mails::held(&env.store, &[id.to_string()]).await?;
+            let Some(h) = held.into_iter().next() else {
+                return Err(AppError::not_found(format!("mail {id}")));
+            };
+            let at = match h.sent {
+                true => Some(On::Sent),
+                false => on_server(&h.at),
+            };
+            let key = Key {
+                uids: h.at.uids,
+                message_id: h.message_id,
+            };
+            (h.account, at, key)
+        }
     };
     if let Some(raw) = cached(id) {
         return Ok(Some(raw));
     }
-    let acc = store_account(&env.config, &h.account).ok();
-    let Some(acc) = acc.filter(|x| x.source == imap::SOURCE && !h.sent) else {
-        return Ok(None);
-    };
-    let Some(at) = on_server(h.place) else {
+    let acc = store_account(&env.config, &account).ok();
+    let acc = acc.filter(|x| x.source == imap::SOURCE);
+    let (Some(acc), Some(at)) = (acc, at) else {
         return Ok(None);
     };
     let (srv, user, password) = login(env, &acc).await?;
-    let raw = env
+    let got = env
         .mailbox
-        .source(&srv, &user, password.expose(), at, &key(h))
-        .await?
-        .map(Arc::new);
+        .source(&srv, &user, password.expose(), &at, &key)
+        .await;
+    let raw = match got {
+        // 보낸 메일을 남기지 않는 서버는 보낼 때 적어 둔 글만 있다.
+        Err(e) if at == On::Sent => {
+            tracing::debug!("sent mail source: {e}");
+            None
+        }
+        got => got?.map(Arc::new),
+    };
     if let Some(r) = &raw {
         cache(id, r.clone());
     }
@@ -335,22 +168,96 @@ struct Connection {
     /// 받는 주소
     email: Option<String>,
     provider: Option<String>,
-    /// 보관 · 휴지통을 쓸 수 있다.
+    /// 옮길 수 있다.
     can_move: bool,
+    /// 폴더가 라벨이다(Gmail).
+    labels: bool,
+    /// 사용자가 만든 폴더 `[{name, title, depth}]`
+    folders: Value,
 }
 
-fn connections(cfg: &tting_task_manager_config::Config) -> Vec<Connection> {
+fn connections(
+    cfg: &tting_task_manager_config::Config,
+    folders: Vec<mails::Folders>,
+) -> Vec<Connection> {
+    let mut by: BTreeMap<String, mails::Folders> = folders
+        .into_iter()
+        .map(|f| (f.account.clone(), f))
+        .collect();
     cfg.accounts
         .iter()
         .filter(|(_, a)| is_mail(&a.source))
-        .map(|(key, a)| Connection {
-            key: key.clone(),
-            name: names::of_account(cfg, key),
-            email: names::email_of(cfg, key),
-            provider: cfg.connection_of(key).map(|(_, c)| c.provider.clone()),
-            can_move: a.source == imap::SOURCE,
+        .map(|(key, a)| {
+            let own = by.remove(key);
+            Connection {
+                key: key.clone(),
+                name: names::of_account(cfg, key),
+                email: names::email_of(cfg, key),
+                provider: cfg.connection_of(key).map(|(_, c)| c.provider.clone()),
+                can_move: a.source == imap::SOURCE,
+                labels: own.as_ref().is_some_and(|f| f.labels),
+                folders: own.map_or_else(|| json!([]), |f| f.items),
+            }
         })
         .collect()
+}
+
+/// 메일함 하나의 스레드, 더 있는지, 읽지 못한 연결. 스팸함과 사용자가 만든 폴더는 메일 서버에서 읽는다.
+pub async fn threads(
+    env: &CollectEnv,
+    q: &ThreadQuery,
+) -> AppResult<(Vec<mails::Thread>, bool, Vec<String>)> {
+    match live::folder_of(q)? {
+        Some(on) => live::threads(env, &on, q).await,
+        None => {
+            let (items, more) = mails::threads(&env.store, q.clone()).await?;
+            Ok((items, more, vec![]))
+        }
+    }
+}
+
+/// 폴더(Gmail 은 라벨)를 만들고 그 이름을 돌려준다.
+async fn add_folder(env: &CollectEnv, a: &FolderArgs) -> AppResult<String> {
+    let acc = store_account(&env.config, &a.account)?;
+    if acc.source != imap::SOURCE {
+        return Err(client::not_connected(&acc.name));
+    }
+    let (srv, user, password) = login(env, &acc).await?;
+    let password = password.expose();
+    let name = env
+        .mailbox
+        .create_folder(&srv, &user, password, &a.name)
+        .await?;
+    let all = env.mailbox.folders(&srv, &user, password).await?;
+    let f = mails::Folders {
+        account: acc.name,
+        labels: all.labels,
+        items: json!(all.items),
+    };
+    mails::set_folders(&env.store, f).await?;
+    Ok(name)
+}
+
+/// 다시 알릴 때가 된 스레드를 받은편지함으로 되돌리고 알린다.
+pub(crate) async fn wake(ctx: &Arc<Ctx>) -> AppResult<()> {
+    let woken = mails::wake(ctx.memory_sqlite()?, Utc::now()).await?;
+    for w in &woken {
+        let said: Vec<&str> = [&w.from, &w.title]
+            .into_iter()
+            .flatten()
+            .map(String::as_str)
+            .collect();
+        ctx.events.notice(
+            NoticeLevel::Info,
+            "server.notice.mail_snoozed",
+            json!({"mail": said.join(" — ")}),
+            Some(json!({"screen": "mail", "tab": "received", "key": w.id})),
+        );
+    }
+    if !woken.is_empty() {
+        ctx.events.changed("mail");
+    }
+    Ok(())
 }
 
 /// 메일만 지금 모은다. 받지 못한 연결의 이름을 돌려준다.
@@ -378,6 +285,20 @@ async fn refresh(ctx: &Arc<Ctx>) -> AppResult<Vec<String>> {
 #[derive(Deserialize)]
 struct IdArgs {
     id: String,
+}
+
+#[derive(Deserialize)]
+struct ThreadArgs {
+    id: String,
+    /// 이 메일을 연 목록
+    #[serde(flatten)]
+    from: ThreadQuery,
+}
+
+#[derive(Deserialize)]
+struct FolderArgs {
+    account: String,
+    name: String,
 }
 
 #[derive(Deserialize)]
@@ -428,8 +349,10 @@ struct Opened {
 
 pub(crate) fn rpc(ctx: &Arc<Ctx>, r: &mut Rpc) {
     r.handle(ctx, "mail.boxes", |c: Arc<Ctx>, _: NoArgs| async move {
-        let unread = mails::unread(c.memory_sqlite()?).await?;
-        Ok(json!({"items": connections(&c.config()), "unread": unread}))
+        let store = c.memory_sqlite()?;
+        let unread = mails::unread(store).await?;
+        let folders = mails::folders(store).await?;
+        Ok(json!({"items": connections(&c.config(), folders), "unread": unread}))
     });
     r.handle(ctx, "mail.threads", |c, mut a: ThreadQuery| async move {
         a.limit = match a.limit {
@@ -437,16 +360,31 @@ pub(crate) fn rpc(ctx: &Arc<Ctx>, r: &mut Rpc) {
             n => n.min(LIMIT_MAX),
         };
         let full = a.limit == LIMIT_MAX;
-        let (items, more) = mails::threads(c.memory_sqlite()?, a).await?;
+        let (items, more, failed) = threads(&live_env(&c)?, &a).await?;
         // 더 늘릴 수 없는데 더 있다고 하면 화면이 같은 목록을 끝없이 다시 부른다.
-        Ok(json!({"items": items, "more": more && !full}))
+        Ok(json!({"items": items, "more": more && !full, "failed": failed}))
     });
     r.handle(ctx, "mail.refresh", |c: Arc<Ctx>, _: NoArgs| async move {
         Ok(json!({"failed": refresh(&c).await?}))
     });
-    r.handle(ctx, "mail.thread", |c, a: IdArgs| async move {
-        let items: Vec<Mail> = mails::thread(c.memory_sqlite()?, &a.id).await?;
-        Ok(json!({"items": items}))
+    r.handle(ctx, "mail.thread", |c, a: ThreadArgs| async move {
+        let on = live::folder_of(&a.from)?;
+        let at = a.from.account.zip(on);
+        Ok(json!({"items": thread(&live_env(&c)?, &a.id, at).await?}))
+    });
+    r.handle(ctx, "mail.keep", |c, a: IdArgs| async move {
+        require_screen()?;
+        let id = adopt(&live_env(&c)?, &a.id).await?;
+        if id != a.id {
+            c.events.changed_with("memory", json!({"count": 1}));
+        }
+        Ok(json!({"id": id}))
+    });
+    r.handle(ctx, "mail.folder_add", |c, a: FolderArgs| async move {
+        require_screen()?;
+        let name = add_folder(&live_env(&c)?, &a).await?;
+        c.events.changed("mail");
+        Ok(json!({"name": name}))
     });
     r.handle(ctx, "mail.open", |c, a: IdArgs| async move {
         let raw = source(&live_env(&c)?, &a.id).await?;
@@ -488,6 +426,14 @@ pub(crate) fn rpc(ctx: &Arc<Ctx>, r: &mut Rpc) {
         let done = mark(&live_env(&c)?, &a).await;
         // 앞 계정에서는 바뀌었을 수 있다.
         c.events.changed("mail");
-        Ok(json!({"was": done?}))
+        // 받은편지함으로 옮긴 메일이 모아 둔 것이 아니면 새로 모아야 보인다.
+        if a.place == Some(Place::Inbox) && a.ids.iter().any(|i| live::is_remote(i)) {
+            tokio::spawn(async move {
+                if let Err(e) = refresh(&c).await {
+                    tracing::warn!("collect after moving mail: {e}");
+                }
+            });
+        }
+        done
     });
 }

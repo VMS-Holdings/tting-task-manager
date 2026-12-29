@@ -915,7 +915,7 @@ pub async fn open_asks(store: &Store, person_id: Option<&str>, limit: i64) -> Ap
         .await
 }
 
-/// `account` 로 `me` 에게 온 글: 나를 부른 메시지 · 사람이 보낸 메일 · Notion 알림 메일. 최근 것부터.
+/// `account` 로 `me` 에게 온 글: 나를 부른 메시지 · 사람이 보낸 메일(스팸은 뺀다) · Notion 알림 메일. 최근 것부터.
 /// `keep` 에 든 `source_id` 는 오래됐어도 낸다.
 pub async fn calls_to(
     store: &Store,
@@ -936,6 +936,7 @@ pub async fn calls_to(
                      WHERE account = ?1 AND invalid_at IS NULL AND kind IN ('message', 'mail')
                        AND {FROM_PEOPLE}
                        AND json_extract(meta, '$.sent') IS NULL
+                       AND NOT EXISTS (SELECT 1 FROM mail_state WHERE item_id = items.id AND place = 'spam')
                        AND NOT EXISTS (SELECT 1 FROM links WHERE src = items.id AND rel = 'from' AND dst = ?2)
                        AND (kind = 'mail' OR EXISTS (SELECT 1 FROM links WHERE src = items.id AND rel = 'mentions' AND dst = ?2))
                        AND (COALESCE(created_at, inserted_at) > ?3

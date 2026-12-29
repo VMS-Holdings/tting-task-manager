@@ -1,69 +1,124 @@
-// 메일 화면의 계산: 메일함 고르기 · 서버 답을 기다리는 변경 · 다음에 고를 줄 · 인용문 나누기 · 답장 받는 사람.
-import type { MailAddr, MailBoxId, MailCategory, MailMark, MailMessage, MailThread } from '../../api-types'
+// 메일 화면의 계산: 메일함 고르기 · 서버 답을 기다리는 변경 · 되돌리기 · 다음에 고를 줄 · 다시 알릴 때 · 인용문 나누기 · 답장 받는 사람.
+import type { MailAddr, MailBoxId, MailCategory, MailDone, MailInbox, MailMark, MailMessage, MailPlace, MailProfile, MailThread } from '../../api-types'
 import { getLang, hhmm } from '../../i18n'
 import { addressText } from './address'
 
-export type Box = MailBoxId | 'drafts' | 'sent'
+export type Box = MailBoxId | 'drafts'
 export interface View {
   box: Box
   category?: MailCategory
   account?: string
+  /** 폴더나 라벨의 이름 (`box` 가 `folder`) */
+  folder?: string
 }
 
-export const viewKey = (v: View): string => [v.box, v.category ?? '', v.account ?? ''].join('/')
-/** 이 앱에서 쓴 메일을 보이는 곳. 나머지는 받은 메일의 대화다 */
-export const isWritten = (b: Box): b is 'drafts' | 'sent' => b === 'drafts' || b === 'sent'
+export const viewKey = (v: View): string => [v.box, v.category ?? '', v.account ?? '', v.folder ?? ''].join('/')
+/** 이 앱에서 쓴 메일을 보이는 곳. 나머지는 주고받은 메일의 대화다 */
+export const isWritten = (b: Box): b is 'drafts' => b === 'drafts'
+/** 앱에 모아 두지 않고 메일 서버에서 바로 읽는 메일함 */
+export const isLive = (b: Box): boolean => b === 'spam' || b === 'folder'
+/** 모아 두지 않은 메일의 id. 답장하거나 할 일로 만들려면 먼저 들인다 */
+export const isRemote = (id: string): boolean => id.startsWith('@')
+/** 그 메일함을 열어야만 보이는 메일 */
+const hidden = (p: MailPlace): boolean => p === 'spam' || p === 'trash'
+
+/** 프로필이 보는 계정. 프로필이 없거나 그 계정이 하나도 남지 않았으면 모두 */
+export function scopeOf(inboxes: MailInbox[], profile: MailProfile | undefined): MailInbox[] {
+  const own = inboxes.filter((i) => profile?.accounts.includes(i.key))
+  return own.length ? own : inboxes
+}
 
 /** 메일 서버가 답하기 전에 화면에 먼저 보이는 변경 */
 export type Patch = MailMark
 
+const labeled = (labels: string[], { name, on }: NonNullable<Patch['label']>): string[] => (on ? [...new Set([...labels, name])] : labels.filter((l) => l !== name))
+/** 받은편지함을 떠나면 다시 알리지 않는다 */
+const snoozed = (was: string | null, p: Patch): string | null => (p.snooze !== undefined ? p.snooze : p.place && p.place !== 'inbox' ? null : was)
+
 export function patchMail(m: MailMessage, patches: Patch[]): MailMessage {
-  return patches.reduce((x, p) => (p.ids.includes(m.id) && !m.sent ? { ...x, seen: p.seen ?? x.seen, flagged: p.flagged ?? x.flagged, place: p.place ?? x.place } : x), m)
+  return patches.reduce((x, p) => {
+    if (!p.ids.includes(m.id)) return x
+    const labels = p.label ? labeled(x.labels, p.label) : x.labels
+    if (m.sent) return { ...x, labels }
+    return { ...x, labels, seen: p.seen ?? x.seen, flagged: p.flagged ?? x.flagged, place: p.place ?? x.place, folder: p.place ? (p.folder ?? null) : x.folder, snoozed_until: snoozed(x.snoozed_until, p) }
+  }, m)
 }
 
-const stays = (t: MailThread, box: MailBoxId): boolean => {
-  if (box === 'trash') return t.place === 'trash'
-  if (box === 'inbox') return t.place === 'inbox'
-  return t.place !== 'trash'
+const stays = (t: MailThread, { box, folder }: View): boolean => {
+  if (box === 'inbox') return t.place === 'inbox' && !t.snoozed_until
+  if (box === 'snoozed') return t.place === 'inbox' && !!t.snoozed_until
+  if (box === 'spam' || box === 'trash') return t.place === box
+  if (box === 'folder') return !hidden(t.place) && (t.place === 'folder' ? t.folder === folder : t.labels.includes(folder!))
+  return box === 'sent' || !hidden(t.place)
 }
 
 function patchThread(t: MailThread, p: Patch): MailThread {
   const hit = t.ids.filter((id) => p.ids.includes(id))
   if (!hit.length) return t
   const all = hit.length === t.ids.length
+  // 한 통만 받은편지함에 있어도 그 대화는 받은편지함에 있다
+  const moved = p.place && (all || p.place === 'inbox') ? p.place : undefined
   return {
     ...t,
     unread: p.seen === undefined ? t.unread : p.seen ? t.unread.filter((id) => !hit.includes(id)) : [...new Set([...t.unread, ...hit])],
     // 한 통의 별표를 떼도 다른 메일에 별표가 있을 수 있다
     flagged: p.flagged === undefined || !(p.flagged || all) ? t.flagged : p.flagged,
-    // 한 통만 받은편지함에 있어도 그 대화는 받은편지함에 있다
-    place: p.place && (all || p.place === 'inbox') ? p.place : t.place,
+    labels: p.label && (p.label.on || all) ? labeled(t.labels, p.label) : t.labels,
+    place: moved ?? t.place,
+    folder: moved ? (p.folder ?? null) : t.folder,
+    snoozed_until: all ? snoozed(t.snoozed_until, p) : t.snoozed_until,
   }
 }
 
-export function patchThreads(list: MailThread[], patches: Patch[], box: MailBoxId): MailThread[] {
+export function patchThreads(list: MailThread[], patches: Patch[], view: View): MailThread[] {
   if (!patches.length) return list
-  return list.map((t) => patches.reduce(patchThread, t)).filter((t, i) => t === list[i] || stays(t, box))
+  return list.map((t) => patches.reduce(patchThread, t)).filter((t, i) => t === list[i] || stays(t, view))
+}
+
+/** 한 일을 되돌리는 변경들 */
+export function undoOf(done: MailDone, did: MailMark): MailMark[] {
+  const back: MailMark[] = done.was.map(({ ids, place, folder, snooze }) => ({ ids, place, ...(folder ? { folder } : {}), ...(snooze ? { snooze } : {}) }))
+  if (did.label && done.labeled.length) back.push({ ids: done.labeled, label: { name: did.label.name, on: !did.label.on } })
+  return back
 }
 
 /** 한 대화에 하는 일의 대상. `ids` 는 옮기거나 표시할 메일이다 */
-export type Group = Pick<MailThread, 'ids' | 'account' | 'place' | 'last' | 'flagged'> & { unread: boolean }
+export type Group = Pick<MailThread, 'ids' | 'account' | 'place' | 'folder' | 'labels' | 'last' | 'flagged' | 'snoozed_until'> & {
+  unread: boolean
+  /** 받은 메일이 있다. 보낸 메일만 있으면 옮길 것이 없다 */
+  received: boolean
+}
+
+export const groupOfThread = (t: MailThread): Group => ({ ...t, unread: t.unread.length > 0, received: t.place !== 'gone' || t.people.some((p) => !p.me) })
+
+const PLACES = ['inbox', 'folder', 'archive', 'spam', 'trash'] as const
 
 /** 목록에 없는 대화(링크로 연 것)의 대상. 목록의 줄처럼, 모두 버린 대화가 아니면 버린 메일은 뺀다 */
 export function groupOf(mails: MailMessage[]): Group | null {
   const received = mails.filter((m) => !m.sent)
-  const trashed = received.length > 0 && received.every((m) => m.place === 'trash')
-  const shown = mails.filter((m) => (m.place === 'trash') === trashed)
+  const thrown = received.length > 0 && received.every((m) => hidden(m.place)) ? received.at(-1)!.place : null
+  const shown = mails.filter((m) => (thrown ? m.place === thrown : !hidden(m.place)))
   const last = shown.findLast((m) => !m.sent) ?? shown.at(-1)
   if (!last) return null
+  const place = PLACES.find((p) => shown.some((m) => !m.sent && m.place === p)) ?? 'gone'
   return {
     ids: shown.map((m) => m.id),
     account: last.account,
-    place: (['inbox', 'archive', 'trash'] as const).find((p) => shown.some((m) => !m.sent && m.place === p)) ?? 'gone',
+    place,
+    folder: shown.find((m) => !m.sent && m.place === place)?.folder ?? null,
+    labels: [...new Set(shown.filter((m) => !m.sent).flatMap((m) => m.labels))],
     last: last.id,
     flagged: shown.some((m) => m.flagged),
+    snoozed_until: snoozedUntil(mails),
     unread: shown.some((m) => !m.seen && !m.sent),
+    received: received.length > 0,
   }
+}
+
+/** 받은편지함에서 빼 둔 대화면 다시 알릴 때. 받은편지함의 가장 최근 메일을 따른다 */
+export function snoozedUntil(mails: MailMessage[], now = new Date()): string | null {
+  const at = mails.findLast((m) => !m.sent && m.place === 'inbox')?.snoozed_until
+  return at && new Date(at) > now ? at : null
 }
 
 /** 대화는 새 메일이 오면 `id` 가 바뀐다. 가장 오래된 메일로 알아본다 */
@@ -108,15 +163,37 @@ export function listTime(iso: string, now = new Date()): string {
   return d.toLocaleDateString(getLang(), year ? { year, month: 'numeric', day: 'numeric' } : { month: 'short', day: 'numeric' })
 }
 
-/** 메일 한 통의 시각: `어제 19:42` · `12월 3일 (수) 10:58` */
+/** 메일 한 통의 시각과 다시 알릴 때: `어제 19:42` · `내일 08:00` · `12월 3일 (수) 10:58` */
 export function mailTime(iso: string, now = new Date()): string {
   const d = new Date(iso)
   const ago = daysAgo(d, now)
   const day =
-    ago === 0 || ago === 1
+    Math.abs(ago) <= 1
       ? relativeDay(-ago)
       : d.toLocaleDateString(getLang(), { ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }), month: 'short', day: 'numeric', weekday: 'short' })
   return `${day} ${hhmm(iso)}`
+}
+
+/** 다시 알릴 때의 짧은 표기: `토 08:00` */
+export const weekdayTime = (d: Date): string => `${d.toLocaleDateString(getLang(), { weekday: 'short' })} ${hhmm(d.toISOString())}`
+
+const EVENING = 18
+const MORNING = 8
+/** 이보다 늦으면 오늘 저녁이 너무 가깝다 */
+const EVENING_LAST = 17
+export type SnoozeKey = 'evening' | 'tomorrow' | 'weekend' | 'next_week'
+
+/** 다시 알릴 때로 고를 만한 시각. 같은 날이 겹치면 앞의 것만 둔다 */
+export function snoozeTimes(now = new Date()): { key: SnoozeKey; at: Date }[] {
+  const on = (days: number, hour: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour)
+  const day = now.getDay()
+  return [
+    ...(now.getHours() < EVENING_LAST ? [{ key: 'evening' as const, at: on(0, EVENING) }] : []),
+    { key: 'tomorrow', at: on(1, MORNING) },
+    // 월요일부터 목요일까지. 금요일의 이번 주말은 내일이다
+    ...(day >= 1 && day <= 4 ? [{ key: 'weekend' as const, at: on(6 - day, MORNING) }] : []),
+    ...(day ? [{ key: 'next_week' as const, at: on(8 - day, MORNING) }] : []),
+  ]
 }
 
 /** 메일 앱이 답장 앞에 붙이는 줄 */

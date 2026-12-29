@@ -13,7 +13,10 @@ Add mail accounts in [Connections](../connections/index.md). With more than one 
 
 - **Inbox** has three parts. **Primary** holds mail written by people, **Newsletters** holds newsletters and promotions, and **Notifications** holds mail sent by services.
 - **To send** holds drafts written by you or AI. Check the recipients and text, then send.
-- **Sent** holds the mail you sent from this app.
+- **Sent** holds all the mail you sent, including mail sent from other apps.
+- **Snoozed** holds mail you set aside for later.
+- **Spam** holds what your mail service marked as spam. If a mail is not spam, open it and press **Not spam**.
+- **Labels** (Gmail) or **folders** you made in your mail service appear below the mailboxes, account by account.
 
 ## Handle several mails at once
 
@@ -24,18 +27,33 @@ Add mail accounts in [Connections](../connections/index.md). With more than one 
 
 ## Tidy up
 
-Archiving, trashing, read marks and stars also change on the mail server. If you moved something by mistake, press `⌘Z` to undo. This app never deletes mail for good.
+Archiving, moving, labels, read marks and stars also change on the mail server. If you moved something by mistake, press `⌘Z` to undo. This app never deletes mail for good.
 
 | Key | What it does |
 | --- | --- |
 | `↑` `↓` | Previous or next mail |
 | `E` | Archive |
 | `#` | Move to Trash |
+| `!` | Move to Spam |
+| `B` | Snooze |
+| `L` | Label, or move to a folder |
 | `U` | Read or unread |
 | `S` | Star |
 | `R` `A` `F` | Reply, reply all, forward |
 | `C` | New mail |
 | `/` | Search mail |
+
+### Snooze
+
+If a mail can wait, press **Snooze** and pick a time. It leaves the inbox, then returns to the top with a notification when the time comes. A new reply brings it back right away. Snoozing applies only in this app, so other mail apps still show the mail in the inbox.
+
+### Labels and folders
+
+Press `L` to add or remove labels, or to move the mail to another folder. Type a new name to create one.
+
+## Profiles
+
+With two or more accounts, you can group them into profiles, such as work and home. Press **All accounts** above the mailboxes and choose **Edit profiles**. When you pick a profile, you see only the mail of its accounts.
 
 ## Read
 
