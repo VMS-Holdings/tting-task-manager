@@ -1,18 +1,19 @@
 // 할 일 작업대: 왼쪽 할 일 대화, 오른쪽 패인. 처음에는 Run 목록이고, Run · 결과물을 열어 나란히 본다
-import { Button, closePane, hasPane, isLeaf, type PaneControl, paneDragProps, PaneGrid, PaneHead, paneLeaf, paneLeaves, type PaneNode, type PaneSide, replacePane, ResizeHandle, SkeletonList, Split, SplitPanel, usePaneDragOut } from '@tting-task-manager/ui'
+import { Button, closePane, Dot, hasPane, isLeaf, type PaneControl, paneDragProps, PaneGrid, PaneHead, paneLeaf, paneLeaves, type PaneNode, type PaneSide, replacePane, ResizeHandle, SkeletonList, Split, SplitPanel, usePaneDragOut } from '@tting-task-manager/ui'
 import { ArrowLeft, FileStack, List, Play } from 'lucide-react'
 import * as React from 'react'
 import type { LiveKind, Preview, Run } from '../../api-types'
 import { useT } from '../../i18n'
-import { OutputView } from '../../parts/preview/OutputView'
+import { kindIcon, OutputView } from '../../parts/preview/OutputView'
 import { setWide, useWide } from '../../parts/preview/wide'
 import { act } from '../../shell/data'
 import { go, outputRoute, replace, taskRoute } from '../../shell/nav'
 import { openPop } from '../../shell/pop'
 import { usePaneLabels } from './pane-labels'
+import { PaneName, type PaneSwap } from './PaneName'
 import { RunBench } from './RunBench'
 import { RunList } from './RunList'
-import { runNames } from './runs'
+import { runNames, runTone, waitingKind } from './runs'
 import { ClosePane, type SplitChoice, SplitMenu } from './SplitMenu'
 import { arrange, idOf, isOutPane, isRunPane, LIST, openBeside, outPane, runPane, useTaskPanes } from './task-panes'
 import { NO_OUTPUTS, NO_RUNS, TaskChat, useTaskRoom } from './TaskChat'
@@ -40,6 +41,7 @@ export function TaskBench({ taskRef, live, waits, runId, out, seq, active, onPan
   const all = paneLeaves(tree)
   const selected = want && hasPane(tree, want) ? want : picked && hasPane(tree, picked) ? picked : all[0]!
   const expanded = !isLeaf(tree) || tree.open !== LIST
+  const folded = wide && expanded
   const same = !kept || JSON.stringify(tree) === JSON.stringify(kept)
   React.useEffect(() => {
     if (!same) setTree(tree)
@@ -109,8 +111,19 @@ export function TaskBench({ taskRef, live, waits, runId, out, seq, active, onPan
     if (opened) closeOpen.current(o)
   }
 
+  const closed = [...list].sort((a, b) => a.started_at.localeCompare(b.started_at)).filter((r) => !hasPane(tree, runPane(r.id)))
+  /** 같은 종류의 칸이 나란히 보이면 탭 줄이 칸마다 되풀이된다: 그때는 칸의 이름과, 아직 열지 않은 것만 둔다 */
+  const twins = (is: (o: string) => boolean) => !folded && all.filter(is).length > 1
+  const runSwaps = (from: string): PaneSwap[] | undefined =>
+    twins(isRunPane)
+      ? closed.map((r) => ({ key: r.id, label: names.get(r.id) ?? '', icon: <Dot tone={waitingKind(r) ? 'accent' : runTone(r.state)} />, onSelect: () => openIn(from, runPane(r.id)) }))
+      : undefined
+  const outSwaps = (from: string): PaneSwap[] | undefined =>
+    twins(isOutPane)
+      ? items.filter((p) => !hasPane(tree, outPane(p.id))).map((p) => ({ key: p.id, label: p.name, icon: kindIcon(p.kind), onSelect: () => openIn(from, outPane(p.id)) }))
+      : undefined
+
   const choicesFor = (from: string): SplitChoice[] => {
-    const closed = [...list].sort((a, b) => a.started_at.localeCompare(b.started_at)).filter((r) => !hasPane(tree, runPane(r.id)))
     const result = items.find((p) => !hasPane(tree, outPane(p.id)))
     return [
       ...closed.map((r) => ({ key: r.id, label: names.get(r.id) ?? '', icon: <Play />, onSelect: (side: PaneSide) => beside(from, runPane(r.id), side) })),
@@ -143,7 +156,6 @@ export function TaskBench({ taskRef, live, waits, runId, out, seq, active, onPan
   const outputDrag = (p: Preview) => paneDragProps(outPane(p.id), { title: p.name, hint })
 
   if (!kept && !want) return <SkeletonList className="p-4" rows={6} />
-  const folded = wide && expanded
   return (
     <Split key={expanded ? 'run' : 'list'} orientation="horizontal" className="h-full" storageKey={expanded ? 'taskbench-run' : 'taskbench'}>
       <SplitPanel id="left" hidden={folded} minSize={expanded ? 280 : 360} maxSize={expanded ? 900 : undefined} defaultSize={expanded ? 380 : undefined} groupResizeBehavior={expanded ? 'preserve-pixel-size' : undefined}>
@@ -165,28 +177,34 @@ export function TaskBench({ taskRef, live, waits, runId, out, seq, active, onPan
             const on = active && pane.shown
             if (run)
               return (
-                <RunBench key={run.id} taskRef={taskRef} runs={list} run={run} outputs={items} active={on} reload={runs.reload} pane={pane} tools={tools(o, pane)} outputsOpen={all.some(isOutPane)} onBack={() => back(o)} onRun={(id) => (hasPane(tree, runPane(id)) ? select(runPane(id)) : openIn(o, runPane(id)))} dragOf={runDrag} outputDrag={outputDrag} />
+                <RunBench key={run.id} taskRef={taskRef} runs={list} run={run} outputs={items} active={on} reload={runs.reload} pane={pane} tools={tools(o, pane)} outputsOpen={all.some(isOutPane)} onBack={() => back(o)} onRun={(id) => (hasPane(tree, runPane(id)) ? select(runPane(id)) : openIn(o, runPane(id)))} dragOf={runDrag} outputDrag={outputDrag} swaps={runSwaps(o)} />
               )
-            if (isOutPane(o))
+            if (isOutPane(o)) {
+              const swaps = outSwaps(o)
+              const file = items.find((p) => p.id === idOf(o))?.name ?? t('chat.outputs')
               return (
                 <div className="flex h-full min-h-0 flex-col bg-bg" data-testid="outputs-pane">
                   <PaneHead
-                    {...pane.grip({ title: t('chat.outputs') })}
+                    {...pane.grip({ title: swaps ? file : t('chat.outputs') })}
                     leading={
-                      <Button size="sm" variant="ghost" className="-ml-2" onClick={() => back(o)} data-testid="back-outputs">
-                        <ArrowLeft />
-                        {t('chat.runs')}
-                      </Button>
+                      <>
+                        <Button size="sm" variant="ghost" className="-ml-2" onClick={() => back(o)} data-testid="back-outputs">
+                          <ArrowLeft />
+                          {t('chat.runs')}
+                        </Button>
+                        {swaps ? <PaneName name={file} swaps={swaps} /> : null}
+                      </>
                     }
-                    title={t('chat.outputs')}
-                    count={items.length}
+                    title={swaps ? undefined : t('chat.outputs')}
+                    count={swaps ? undefined : items.length}
                     actions={tools(o, pane)}
                   />
                   <div className="min-h-0 flex-1">
-                    <OutputView task={taskRef} items={items} value={idOf(o)} onChange={(id) => (hasPane(tree, outPane(id)) ? select(outPane(id)) : openIn(o, outPane(id)))} runs={list} active={on} showMaker dragOf={outputDrag} />
+                    <OutputView task={taskRef} items={items} value={idOf(o)} onChange={(id) => (hasPane(tree, outPane(id)) ? select(outPane(id)) : openIn(o, outPane(id)))} runs={list} active={on} showMaker tabs={!swaps} dragOf={outputDrag} />
                   </div>
                 </div>
               )
+            }
             if (o !== LIST) return null
             return <RunList taskRef={taskRef} runs={runs.data?.items} loading={runs.loading} selected={runId} active={on} onStarted={runs.reload} outputs={items} pane={pane} tools={expanded ? tools(o, pane) : undefined} dragOf={runDrag} />
           }}

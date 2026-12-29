@@ -76,16 +76,56 @@ test('the arrangement of a task is back after a reload, and one pane at a time r
   await expect(panes(page)).toHaveCount(2)
 })
 
-test('a Run tab in one pane selects the pane where that Run is already open', async ({ page }) => {
+test('Runs side by side carry only their own names; what is not open yet is in the menu next to the name', async ({ page }) => {
   await page.goto(`${APP}/#/rooms?task=%23T1001&run=R4001`)
-  await page.getByTestId('pane-split').click()
+  const [a, b] = [pane(page, 'run:R4001'), pane(page, 'run:R4002')]
+  await expect(a.getByRole('tab', { name: 'Run B' })).toBeVisible()
+  await a.getByTestId('pane-split').click()
   await page.getByRole('menuitem', { name: 'Run B' }).click()
-  await pane(page, 'run:R4001').getByRole('tab', { name: 'Run A' }).click()
-  await expect(pane(page, 'run:R4001')).toHaveAttribute('data-selected', '')
-  await pane(page, 'run:R4001').getByRole('tab', { name: 'Run B' }).click()
-  await expect(pane(page, 'run:R4002')).toHaveAttribute('data-selected', '')
-  await expect(page).toHaveURL(/run=R4002/)
   await expect(panes(page)).toHaveCount(2)
+  await expect(page.locator('[data-pane]').getByRole('tab', { name: /^Run / })).toHaveCount(0)
+  await expect(a.getByText('Run A', { exact: true })).toHaveCount(1)
+  await expect(a.getByText('Run B', { exact: true })).toHaveCount(0)
+  await expect(b.getByText('Run B', { exact: true })).toHaveCount(1)
+  await expect(b.getByText('Run A', { exact: true })).toHaveCount(0)
+
+  // 이름을 잡아 끌어 자리를 바꾼다
+  await dragTo(page, b.getByTestId('pane-name'), 'run:R4001', 0.5, 0.5)
+  await expect.poll(async () => (await box(page, 'run:R4002')).x < (await box(page, 'run:R4001')).x).toBe(true)
+
+  // 하나만 볼 때는 되풀이되지 않으니 탭이 돌아오고, 열린 Run 의 탭은 그 칸을 고른다
+  await page.getByTestId('pane-solo').click()
+  await expect(page.locator('[data-pane]:visible')).toHaveCount(1)
+  await page.locator('[data-pane]:visible').getByRole('tab', { name: 'Run A' }).click()
+  await expect(a).toBeVisible()
+  await expect(b).toBeHidden()
+  await expect(panes(page)).toHaveCount(2)
+  await page.getByTestId('pane-solo').click()
+
+  // 다시 하나가 되면 탭 줄이다
+  await b.getByTestId('pane-close').click()
+  await expect(a.getByRole('tab', { name: 'Run B' })).toBeVisible()
+})
+
+test('the menu next to the name opens another Run in that pane and leaves out what is open beside it', async ({ page }) => {
+  await page.goto(`${APP}/#/rooms?task=%23T1001`)
+  await pane(page, 'list').getByTestId('new-run').click()
+  await page.getByRole('textbox', { name: 'Spec' }).fill('Third one')
+  await page.keyboard.press('Meta+Enter')
+  await expect(page).toHaveURL(/run=R/)
+  await page.goto(`${APP}/#/rooms?task=%23T1001&run=R4001`)
+  await pane(page, 'run:R4001').getByTestId('pane-split').click()
+  await page.getByRole('menuitem', { name: 'Run B' }).click()
+  await expect(panes(page)).toHaveCount(2)
+  await pane(page, 'run:R4001').getByTestId('pane-change').click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Run C'])
+  await page.getByRole('menuitem', { name: 'Run C' }).click()
+  await expect(pane(page, 'run:R4001')).toHaveCount(0)
+  await expect(pane(page, 'run:R4002')).toBeVisible()
+  await expect(panes(page)).toHaveCount(2)
+  await expect(page.locator('[data-pane][data-selected]').getByTestId('pane-name')).toHaveText('Run C')
+  await pane(page, 'run:R4002').getByTestId('pane-change').click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Run A'])
 })
 
 test('going back to the Run list ends showing only one, so the room list is there again', async ({ page }) => {
@@ -233,6 +273,20 @@ test('at the narrowest window a lone Run fits, and its right edge still takes a 
   await expect(panes(page)).toHaveCount(2)
 })
 
+test('in the narrowest pane the state of a Run and its buttons do not cover each other, and nothing runs into the next pane', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 800 })
+  await page.goto(`${APP}/#/rooms?task=%23T1001&run=R4002`)
+  await pane(page, 'run:R4002').getByTestId('pane-split').click()
+  await page.getByRole('radio', { name: 'Right' }).click()
+  await page.getByRole('menuitem', { name: 'Run A' }).click()
+  await expect(panes(page)).toHaveCount(2)
+  const run = pane(page, 'run:R4002')
+  const [own, state, first, tokens] = [await box(page, 'run:R4002'), (await run.getByText('Review result').boundingBox())!, (await run.getByRole('button', { name: 'Restart' }).boundingBox())!, (await run.getByTestId('token-meter').boundingBox())!]
+  expect(own.width).toBeLessThan(400)
+  expect(state.x + state.width <= first.x || state.y + state.height <= first.y).toBe(true)
+  expect(tokens.x + tokens.width).toBeLessThanOrEqual(own.x + own.width)
+})
+
 test('a task with a single Run splits the same way, top and bottom too', async ({ page }) => {
   await page.goto(`${APP}/#/rooms?task=%23T1002&run=R4003`)
   await expect(pane(page, 'run:R4003')).toBeVisible()
@@ -256,6 +310,9 @@ test('an output card dragged out of the task chat opens that output where it is 
   await dragTo(page, tab, 'out:PV4', 0.92, 0.5)
   await expect(panes(page)).toHaveCount(3)
   await expect(pane(page, 'out:PV4')).toBeVisible()
+  // 나란히 연 결과물도 파일 탭 대신 제 이름만 적는다
+  await expect(page.locator('[data-pane^="out:"]').getByTestId('output-tab')).toHaveCount(0)
+  await expect(pane(page, 'out:PV4').getByTestId('pane-name')).toHaveText('cvr-card-notes.md')
   // 끌어 놓아 만든 배치도 할 일에 남는다
   await expect.poll(() => page.evaluate(() => (sessionStorage.getItem('layout:#T1002') ?? '').split('out:').length - 1)).toBe(2)
   await page.reload()
