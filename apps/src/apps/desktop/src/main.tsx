@@ -29,7 +29,7 @@ if (pop) {
   routeViaShell((r) => void openInApp(r))
 }
 const first = pop ? 'app' : openHash()
-if (first !== 'desk') shareDrafts(pop ? { ask: pop.run && `run:${pop.run}` } : { onRoute: (route) => openNotice({ route }) })
+if (first !== 'desk') void shareDrafts(pop ? { ask: pop.run && `run:${pop.run}` } : { onRoute: (route) => openNotice({ route }) })
 
 // 저장된 확대 단계를 첫 그림 전에 건다. 비서 창은 크기가 고정이고 누름을 받을 자리(desk.ts collectHits)를 100% 로 재므로 걸지 않는다
 if (first !== 'desk') initZoom()

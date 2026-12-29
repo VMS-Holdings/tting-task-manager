@@ -49,9 +49,10 @@ function tell(m: Peer): void {
   else if (channel) postPort(channel, sent)
 }
 
-function hear(cb: (m: Peer) => void): void {
+/** 듣기 시작한 뒤에 끝난다 */
+async function hear(cb: (m: Peer) => void): Promise<void> {
   const on = (m: Sent) => m.from !== me && cb(m)
-  if (inTauri) void onShellEvent<Sent>(PEER, on)
+  if (inTauri) await onShellEvent<Sent>(PEER, on)
   else channel?.addEventListener('message', (e: MessageEvent<Sent>) => on(e.data))
 }
 
@@ -65,7 +66,7 @@ const RUN_DRAFT = 'run:'
 const TELL_AFTER_MS = 120
 
 /** Run 에 쓰던 글을 창끼리 같게 둔다. 떼어 낸 창은 `ask` 로 앱 창에서 쓰던 글을 받아 시작한다 */
-export function shareDrafts(opts: { ask?: string; onRoute?: (route: unknown) => void }): void {
+export async function shareDrafts(opts: { ask?: string; onRoute?: (route: unknown) => void }): Promise<void> {
   const later = new Map<string, () => void>()
   onDraft((key) => {
     if (!key.startsWith(RUN_DRAFT)) return
@@ -73,10 +74,11 @@ export function shareDrafts(opts: { ask?: string; onRoute?: (route: unknown) => 
     later.set(key, send)
     send()
   })
-  hear((m) => {
+  await hear((m) => {
     if ('draft' in m) fillDraft(m.draft, m.text)
     else if ('ask' in m) peekDraft(m.ask) && tell({ draft: m.ask, text: peekDraft(m.ask) })
     else opts.onRoute?.(m.route)
   })
+  // 듣기 전에 물으면 답을 놓치고, 빈 입력이 앱 창에서 쓰던 글을 덮는다
   if (opts.ask) tell({ ask: opts.ask })
 }
