@@ -10,7 +10,7 @@ order: 5
 ## Connect
 
 - **Calendar**, **Mail** and **Messengers**: press **Connect** to open Connections in Settings. The Connections page of these docs has the steps for each service.
-- Instagram cannot be connected. Put reel links in a memo or a note, and **Saved links roundup** sorts them.
+- Put links to reels, articles and videos in a memo or a note, and **Saved links roundup** sorts them.
 
 ## Replies
 
