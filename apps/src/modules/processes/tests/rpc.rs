@@ -76,6 +76,16 @@ async fn this_app_is_neither_ended_nor_slowed() {
     );
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn the_load_is_only_three_numbers() {
+    let load = call("process.load", json!({})).await.unwrap();
+    let cpu = load["cpu"].as_f64().unwrap();
+    assert!((0.0..=100.0).contains(&cpu), "{load}");
+    let (total, used) = (&load["mem_total"], &load["mem_used"]);
+    assert!(used.as_u64().unwrap() > 0 && used.as_u64() <= total.as_u64());
+    assert_eq!(load.as_object().unwrap().len(), 3);
+}
+
 #[tokio::test]
 async fn bad_arguments_are_refused() {
     for (m, a) in [

@@ -6,15 +6,19 @@ publish.workspace = true
 
 [dependencies]
 tting-task-manager-base.workspace = true
+tting-task-manager-config.workspace = true
 tting-task-manager-mcp.workspace = true
 tting-task-manager-platform.workspace = true
 tting-task-manager-runtime.workspace = true
+tting-task-manager-scrub.workspace = true
 tting-task-manager-server-kit.workspace = true
+tting-task-manager-skillhub.workspace = true
 tting-task-manager-tting.workspace = true
 chrono.workspace = true
 futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_yaml.workspace = true
 tokio.workspace = true
 tokio-tungstenite.workspace = true
 tracing.workspace = true
@@ -30,4 +34,6 @@ tting-task-manager-accounts.workspace = true
 tting-task-manager-app.workspace = true
 tting-task-manager-settings.workspace = true
 tting-task-manager-testkit.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 axum = { workspace = true, features = ["ws"] }

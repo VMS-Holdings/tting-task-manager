@@ -34,9 +34,10 @@ const IMPORT: &str = "import_data";
 const CALL: &str = "work_call";
 
 /// `work_call` 로 불러도 카드를 띄우지 않는 RPC: 읽기만 한다. 여기 없는 것은 모두 띄운다.
-pub const CALL_READS: [&str; 114] = [
+pub const CALL_READS: [&str; 116] = [
     "accounts.catalog",
     "accounts.list",
+    "agents.limits",
     "agents.overview",
     "agents.today",
     "agents.work",
@@ -129,6 +130,7 @@ pub const CALL_READS: [&str; 114] = [
     "process.detail",
     "process.holders",
     "process.list",
+    "process.load",
     "process.ports",
     "projects.list",
     "role_skills.get",

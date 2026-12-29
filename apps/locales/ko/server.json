@@ -208,6 +208,7 @@
   "notice.approval_needed": "「{tool}」 도구를 써도 될지 묻고 있어요",
   "notice.approval_run": "새 Run 을 시작해도 될지 묻고 있어요",
   "notice.approval_card": "{plugin}: {title}",
+  "notice.approval_terminal": "「{project}」 터미널에서 Claude Code 가 승인을 물었어요",
   "notice.run_result": "「{title}」 결과를 확인해 주세요",
   "notice.tting_title": "{title}",
   "notice.tting_message": "{title} — {body}",
@@ -354,5 +355,10 @@
   "error.remote_unreached": "tting 에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.",
   "error.remote_old": "그 컴퓨터의 tting-task-manager 를 최신 버전으로 업데이트해 주세요.",
   "error.remote_too_large": "내용이 너무 많아 여기서는 보여 줄 수 없어요. 그 컴퓨터에서 확인해 주세요.",
-  "error.remote_refused": "그 컴퓨터가 처리하지 못했어요: {message}"
+  "error.remote_refused": "그 컴퓨터가 처리하지 못했어요: {message}",
+  "error.terminal_answered": "이미 답했거나 터미널에서 끝난 승인이에요.",
+  "error.no_claude_code": "이 컴퓨터에서 Claude Code 를 찾지 못했어요. 한 번 실행한 뒤 다시 켜 주세요.",
+  "error.program_not_opened": "{name}을(를) 열지 못했어요. 설정 → 리모트에서 다시 골라 주세요.",
+  "error.not_a_program": "프로그램이 아니라서 넣지 못했어요.",
+  "error.too_many_programs": "프로그램은 {max}개까지 넣을 수 있어요."
 }

@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use tting_task_manager_base::text::clip;
 use tting_task_manager_base::{AppError, AppResult};
 use tting_task_manager_mcp::Body;
-use tting_task_manager_server_kit::Rpc;
+use tting_task_manager_server_kit::{Rpc, as_remote};
 use tting_task_manager_tting::paths;
 
 use crate::wire::{self, Cmd, REPLY_MAX};
@@ -106,7 +106,7 @@ async fn run(svc: &Service, rpc: &Rpc, method: &str, params: Value) -> Result<Va
             Ok(json!({"ok": true, "seconds": seconds}))
         }
         _ => {
-            let mut v = rpc.call(method, args).await.map_err(app)?;
+            let mut v = as_remote(rpc.call(method, args)).await.map_err(app)?;
             if method == allow::MESSAGES {
                 wire::limit_messages(&mut v);
             }

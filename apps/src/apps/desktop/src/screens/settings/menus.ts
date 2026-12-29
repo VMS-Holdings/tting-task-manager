@@ -17,7 +17,7 @@ interface Menu {
 export const MENUS = [
   { id: 'starter', group: 'personal', icon: ListChecks, desc: 'settings.menu_desc.starter', keys: ['starter.about', 'starter.tone', 'starter.avoid', 'starter.brief', 'starter.events', 'starter.offers', 'starter.saved', 'starter.weekly'] },
   { id: 'account', group: 'personal', icon: UserRound, desc: 'settings.menu_desc.account', keys: ['settings.account.tting'] },
-  { id: 'remote', group: 'personal', icon: MonitorSmartphone, desc: 'settings.remote.description', keys: ['settings.remote.enable', 'settings.remote.notice'] },
+  { id: 'remote', group: 'personal', icon: MonitorSmartphone, desc: 'settings.remote.description', keys: ['settings.remote.enable', 'settings.remote.notice', 'settings.remote.terminal_enable', 'settings.remote.buttons', 'settings.remote.apps'] },
   {
     id: 'appearance',
     group: 'personal',

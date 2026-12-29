@@ -2,10 +2,12 @@
 //! 꺼져 있으면 tting 으로 아무 연결도 열지 않는다. 같은 계정의 다른 컴퓨터를 보고 시키는 쪽은 `others` 이고, 켜고 끄기와 상관없다.
 
 mod allow;
+mod buttons;
 mod calls;
 mod events;
 mod link;
 mod others;
+mod terminal;
 mod wire;
 
 /// 통합 시험이 연결 루프를 짧은 시간값으로 바로 돌리는 것.
@@ -20,9 +22,12 @@ pub mod testing {
     ) {
         crate::link::run(crate::service(&ctx), rpc, timing).await
     }
+
+    pub use crate::terminal::serve_hook;
 }
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -48,6 +53,9 @@ struct Status {
     enabled: bool,
     state: State,
     name: Option<String>,
+    terminal_approvals: bool,
+    /// 이 컴퓨터에 Claude Code 의 설정 폴더가 있다.
+    claude_code: bool,
 }
 
 /// 연결을 열어도 되는가.
@@ -65,6 +73,9 @@ struct Service {
     watching: Mutex<HashMap<String, Instant>>,
     /// 다른 컴퓨터 → 그 이벤트를 받는 끝 시각.
     following: Mutex<HashMap<String, Instant>>,
+    /// 터미널에서 답을 기다리는 승인.
+    asks: Mutex<Vec<terminal::Ask>>,
+    claude_dir: Mutex<PathBuf>,
 }
 
 static SERVICES: OnceLock<Mutex<Vec<(usize, Arc<Service>)>>> = OnceLock::new();
@@ -83,6 +94,8 @@ fn service(ctx: &Arc<Ctx>) -> Arc<Service> {
         link: Mutex::new(State::Off),
         watching: Mutex::default(),
         following: Mutex::default(),
+        asks: Mutex::default(),
+        claude_dir: Mutex::new(tting_task_manager_platform::ClaudeHome::from_env().dir),
     });
     all.push((key, s.clone()));
     s
@@ -109,6 +122,13 @@ impl Service {
             tracing::info!(?state, "remote link");
             self.ctx.events.changed(SCOPE);
         }
+        if matches!(state, State::Off | State::LoginRequired) {
+            self.drop_asks();
+        }
+    }
+
+    fn claude_dir(&self) -> PathBuf {
+        self.claude_dir.lock().expect("claude dir lock").clone()
     }
 
     /// 설정과 로그인은 지금 값으로 답한다. 연결 루프가 바뀐 설정을 아직 못 보았어도 화면이 옛 상태를 보지 않는다.
@@ -126,6 +146,8 @@ impl Service {
             enabled: gate != Gate::Off,
             state,
             name: computer_name().await,
+            terminal_approvals: self.ctx.config().remote.terminal_approvals,
+            claude_code: self.claude_dir().is_dir(),
         }
     }
 
@@ -159,6 +181,8 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
         Ok(service(&c).status().await)
     });
     others::rpc(&ctx, &mut r);
+    terminal::rpc(&ctx, &mut r);
+    buttons::rpc(&ctx, &mut r);
     r
 }
 
@@ -167,5 +191,7 @@ pub fn spawn_loops(ctx: Arc<Ctx>, rpc: Arc<Rpc>) {
     if tting_task_manager_runtime::loops_disabled() {
         return;
     }
+    tokio::spawn(terminal::keep_hook(service(&ctx)));
+    tokio::spawn(terminal::serve_hook(ctx.clone()));
     tokio::spawn(link::run(service(&ctx), rpc, link::Timing::default()));
 }

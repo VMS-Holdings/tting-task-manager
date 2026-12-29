@@ -379,6 +379,35 @@ impl Default for CommunitySettings {
 pub struct RemoteSettings {
     /// 꺼져 있으면 tting 으로 연결을 열지 않는다.
     pub enabled: bool,
+    /// 터미널에서 띄운 Claude Code 의 승인도 폰에 묻는다. hook 을 함께 넣고 빼는 `remote.set_terminal_approvals` 로만 고친다.
+    pub terminal_approvals: bool,
+    pub buttons: RemoteButtons,
+}
+
+/// 폰에서 누르는 버튼. 폰은 버튼의 id 만 보내고, 여는 프로그램의 경로는 컴퓨터 밖으로 나가지 않는다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RemoteButtons {
+    pub lock: bool,
+    pub sound: bool,
+    pub apps: Vec<RemoteApp>,
+}
+
+impl Default for RemoteButtons {
+    fn default() -> Self {
+        Self {
+            lock: true,
+            sound: true,
+            apps: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemoteApp {
+    pub id: String,
+    pub name: String,
+    pub path: std::path::PathBuf,
 }
 
 /// `mail:` 섹션
@@ -697,8 +726,8 @@ impl NoticePref {
     };
 }
 
-/// `result` 만 `tting` 의 기본값이 켬이다. 그 칸이 없던 설정도 켠 것으로 읽는다.
-fn result_pref<'de, D: serde::Deserializer<'de>>(d: D) -> Result<NoticePref, D::Error> {
+/// `approval` · `result` 는 `tting` 의 기본값이 켬이다. 그 칸이 없던 설정도 켠 것으로 읽는다.
+fn everywhere_pref<'de, D: serde::Deserializer<'de>>(d: D) -> Result<NoticePref, D::Error> {
     #[derive(Deserialize)]
     struct Written {
         app: Option<bool>,
@@ -762,9 +791,10 @@ pub const NOTICE_KINDS: [&str; 9] = [
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct NotificationSettings {
+    #[serde(deserialize_with = "everywhere_pref")]
     pub approval: NoticePref,
     pub question: NoticePref,
-    #[serde(deserialize_with = "result_pref")]
+    #[serde(deserialize_with = "everywhere_pref")]
     pub result: NoticePref,
     /// 켜 둔 브리핑 · 약속 · 제안
     pub reminder: NoticePref,
@@ -782,7 +812,7 @@ pub struct NotificationSettings {
 impl Default for NotificationSettings {
     fn default() -> Self {
         Self {
-            approval: NoticePref::BOTH,
+            approval: NoticePref::EVERYWHERE,
             question: NoticePref::BOTH,
             result: NoticePref::EVERYWHERE,
             reminder: NoticePref::BOTH,

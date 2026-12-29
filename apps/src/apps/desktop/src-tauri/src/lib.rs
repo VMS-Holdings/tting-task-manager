@@ -180,6 +180,15 @@ async fn pick_folder() -> Result<Option<String>, String> {
         .map_err(|e| e.to_string())
 }
 
+/// 폰 버튼으로 열 프로그램을 OS 창으로 고른다. 닫으면 `None`.
+#[tauri::command]
+async fn pick_program() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(tting_task_manager_platform::pick_program)
+        .await
+        .map(|p| p.map(|p| p.to_string_lossy().to_string()))
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 async fn set_theme(app: AppHandle, theme: String) -> Result<(), String> {
     let t = match theme.as_str() {
@@ -383,6 +392,7 @@ pub fn run() {
             quit::quit_answer,
             pop::pop_open,
             pick_folder,
+            pick_program,
             set_theme,
             autostart_set,
             set_language,

@@ -50,20 +50,20 @@ fn notices_written_before_tting_keep_the_defaults() {
         assert!(!n.tting_text);
         NOTICE_KINDS.map(|k| n.of(k).tting)
     };
-    let only_result = NOTICE_KINDS.map(|k| k == "result");
-    assert_eq!(sends("{}"), only_result);
+    let to_answer = NOTICE_KINDS.map(|k| k == "result" || k == "approval");
+    assert_eq!(sends("{}"), to_answer);
     assert_eq!(
         sends(
             "notifications:\n  approval: { app: true, os: true }\n  result: { app: true, os: false }\n  mail: { app: true, os: false }\n"
         ),
-        only_result
+        to_answer
     );
     let n = tting_task_manager_config::parse("notifications:\n  result: { os: false }\n")
         .unwrap()
         .notifications;
     assert_eq!((n.result.app, n.result.os), (true, false));
     assert!(n.tting.app && n.tting.os);
-    let off = "notifications:\n  result: { app: true, os: true, tting: false }\n";
+    let off = "notifications:\n  approval: { tting: false }\n  result: { app: true, os: true, tting: false }\n";
     assert_eq!(sends(off), NOTICE_KINDS.map(|_| false));
 }
 

@@ -52,6 +52,58 @@ pub fn overview(ctx: &Arc<Ctx>) -> Value {
     })
 }
 
+const LIMITS_STALE: chrono::Duration = chrono::Duration::minutes(5);
+const LIMITS_GAP: Duration = Duration::from_secs(2 * 60);
+
+/// `agents.limits` — 폰에 보일 한도만. 읽은 지 오래됐으면 뒤에서 새로 읽고, 다 읽으면 `changed { scope: 'agents' }` 를 낸다.
+pub fn limits(ctx: &Arc<Ctx>) -> Value {
+    let eng = engine(ctx);
+    let items = limits_of(&cli_accounts::providers_view(
+        &eng.accounts(),
+        eng.usage().cache(),
+    ));
+    if items.iter().any(|p| is_stale(&p["usage_at"])) {
+        refresh_limits(ctx);
+    }
+    json!({"items": items})
+}
+
+/// 컴퓨터 밖으로 나가는 값이라 계정 이름은 빼고 고른 칸만 옮긴다.
+fn limits_of(providers: &[Value]) -> Vec<Value> {
+    let row = |u: &Value| json!({"label": u["label"], "percent": u["percent"], "resets_at": u["resets_at"], "resets": u["resets"]});
+    let with = providers
+        .iter()
+        .filter_map(|p| Some((p, p["usage"].as_array()?)));
+    with.map(|(p, usage)| {
+        let usage: Vec<Value> = usage.iter().map(row).collect();
+        json!({"id": p["id"], "usage": usage, "usage_at": p["usage_at"]})
+    })
+    .collect()
+}
+
+fn is_stale(at: &Value) -> bool {
+    let read = at
+        .as_str()
+        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok());
+    read.is_none_or(|t| chrono::Utc::now().signed_duration_since(t) > LIMITS_STALE)
+}
+
+/// 읽지 못하는 계정이면 폰이 열려 있는 내내 다시 읽으려 하지 않게 간격을 둔다.
+fn refresh_limits(ctx: &Arc<Ctx>) {
+    static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    let mut last = LAST.lock().expect("limits lock");
+    if last.is_some_and(|t| t.elapsed() < LIMITS_GAP) {
+        return;
+    }
+    *last = Some(std::time::Instant::now());
+    let ctx = ctx.clone();
+    tokio::spawn(async move {
+        if let Err(e) = refresh_usage(&ctx, None).await {
+            tracing::debug!(error = %e, "limits not read");
+        }
+    });
+}
+
 /// 모델 목록을 주는 CLI (화면이 쓰는 제공자 id).
 const LISTED: [(&str, Engine); 2] = [("claude", Engine::Claude), ("agy", Engine::Agy)];
 const MODELS_TIMEOUT: Duration = Duration::from_secs(40);
@@ -601,6 +653,28 @@ pub async fn watch_external(ctx: &Arc<Ctx>, w: &Mutex<ClaudeWatch>) -> AppResult
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn limits_leave_the_account_behind() {
+        let now = chrono::Utc::now();
+        let row =
+            json!({"label": "5h", "percent": 40, "resets_at": "2026-12-30T00:00:00Z", "extra": 1});
+        let all = [
+            json!({"id": "claude", "usage": [row], "usage_at": now.to_rfc3339(), "account": "ann@example.com", "accounts": [{"label": "ann"}]}),
+            json!({"id": "grok", "usage": null, "account": "bob"}),
+        ];
+        let items = limits_of(&all);
+        assert_eq!(items.len(), 1);
+        let text = items[0].to_string();
+        assert!(!text.contains("ann") && !text.contains("extra"), "{text}");
+        assert_eq!(items[0]["usage"][0]["percent"], 40);
+
+        assert!(!is_stale(&items[0]["usage_at"]));
+        let old = now - LIMITS_STALE - chrono::Duration::seconds(1);
+        for stale in [json!(old.to_rfc3339()), Value::Null] {
+            assert!(is_stale(&stale));
+        }
+    }
 
     #[test]
     fn a_saved_model_that_went_away_is_told_once() {

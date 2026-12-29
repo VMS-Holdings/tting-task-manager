@@ -349,7 +349,7 @@ fn save(path: &Path, text: &str) -> std::io::Result<()> {
 }
 
 /// 파일이 없으면 만들고, 읽을 수 없는 모양이면 건드리지 않는다.
-fn edit_json(
+pub(crate) fn edit_json(
     who: &str,
     path: &Path,
     edit: impl FnOnce(&mut Value) -> Result<(), &'static str>,
@@ -372,7 +372,7 @@ fn edit_json(
     save(&path, &text).map_err(|e| odd(&e.to_string()))
 }
 
-fn entry<'a>(root: &'a mut Value, key: &str, empty: Value) -> &'a mut Value {
+pub(crate) fn entry<'a>(root: &'a mut Value, key: &str, empty: Value) -> &'a mut Value {
     let slot = &mut root[key];
     if slot.is_null() {
         *slot = empty;
