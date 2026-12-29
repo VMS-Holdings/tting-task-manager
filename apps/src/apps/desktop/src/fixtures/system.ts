@@ -1,5 +1,5 @@
 // 고정 자료: settings · workspace · vault · outputs · doctor
-import type { DoctorCheck, Notice, SettingsView, Vault, Workspace } from '../api-types'
+import type { DoctorCheck, MailProfile, Notice, SettingsView, Vault, Workspace } from '../api-types'
 import { EMPTY, iso, PLUGIN_UPDATE, TASKS } from './data'
 import { FixtureError, type Handlers } from './types'
 import { changed } from './changed'
@@ -60,6 +60,7 @@ export const SETTINGS: SettingsView = {
   profile: { about: null, tone: null, avoid: null },
   reminders: { events: { enabled: false, at: '18:00' } },
   knowledge: { skip_issues: ['atlas'], link_existing: false },
+  mail: { profiles: [] },
   embeddings: { local: true },
   telemetry: { usage: ASK.get('usage') === 'ask' ? null : false },
   skills: { dirs: EMPTY ? [] : ['/Users/sample/Workspace/team-skills', '/Users/sample/Workspace/old-skills'] },
@@ -174,6 +175,7 @@ export default {
     if (path === 'assistant.voice.enabled') SETTINGS.assistant.voice.enabled = value === true
     if (path === 'assistant.desktop.enabled') SETTINGS.assistant.desktop.enabled = value === true
     if (path === 'assistant.call.enabled') SETTINGS.assistant.call.enabled = value === true
+    if (path === 'mail.profiles') SETTINGS.mail.profiles = value as MailProfile[]
     if (path === 'knowledge.skip_issues') SETTINGS.knowledge.skip_issues = value as string[]
     if (path === 'knowledge.link_existing') SETTINGS.knowledge.link_existing = value === true
     if (path === 'telemetry.usage') SETTINGS.telemetry.usage = value === true

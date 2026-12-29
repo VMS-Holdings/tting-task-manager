@@ -1,12 +1,14 @@
 // 할 일 작업대: 왼쪽 할 일 대화, 오른쪽 패인. 처음에는 Run 목록이고, Run · 결과물을 열어 나란히 본다
-import { Button, closePane, hasPane, isLeaf, type PaneControl, paneDragProps, PaneGrid, PaneHead, paneLeaf, paneLeaves, type PaneNode, type PaneSide, replacePane, ResizeHandle, SkeletonList, Split, SplitPanel } from '@tting-task-manager/ui'
+import { Button, closePane, hasPane, isLeaf, type PaneControl, paneDragProps, PaneGrid, PaneHead, paneLeaf, paneLeaves, type PaneNode, type PaneSide, replacePane, ResizeHandle, SkeletonList, Split, SplitPanel, usePaneDragOut } from '@tting-task-manager/ui'
 import { ArrowLeft, FileStack, List, Play } from 'lucide-react'
 import * as React from 'react'
 import type { LiveKind, Preview, Run } from '../../api-types'
 import { useT } from '../../i18n'
 import { OutputView } from '../../parts/preview/OutputView'
 import { setWide, useWide } from '../../parts/preview/wide'
+import { act } from '../../shell/data'
 import { go, outputRoute, replace, taskRoute } from '../../shell/nav'
+import { openPop } from '../../shell/pop'
 import { usePaneLabels } from './pane-labels'
 import { RunBench } from './RunBench'
 import { RunList } from './RunList'
@@ -95,6 +97,18 @@ export function TaskBench({ taskRef, live, waits, runId, out, seq, active, onPan
   const openOutput = (id: string) => openIn(all.find(isOutPane) ?? selected, outPane(id))
 
   const names = React.useMemo(() => runNames(list), [list])
+  const popTitle = (o: string) => {
+    const what = isRunPane(o) ? names.get(idOf(o)) : items.find((p) => p.id === idOf(o))?.name
+    return [what, detail.data?.item.title ?? taskRef].filter(Boolean).join(' — ')
+  }
+  const closeOpen = React.useRef<(o: string) => void>(() => {})
+  closeOpen.current = (o) => hasPane(tree, o) && close(o)
+  /** 새 창으로 떼어 낸다. 열린 칸이었으면 이 창에서는 닫는다 */
+  const pop = async (o: string, dropped: boolean) => {
+    const opened = await act(openPop({ task: taskRef, ...(isRunPane(o) ? { run: idOf(o) } : { out: idOf(o) }) }, popTitle(o), dropped).then(() => true))
+    if (opened) closeOpen.current(o)
+  }
+
   const choicesFor = (from: string): SplitChoice[] => {
     const closed = [...list].sort((a, b) => a.started_at.localeCompare(b.started_at)).filter((r) => !hasPane(tree, runPane(r.id)))
     const result = items.find((p) => !hasPane(tree, outPane(p.id)))
@@ -108,7 +122,7 @@ export function TaskBench({ taskRef, live, waits, runId, out, seq, active, onPan
     const choices = choicesFor(o)
     return (
       <>
-        {choices.length ? <SplitMenu side={pane.rect.w >= 641 || pane.rect.h < 401 ? 'right' : 'bottom'} choices={choices} /> : null}
+        {choices.length || o !== LIST ? <SplitMenu side={pane.rect.w >= 641 || pane.rect.h < 401 ? 'right' : 'bottom'} choices={choices} onPop={o === LIST ? undefined : () => void pop(o, false)} /> : null}
         {pane.many ? <ClosePane onClose={() => close(o)} /> : null}
       </>
     )
@@ -121,6 +135,7 @@ export function TaskBench({ taskRef, live, waits, runId, out, seq, active, onPan
   }
   // 끌어 놓아 여는 것: 이 할 일의 Run · 결과물 · Run 목록
   const accepts = (o: string) => o === LIST || (isRunPane(o) ? list.some((r) => r.id === idOf(o)) : isOutPane(o) && items.some((p) => p.id === idOf(o)))
+  usePaneDragOut(active, { accepts: (o) => o !== LIST && accepts(o), hint: t('chat.pane_pop_drop'), onOut: (d) => void pop(d.open, true) })
   // 하나뿐인 Run · 결과물을 제 가장자리에 끌어 놓으면, 남는 자리에 Run 목록이 열린다
   const ownSplit = (o: string) => (o === LIST ? null : { open: LIST, note: t('chat.pane_drop_runs_beside') })
   const hint = t('chat.pane_drag_open')

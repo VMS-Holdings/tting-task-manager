@@ -30,6 +30,8 @@ export interface Compose {
   row?: MailRow
   answer?: Answer
   to?: string
+  /** 새 메일을 보낼 연결의 이름. 그 연결로 보낼 수 없으면 첫 연결 */
+  from?: string
 }
 
 interface Form {
@@ -43,11 +45,11 @@ interface Form {
 
 const fromRow = (r: MailRow): Form => ({ account: r.account, to: addressLine(r.to), cc: addressLine(r.cc), bcc: addressLine(r.bcc), subject: r.subject, body: r.body })
 
-function start({ row, answer, to }: Compose, senders: MailAccount[]): Form {
+function start({ row, answer, to, from }: Compose, senders: MailAccount[]): Form {
   if (row) return fromRow(row)
   const on = senders.filter((a) => a.write)
   const own = on.find((a) => a.name === answer?.connection)
-  const blank = { account: on[0]?.account ?? '', to: to ?? '', cc: '', bcc: '', subject: '', body: '' }
+  const blank = { account: (on.find((a) => a.name === from) ?? on[0])?.account ?? '', to: to ?? '', cc: '', bcc: '', subject: '', body: '' }
   if (!answer) return blank
   const title = answer.mail.title ?? ''
   if (answer.how === 'forward') return { ...blank, account: own?.account ?? blank.account, subject: prefixed('Fwd', title) }

@@ -40,7 +40,8 @@ export interface BodyProps {
   /** 원문을 받지 못했다 */
   failed: boolean
   autoImages: boolean
-  onAutoImages: () => void
+  /** 앞으로 그림을 늘 부른다. 스팸이면 없다 */
+  onAutoImages?: () => void
   onMailto: (address: string) => void
 }
 
@@ -151,9 +152,11 @@ function HtmlBody({ html, autoImages, onAutoImages, onMailto }: Omit<BodyProps, 
           <Button size="sm" variant="ghost" onClick={() => setWanted(true)}>
             {t('mail.show_images')}
           </Button>
-          <Button size="sm" variant="ghost" onClick={onAutoImages}>
-            {t('mail.always_images')}
-          </Button>
+          {onAutoImages ? (
+            <Button size="sm" variant="ghost" onClick={onAutoImages}>
+              {t('mail.always_images')}
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {/* 메일이 정한 스타일이 이 상자 밖에 그리지 못하게 가둔다 */}

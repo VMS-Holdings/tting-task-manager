@@ -463,7 +463,21 @@ async fn task_files(c: &Connect, a: &Value) -> AppResult<ToolOutput> {
     ))
 }
 
+/// 메일 화면처럼 대화로 묶어 내는 메일함.
+const THREAD_BOXES: [&str; 8] = [
+    "inbox", "starred", "snoozed", "sent", "all", "spam", "trash", "folder",
+];
+
 async fn mail(c: &Connect, a: &Value) -> AppResult<ToolOutput> {
+    // `@` 로 시작하는 것은 모아 두지 않은 메일이다. 메일 서버에서 읽는다.
+    if let Some(id) = str_arg(a, "id").filter(|i| i.starts_with('@')) {
+        let mut v = c.rpc.call("mail.thread", json!({"id": id})).await?;
+        let mut all = v["items"].as_array_mut().into_iter().flatten();
+        let hit = all.find(|m| m["id"] == *id).map(Value::take);
+        let v = hit.ok_or_else(|| AppError::not_found(format!("mail {id}")))?;
+        let title = v["title"].as_str().unwrap_or_default().to_string();
+        return Ok(ToolOutput::new(title, v));
+    }
     if let Some(id) = str_arg(a, "id") {
         let v = c.rpc.call("mail.read", json!({"id": id})).await?;
         return Ok(ToolOutput::new(
@@ -477,9 +491,10 @@ async fn mail(c: &Connect, a: &Value) -> AppResult<ToolOutput> {
             c.rpc.call("mail.received", args).await?
         }
         "written" => c.rpc.call("mail.list", json!({})).await?,
-        mailbox @ ("inbox" | "starred" | "all" | "trash") => {
-            let args = json!({"box": mailbox, "q": a["q"], "unread": a["unread"].as_bool().unwrap_or(false),
-                "limit": list_limit(a)});
+        "accounts" => c.rpc.call("mail.boxes", json!({})).await?,
+        mailbox if THREAD_BOXES.contains(&mailbox) => {
+            let args = json!({"box": mailbox, "account": a["account"], "folder": a["folder"], "q": a["q"],
+                "unread": a["unread"].as_bool().unwrap_or(false), "limit": list_limit(a)});
             c.rpc.call("mail.threads", args).await?
         }
         x => return Err(AppError::invalid(format!("unknown box: {x}"))),
@@ -670,8 +685,10 @@ pub fn shared_tools(ctx: Arc<Ctx>, rpc: Arc<Rpc>, reg: &mut ToolRegistry) -> App
         vec![
             arg(
                 "box",
-                enumeration(&["received", "written", "inbox", "starred", "all", "trash"]),
+                enumeration(&[&["received", "written", "accounts"][..], &THREAD_BOXES].concat()),
             ),
+            arg("account", string()),
+            arg("folder", string()),
             arg("unread", boolean()),
             arg("q", string()),
             arg("id", string()),

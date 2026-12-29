@@ -2,8 +2,12 @@ import * as React from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './shell/App'
 import { DeskPanel } from './shell/DeskPanel'
-import { go, parseHash } from './shell/nav'
+import { go, parseHash, routeViaShell } from './shell/nav'
+import { openNotice } from './shell/open-notice'
+import { openInApp, parsePop, shareDrafts } from './shell/pop'
+import { PopWindow } from './shell/PopWindow'
 import { initTheme } from './shell/theme'
+import { followWorkspace } from './shell/workspace'
 import { initZoom } from './shell/zoom-app'
 import './styles.css'
 
@@ -19,7 +23,13 @@ function openHash(): Pane {
   return 'app'
 }
 
-const first = openHash()
+const pop = parsePop(location.hash)
+if (pop) {
+  if (pop.ws) followWorkspace(pop.ws)
+  routeViaShell((r) => void openInApp(r))
+}
+const first = pop ? 'app' : openHash()
+if (first !== 'desk') void shareDrafts(pop ? { ask: pop.run && `run:${pop.run}` } : { onRoute: (route) => openNotice({ route }) })
 
 // 저장된 확대 단계를 첫 그림 전에 건다. 비서 창은 크기가 고정이고 누름을 받을 자리(desk.ts collectHits)를 100% 로 재므로 걸지 않는다
 if (first !== 'desk') initZoom()
@@ -36,6 +46,6 @@ function Root() {
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <Root />
+    {pop ? <PopWindow at={pop} /> : <Root />}
   </React.StrictMode>,
 )

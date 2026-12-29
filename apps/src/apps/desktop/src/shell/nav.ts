@@ -142,6 +142,8 @@ export const BOARD_VIEW = 'window.board'
 
 /** 도구를 연결하는 설정 화면 */
 export const CONNECTIONS: Route = { screen: 'settings', tab: 'connections' }
+/** 그 화면의 「메일 프로필」 */
+export const MAIL_PROFILES: Route = { ...CONNECTIONS, doc: 'profiles' }
 
 /** 설정 → 스킬의 「AI 앱에 설치」 창 */
 export const CLI_SETUP: Route = { screen: 'settings', tab: 'skills', doc: 'setup' }

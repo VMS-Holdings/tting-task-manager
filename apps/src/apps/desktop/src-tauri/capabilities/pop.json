@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "pop",
+  "description": "windows torn off a task room",
+  "windows": ["pop-*"],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:allow-close",
+    "core:window:allow-set-title",
+    "core:webview:allow-set-webview-zoom"
+  ]
+}

@@ -570,18 +570,20 @@ async fn mails_rpc_searches_heads_or_everything() {
         .await
         .unwrap();
     assert_eq!(found(since(5)).await, ["m1"]);
-    store
-        .write(|tx| {
-            tting_task_manager_db::exec(
-                tx,
-                "INSERT INTO mail_state (item_id, place, updated_at)
-                 SELECT id, 'trash', 0 FROM items WHERE source_id = 'm1'",
-                [],
-            )
-        })
-        .await
-        .unwrap();
-    assert!(found(since(5)).await.is_empty());
+    for place in ["trash", "spam"] {
+        store
+            .write(move |tx| {
+                tting_task_manager_db::exec(
+                    tx,
+                    "INSERT OR REPLACE INTO mail_state (item_id, place, updated_at)
+                     SELECT id, ?1, 0 FROM items WHERE source_id = 'm1'",
+                    [place],
+                )
+            })
+            .await
+            .unwrap();
+        assert!(found(since(5)).await.is_empty(), "{place}");
+    }
     assert_eq!(found(json!({"q": "견적", "heads": true})).await, ["m1"]);
 }
 

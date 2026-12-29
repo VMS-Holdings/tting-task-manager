@@ -253,7 +253,7 @@ pub struct MailFind<'a> {
     pub q: Option<&'a str>,
     /// 본문은 보지 않는다
     pub heads: bool,
-    /// 이 뒤에 모은 것. 받은 지 `MAIL_BACKLOG` 넘게 지나 모은 것과 휴지통에 버린 것은 뺀다
+    /// 이 뒤에 모은 것. 받은 지 `MAIL_BACKLOG` 넘게 지나 모은 것과 휴지통 · 스팸함의 것은 뺀다
     pub since: Option<DateTime<Utc>>,
 }
 
@@ -274,7 +274,7 @@ pub async fn received_mails(store: &Store, find: MailFind<'_>, limit: i64) -> Ap
                        AND (?1 IS NULL OR title LIKE ?1 ESCAPE '\\' OR (NOT ?3 AND body LIKE ?1 ESCAPE '\\')
                             OR json_extract(meta, '$.from') LIKE ?1 ESCAPE '\\')
                        AND (?4 IS NULL OR (inserted_at >= ?4 AND COALESCE(created_at, inserted_at) >= ?5
-                            AND id NOT IN (SELECT item_id FROM mail_state WHERE place = 'trash')))
+                            AND id NOT IN (SELECT item_id FROM mail_state WHERE place IN ('trash', 'spam'))))
                      ORDER BY COALESCE(created_at, inserted_at) DESC LIMIT ?2"
                 ),
                 params![pat, limit, heads, since, oldest],

@@ -56,8 +56,27 @@ const subscribe = (f: () => void) => {
 export const usePaneDrag = (): PaneDrag | null => React.useSyncExternalStore(subscribe, () => dragging)
 export const usePaneDragging = (): string | null => usePaneDrag()?.open ?? null
 
+/** 창 밖에 놓은 것을 받는 곳. 화면에 하나다 */
+interface Outside {
+  accepts: (open: string) => boolean
+  hint: string
+  onOut: (drag: PaneDrag) => void
+}
+let outside: Outside | null = null
+const takenOutside = (at: DragPoint): Outside | null =>
+  dragging && outside?.accepts(dragging.open) && (at.x < 0 || at.y < 0 || at.x >= window.innerWidth || at.y >= window.innerHeight) ? outside : null
+
 let ghost: HTMLElement | null = null
-const place = (x: number, y: number) => ghost && (ghost.style.transform = `translate(${x + GHOST_GAP}px, ${y + GHOST_GAP}px) rotate(-2deg)`)
+/** 창 밖에서는 끌려 가는 카드가 보이지 않으므로, 받는 곳이 있으면 가까운 창 끝에 세워 둔다 */
+function place(x: number, y: number) {
+  if (!ghost) return
+  const out = takenOutside({ x, y })
+  const hint = ghost.querySelector('[data-hint]')
+  if (hint) hint.textContent = out?.hint ?? dragging?.hint ?? ''
+  ghost.toggleAttribute('data-out', !!out)
+  const keep = (v: number, room: number, size: number) => (out ? Math.max(GHOST_GAP, Math.min(v, room - size - GHOST_GAP)) : v)
+  ghost.style.transform = `translate(${keep(x + GHOST_GAP, window.innerWidth, ghost.offsetWidth)}px, ${keep(y + GHOST_GAP, window.innerHeight, ghost.offsetHeight)}px) rotate(-2deg)`
+}
 function showGhost(d: PaneDrag, x: number, y: number) {
   if (!d.title) return
   const el = document.createElement('div')
@@ -71,6 +90,7 @@ function showGhost(d: PaneDrag, x: number, y: number) {
   if (d.hint) {
     const hint = document.createElement('div')
     hint.className = 'truncate text-meta text-ink2'
+    hint.dataset.hint = ''
     hint.textContent = d.hint
     el.append(hint)
   }
@@ -152,9 +172,12 @@ export const paneDragStart = (): DragPoint | null => origin
 function finish(drop: boolean) {
   const [d, to, at] = [dragging, over, pointer]
   const t = drop && to ? targets.get(to.el) : undefined
+  const out = drop && !to ? takenOutside(at) : null
   released = drop
   end()
   if (d && to && t) t.onDrop(to.zone, d, at)
+  // 창을 여는 동안 이벤트가 밀리면 뗄 때의 click 을 삼키지 못한다: 그 뒤에 연다
+  else if (d && out) window.setTimeout(() => out.onOut(d))
 }
 
 /** 끌고 나서 뗄 때 브라우저가 내는 click 한 번을 삼킨다: 끌던 카드 · 탭이 눌린 것이 된다 */
@@ -243,6 +266,26 @@ export const paneDragProps = (open: string, info?: Omit<PaneDrag, 'open'>) => ({
 })
 
 export type PaneDragProps = ReturnType<typeof paneDragProps>
+
+/** `on` 인 동안, 끌어서 창 밖에 놓은 것을 받는다. `hint` 는 창 밖에 있는 동안 끌려 가는 카드에 적는 한 줄 */
+export function usePaneDragOut(on: boolean, target: Outside): void {
+  const latest = React.useRef(target)
+  latest.current = target
+  React.useEffect(() => {
+    if (!on) return
+    const mine: Outside = {
+      accepts: (o) => latest.current.accepts(o),
+      get hint() {
+        return latest.current.hint
+      },
+      onOut: (d) => latest.current.onOut(d),
+    }
+    outside = mine
+    return () => {
+      if (outside === mine) outside = null
+    }
+  }, [on])
+}
 
 export const endPaneDrag = (): void => end()
 

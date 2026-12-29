@@ -5,13 +5,19 @@ use std::sync::{Arc, Mutex};
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
-use tting_task_manager_mail::{Change, Changed, Key, Known, LiveMailbox, Mailbox, Place, server};
+use tting_task_manager_mail::{
+    Ask, Change, Changed, Key, Known, LiveMailbox, Mailbox, Next, Place, server,
+};
 
 const HEADER: &str = "Message-ID: <m1@a>\r\n\r\n";
 
 #[derive(Clone, Copy, PartialEq)]
 enum Do {
     Answer,
+    /// 라벨이 있는 서버(Gmail)
+    Gmail,
+    /// 라벨을 알아볼 수 없게 주는 서버
+    OddLabels,
     Refuse(&'static str),
     HangUp(&'static str),
 }
@@ -34,7 +40,11 @@ async fn session(s: TcpStream, what: Do, log: Arc<Mutex<Vec<String>>>) -> Option
     let (r, mut w) = s.into_split();
     let mut lines = BufReader::new(r).lines();
     w.write_all(b"* OK hi\r\n").await.ok()?;
-    while let Some(line) = lines.next_line().await.ok()? {
+    while let Some(mut line) = lines.next_line().await.ok()? {
+        // 길이를 먼저 적은 글은 다음 줄에 온다.
+        if line.ends_with("+}") {
+            line.push_str(&lines.next_line().await.ok()??);
+        }
         let (tag, command) = line.split_once(' ')?;
         log.lock().unwrap().push(command.to_string());
         let out = match command {
@@ -42,15 +52,34 @@ async fn session(s: TcpStream, what: Do, log: Arc<Mutex<Vec<String>>>) -> Option
             c if matches!(what, Do::Refuse(v) if c.starts_with(v)) => {
                 format!("{tag} NO [UNAVAILABLE] try later\r\n")
             }
-            c => format!("{}{tag} OK done\r\n", answer(c)),
+            c => format!("{}{tag} OK done\r\n", answer(c, what)),
         };
         w.write_all(out.as_bytes()).await.ok()?;
     }
     Some(())
 }
 
-fn answer(c: &str) -> String {
+fn answer(c: &str, what: Do) -> String {
+    let gmail = matches!(what, Do::Gmail | Do::OddLabels);
     match c {
+        _ if gmail && c.starts_with("CAPABILITY") => {
+            "* CAPABILITY IMAP4rev1 MOVE UIDPLUS LITERAL- X-GM-EXT-1\r\n".into()
+        }
+        _ if gmail && c.starts_with("LIST") => {
+            "* LIST (\\HasNoChildren) \"/\" \"R&-D/&yATMtA-\"\r\n\
+             * LIST (\\All) \"/\" \"[Gmail]/All\"\r\n* LIST (\\Junk) \"/\" \"[Gmail]/Spam\"\r\n"
+                .into()
+        }
+        _ if what == Do::OddLabels && c.contains("X-GM-LABELS") => {
+            "* 1 FETCH (UID 3 X-GM-LABELS ({3}\r\nR&D))\r\n".into()
+        }
+        _ if c.contains("X-GM-LABELS") => {
+            "* 1 FETCH (UID 3 X-GM-LABELS (\\Inbox \\Important \"R&-D\"))\r\n".into()
+        }
+        _ if c.contains("BODY.PEEK[]<0.") => format!(
+            "* 1 FETCH (UID 3 INTERNALDATE \"01-Dec-2026 09:00:00 +0900\" BODY[]<0> {{{}}}\r\n{HEADER})\r\n",
+            HEADER.len()
+        ),
         _ if c.starts_with("CAPABILITY") => "* CAPABILITY IMAP4rev1 MOVE UIDPLUS\r\n".into(),
         _ if c.starts_with("SELECT") || c.starts_with("EXAMINE") => {
             "* 1 EXISTS\r\n* OK [UIDVALIDITY 7] ok\r\n".into()
@@ -64,6 +93,13 @@ fn answer(c: &str) -> String {
         _ if c.starts_with("UID FETCH") => "* 1 FETCH (UID 3 FLAGS (\\Seen))\r\n".into(),
         _ if c.starts_with("UID MOVE") => "* OK [COPYUID 9 3 41] moved\r\n* 1 EXPUNGE\r\n".into(),
         _ => String::new(),
+    }
+}
+
+fn ask() -> Ask {
+    Ask {
+        limit: 10,
+        ..Default::default()
     }
 }
 
@@ -97,8 +133,19 @@ async fn a_refused_or_cut_read_is_an_error() {
             continue;
         }
         got.expect_err("표시 맞추기");
-        let got = LiveMailbox.inbox(&srv, "me", "pw", None, day, 10).await;
+        let next = Next {
+            after: None,
+            since: day,
+            limit: 10,
+        };
+        let got = LiveMailbox
+            .batch(&srv, "me", "pw", &Place::Inbox, next)
+            .await;
         got.expect_err("수집");
+        let got = LiveMailbox
+            .list(&srv, "me", "pw", &Place::Trash, &ask())
+            .await;
+        got.expect_err("폴더 보기");
     }
 }
 
@@ -107,13 +154,13 @@ async fn a_refused_change_is_an_error() {
     let trash = Change::Move(Place::Trash);
     for (what, change) in [
         ("UID STORE", Change::Seen(true)),
-        ("UID MOVE", trash),
+        ("UID MOVE", trash.clone()),
         ("LIST", trash),
     ] {
         let (at, _) = imap(Do::Refuse(what)).await;
         let srv = server(&at).unwrap();
         let got = LiveMailbox
-            .change(&srv, "me", "pw", Place::Inbox, &keys(), change)
+            .change(&srv, "me", "pw", &Place::Inbox, &keys(), change)
             .await;
         assert!(got.is_err(), "{what}: {got:?}");
     }
@@ -128,7 +175,7 @@ async fn moving_keeps_the_new_number() {
             &srv,
             "me",
             "pw",
-            Place::Inbox,
+            &Place::Inbox,
             &keys(),
             Change::Move(Place::Trash),
         )
@@ -136,4 +183,96 @@ async fn moving_keeps_the_new_number() {
     assert_eq!(got.unwrap(), [Changed::Done(Some((9, vec![41])))]);
     let log = log.lock().unwrap();
     assert!(log.iter().any(|c| c == "UID MOVE 3 \"Bin\""), "{log:?}");
+}
+
+/// 라벨 폴더에서 옮기면 그 라벨이 떨어진다. 받은편지함에 두고 빼는 것도 라벨로 한다.
+#[tokio::test]
+async fn labels_change_without_moving_the_mail() {
+    let (at, log) = imap(Do::Gmail).await;
+    let srv = server(&at).unwrap();
+    let label = Place::Folder("R&D/전체".into());
+    let got = LiveMailbox.folders(&srv, "me", "pw").await.unwrap();
+    assert!(got.labels);
+    let names: Vec<_> = got.items.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["R&D/전체"]);
+    for (place, change, want) in [
+        (
+            &label,
+            Change::Move(Place::Archive),
+            [
+                "SELECT \"R&-D/&yATMtA-\"",
+                "UID STORE 3 -X-GM-LABELS (\\Inbox)",
+            ],
+        ),
+        (
+            &label,
+            Change::Label("R&D/전체".into(), false),
+            [
+                "SELECT \"[Gmail]/All\"",
+                "UID STORE 3 -X-GM-LABELS (\"R&-D/&yATMtA-\")",
+            ],
+        ),
+        (
+            &Place::Inbox,
+            Change::Label("새 이름".into(), true),
+            [
+                "SELECT \"INBOX\"",
+                "UID STORE 3 +X-GM-LABELS (\"&wMg- &x3S5hA-\")",
+            ],
+        ),
+    ] {
+        log.lock().unwrap().clear();
+        let got = LiveMailbox
+            .change(&srv, "me", "pw", place, &keys(), change)
+            .await;
+        assert_eq!(got.unwrap(), [Changed::Stayed]);
+        let log = log.lock().unwrap();
+        for c in want {
+            assert!(log.iter().any(|l| l == c), "{c}: {log:?}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn labels_come_with_the_list_but_do_not_stop_it() {
+    let label = Place::Folder("R&D/전체".into());
+    for (what, want, inbox) in [
+        (Do::Gmail, &["R&D", "R&D/전체"][..], true),
+        (Do::OddLabels, &["R&D/전체"][..], false),
+    ] {
+        let (at, log) = imap(what).await;
+        let srv = server(&at).unwrap();
+        let ask = Ask {
+            q: Some("견적".into()),
+            unread: true,
+            ..ask()
+        };
+        let got = LiveMailbox.list(&srv, "me", "pw", &label, &ask).await;
+        let got = got.unwrap();
+        let (uid, flags, mail) = &got.mails[0];
+        assert_eq!((got.mails.len(), *uid, flags.seen), (1, 3, true));
+        assert_eq!(
+            (flags.labels.as_deref().unwrap_or_default(), flags.inbox),
+            (
+                &want.iter().map(ToString::to_string).collect::<Vec<_>>()[..],
+                inbox
+            )
+        );
+        assert_eq!(mail.as_ref().unwrap().message_id.as_deref(), Some("m1@a"));
+        let known = Ask {
+            have: Some((7, [3].into())),
+            ..ask
+        };
+        let again = LiveMailbox.list(&srv, "me", "pw", &label, &known).await;
+        assert!(
+            again.unwrap().mails[0].2.is_none(),
+            "받은 것은 다시 받지 않는다"
+        );
+        let known = Known::default();
+        let marks = LiveMailbox.marks(&srv, "me", "pw", &known).await;
+        assert_eq!(marks.unwrap().mails.len(), 1);
+        let log = log.lock().unwrap();
+        let search = "UID SEARCH CHARSET UTF-8 TEXT {6+}견적 UNSEEN";
+        assert!(log.iter().any(|c| c == search), "{log:?}");
+    }
 }

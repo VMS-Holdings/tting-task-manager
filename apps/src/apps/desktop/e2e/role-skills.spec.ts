@@ -20,6 +20,7 @@ const files = (page: Page) => page.getByTestId('role-skill-files')
 
 test('the roles come first with their skills, and only the first one is unfolded', async ({ page }) => {
   await open(page)
+  await expect(role(page, 'reviewer')).toBeVisible() // evaluateAll 은 목록이 뜨기를 기다리지 않는다
   const names = await screen(page).locator('[data-role]').evaluateAll((els) => els.map((e) => e.getAttribute('data-role')))
   expect(names).toEqual(['developer', 'designer', 'planner', 'manager', 'ai', 'marketing', 'sales', 'hr', 'learning', 'legal', 'life', 'reviewer'])
   await expect(role(page, 'developer').locator('[data-role-skill]')).toHaveCount(7)

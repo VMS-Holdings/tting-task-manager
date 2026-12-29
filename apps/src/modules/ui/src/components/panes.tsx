@@ -102,10 +102,10 @@ export function PaneGrid({
   const solo = only && hasPane(tree, only) ? only : null
   const least = paneMinSize(tree, min)
   const full: PaneRect = { x: 0, y: 0, w: size.w, h: size.h }
-  // 가장 작은 크기로도 다 들어가지 않으면 옆 · 아래로 넘겨 본다
-  const area: PaneRect = solo ? full : { ...full, w: Math.max(size.w, least.w), h: Math.max(size.h, least.h) }
-  const { panes, edges } = placePanes(tree, area, min)
   const many = !isLeaf(tree)
+  // 가장 작은 크기로도 다 들어가지 않으면 옆 · 아래로 넘겨 본다. 하나뿐인 칸은 폭을 넘기지 않는다
+  const area: PaneRect = solo ? full : { ...full, w: many ? Math.max(size.w, least.w) : size.w, h: Math.max(size.h, least.h) }
+  const { panes, edges } = placePanes(tree, area, many ? min : { ...min, w: 0 })
   const mateOf = (open: string) => {
     const m = beside?.(open)
     return m && m.open !== open && !hasPane(tree, m.open) ? m : null

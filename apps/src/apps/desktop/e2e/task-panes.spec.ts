@@ -223,6 +223,16 @@ test('the row with the Run name can be grabbed too, also while only one pane is 
   await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toBeVisible()
 })
 
+test('at the narrowest window a lone Run fits, and its right edge still takes a drop', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 700 })
+  await page.goto(`${APP}/#/rooms?task=%23T1001&run=R4001`)
+  await expect(pane(page, 'run:R4001')).toBeVisible()
+  const split = (await pane(page, 'run:R4001').getByTestId('pane-split').boundingBox())!
+  expect(split.x + split.width).toBeLessThanOrEqual(960)
+  await dragTo(page, pane(page, 'run:R4001').getByTestId('run-title-row'), 'run:R4001', 0.92, 0.5)
+  await expect(panes(page)).toHaveCount(2)
+})
+
 test('a task with a single Run splits the same way, top and bottom too', async ({ page }) => {
   await page.goto(`${APP}/#/rooms?task=%23T1002&run=R4003`)
   await expect(pane(page, 'run:R4003')).toBeVisible()
