@@ -274,6 +274,10 @@ const LEFT_OUT: &[(&str, &[&str])] = &[
         &["plugins.*"],
     ),
     (
+        "이 컴퓨터의 프로세스는 권한을 받은 플러그인이 `/mcp/plugins/<id>` 로 낸다",
+        &["process.*"],
+    ),
+    (
         "CLI 의 스킬 · MCP 관리와 시험은 화면에서만 한다",
         &[
             "eval.*",

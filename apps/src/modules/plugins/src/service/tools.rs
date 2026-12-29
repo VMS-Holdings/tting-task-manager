@@ -26,6 +26,9 @@ const ROW_CHARS: usize = 1500;
 pub(super) struct ToolTable {
     servers: std::sync::RwLock<BTreeMap<String, (PluginServer, Arc<ToolRegistry>)>>,
     approved: std::sync::Mutex<Vec<(Instant, Approved)>>,
+    /// 허용한 호출이 지금 도는 플러그인. 호출 하나가 동작 하나를 쓴다.
+    acting: std::sync::Mutex<Vec<(u64, String)>>,
+    calls: std::sync::atomic::AtomicU64,
 }
 
 impl ToolTable {
@@ -44,6 +47,37 @@ impl ToolTable {
             a.session == session && a.plugin == id && a.tool == tool && a.args == *args
         })?;
         Some(all.remove(i).1.stamp)
+    }
+
+    fn acting(&self, id: &str) -> Acting<'_> {
+        let call = self
+            .calls
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.lock_acting().push((call, id.to_string()));
+        Acting { table: self, call }
+    }
+
+    /// 허용한 호출이 돌고 있으면 그 동작 하나를 쓴다.
+    pub(super) fn act(&self, id: &str) -> bool {
+        let mut all = self.lock_acting();
+        let found = all.iter().position(|(_, p)| p == id);
+        found.map(|i| all.remove(i)).is_some()
+    }
+
+    fn lock_acting(&self) -> std::sync::MutexGuard<'_, Vec<(u64, String)>> {
+        self.acting.lock().expect("acting plugins")
+    }
+}
+
+/// 호출이 끝나면 쓰지 않은 동작도 사라진다.
+struct Acting<'a> {
+    table: &'a ToolTable,
+    call: u64,
+}
+
+impl Drop for Acting<'_> {
+    fn drop(&mut self) {
+        self.table.lock_acting().retain(|(c, _)| *c != self.call);
     }
 }
 
@@ -131,6 +165,7 @@ impl PluginService {
         session: &str,
     ) -> AppResult<ToolOutput> {
         let mut p = json!({"name": tool, "args": args});
+        let mut _acting = None;
         if self.tools.asks(id, tool, &args) {
             let Some(stamp) = self.tools.take(session, id, tool, &args) else {
                 // 할 수 없는 일이면 허용을 받기 전에 까닭부터 알린다
@@ -140,6 +175,7 @@ impl PluginService {
                 ));
             };
             p["stamp"] = stamp;
+            _acting = Some(self.tools.acting(id));
         }
         let mut v = self.request(id, "tool", p, CALL_TIMEOUT).await?;
         self.hand_over(id, &mut v, self.downloads()).await?;
@@ -241,6 +277,19 @@ mod tests {
         ] {
             assert_eq!(tool(bad.clone()), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn one_approved_call_acts_once_and_only_while_it_runs() {
+        let t = ToolTable::default();
+        assert!(!t.act("pm"));
+        let call = t.acting("pm");
+        assert!(!t.act("shop"));
+        assert!(t.act("pm"));
+        assert!(!t.act("pm"));
+        drop(call);
+        drop(t.acting("pm"));
+        assert!(!t.act("pm"));
     }
 
     #[test]
