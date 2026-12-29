@@ -9,7 +9,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tting_task_manager_base::{AppError, AppResult, vars};
-use tting_task_manager_config::{EditOp, Paths};
+use tting_task_manager_config::{EditOp, MailProfile, Paths};
 use tting_task_manager_runtime::Ctx;
 use tting_task_manager_server_kit::{NoArgs, Rpc};
 
@@ -56,6 +56,7 @@ pub const EDITABLE: &[Editable] = &[
     Editable::new("knowledge.link_existing", Kind::Bool, false),
     Editable::new("embeddings.local", Kind::Bool, true),
     Editable::new("skills.dirs", Kind::Folders, false),
+    Editable::new("mail.profiles", Kind::MailProfiles, false),
     Editable::new("assistant.name", Kind::Text(NAME_CHARS), false),
     Editable::new("assistant.persona", Kind::Text(PERSONA_CHARS), false),
     Editable::new("assistant.look", Kind::Text(PERSONA_CHARS), false),
@@ -66,6 +67,7 @@ pub const EDITABLE: &[Editable] = &[
 
 const NAME_CHARS: usize = 40;
 const PERSONA_CHARS: usize = 4000;
+const PROFILE_CHARS: usize = 30;
 
 #[derive(Debug, Clone, Copy)]
 pub enum Kind {
@@ -82,6 +84,8 @@ pub enum Kind {
     Folders,
     /// 글. 앞뒤 빈칸은 떼고, 이 글자 수를 넘으면 받지 않는다
     Text(usize),
+    /// 메일 계정 묶음 `[{name, accounts}]`. 이름이 비었거나 겹치면 받지 않는다
+    MailProfiles,
     OneOf(&'static [&'static str]),
 }
 
@@ -209,6 +213,7 @@ async fn get(ctx: &Ctx) -> AppResult<Value> {
         "telemetry": { "usage": c.telemetry.usage },
         "assistant": c.assistant,
         "skills": { "dirs": c.skills.dirs },
+        "mail": c.mail,
         "version": tting_task_manager_base::VERSION,
         "platform": tting_task_manager_platform::platform_name(),
     }))
@@ -304,6 +309,22 @@ fn validate(ed: &Editable, value: Value) -> AppResult<serde_yaml::Value> {
                 return Err(bad());
             }
             Ok(serde_yaml::Value::String(s.to_string()))
+        }
+        Kind::MailProfiles => {
+            let mut all: Vec<MailProfile> = serde_json::from_value(value).map_err(|_| bad())?;
+            let mut names: Vec<String> = Vec::new();
+            for p in &mut all {
+                p.name = p.name.trim().to_string();
+                let count = p.name.chars().count();
+                let folded = p.name.to_lowercase();
+                if count == 0 || count > PROFILE_CHARS || names.contains(&folded) {
+                    return Err(bad());
+                }
+                names.push(folded);
+                let mut seen = std::collections::BTreeSet::new();
+                p.accounts.retain(|a| seen.insert(a.clone()));
+            }
+            serde_yaml::to_value(all).map_err(AppError::internal)
         }
         Kind::Port => {
             let n = value
@@ -551,6 +572,32 @@ mod tests {
         let v = r.call("settings.get", json!({})).await.unwrap();
         assert_eq!(v["skills"]["dirs"], json!([skills, more]));
         for bad in [json!(["skills"]), json!(skills), json!([1])] {
+            assert!(r.call("settings.set", set(bad)).await.is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn mail_profiles() {
+        let (_d, c) = ctx();
+        let r = rpc(c.clone());
+        let set = |v: Value| json!({ "path": "mail.profiles", "value": v });
+        let one = |name: &str| json!({"name": name, "accounts": ["work_imap", "work_imap"]});
+        r.call("settings.set", set(json!([one(" 회사 "), {"name": "집"}])))
+            .await
+            .unwrap();
+        let v = r.call("settings.get", json!({})).await.unwrap();
+        let want =
+            json!([{"name": "회사", "accounts": ["work_imap"]}, {"name": "집", "accounts": []}]);
+        assert_eq!(v["mail"]["profiles"], want);
+        assert_eq!(c.config().mail.profiles.len(), 2);
+        let long = "가".repeat(PROFILE_CHARS + 1);
+        for bad in [
+            json!([one("Work"), one("work")]),
+            json!([one(" ")]),
+            json!([one(&long)]),
+            json!(["Work"]),
+            json!("Work"),
+        ] {
             assert!(r.call("settings.set", set(bad)).await.is_err());
         }
     }

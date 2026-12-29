@@ -183,9 +183,11 @@ const COVERED: &[(&str, &[&str])] = &[
     (
         "list_mail",
         &[
+            "mail.boxes",
             "mail.list",
             "mail.read",
             "mail.received",
+            "mail.thread",
             "mail.threads",
             "memory.mail",
             "memory.mails",
@@ -304,17 +306,15 @@ const LEFT_OUT: &[(&str, &[&str])] = &[
     ),
     (
         "메일 화면이 본문을 그리려고 부른다. 메일의 글은 `list_mail` 이 준다",
-        &[
-            "mail.boxes",
-            "mail.file",
-            "mail.images",
-            "mail.open",
-            "mail.thread",
-        ],
+        &["mail.file", "mail.images", "mail.open"],
     ),
     (
-        "읽음 · 별표 · 보관 · 휴지통은 실제 메일함을 바꾼다. 사람이 화면에서 한다",
-        &["mail.mark"],
+        "읽음 · 별표 · 라벨 · 옮기기는 실제 메일함을 바꾼다. 사람이 화면에서 한다",
+        &["mail.folder_add", "mail.mark"],
+    ),
+    (
+        "화면이 폴더에서 읽은 메일에 답장하거나 할 일로 만들기 전에 부른다",
+        &["mail.keep"],
     ),
     (
         "첨부 파일은 사람이 화면에서 다운로드 폴더에 저장한다",

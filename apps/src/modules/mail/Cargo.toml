@@ -18,6 +18,7 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["ring",
 webpki-roots = "1"
 chrono.workspace = true
 serde.workspace = true
+tracing.workspace = true
 
 [features]
 # 시험용 가짜 받은편지함 · SMTP 서버 `fake`.

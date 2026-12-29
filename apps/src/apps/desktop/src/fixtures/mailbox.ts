@@ -1,5 +1,5 @@
-// 고정 자료: 메일함 (받은 메일 · 대화 · 읽음 · 별표 · 보관 · 휴지통). 사람과 회사는 모두 지어낸 것이다.
-import type { MailAddr, MailCategory, MailFile, MailInbox, MailMark, MailMessage, MailOpened, MailPlace, MailThread, MailThreadQuery, MailUnread, MailWas, ReceivedMail } from '../api-types'
+// 고정 자료: 메일함 (받은 메일 · 대화 · 읽음 · 별표 · 보관 · 휴지통 · 스팸함 · 라벨과 폴더 · 다시 알림). 사람과 회사는 모두 지어낸 것이다.
+import type { MailAddr, MailBoxId, MailCategory, MailDone, MailFile, MailFolder, MailInbox, MailMark, MailMessage, MailOpened, MailPlace, MailThread, MailThreadQuery, MailUnread, ReceivedMail } from '../api-types'
 import { connections } from './accounts'
 import { changed } from './changed'
 import { EMPTY } from './data'
@@ -14,12 +14,17 @@ const LIMIT = 60
 
 interface Held extends MailMessage {
   thread: string
+  returned_at: string | null
   category: MailCategory
   html: string | null
   parts: MailFile[]
 }
 
 const iso = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString()
+const tomorrowAt = (hour: number, days = 1): Date => {
+  const d = new Date()
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, hour)
+}
 const address = (s: string): MailAddr => {
   const m = /^(.*) <(.+)>$/.exec(s)
   return m ? { name: m[1]!, email: m[2]! } : { name: null, email: s }
@@ -37,6 +42,11 @@ interface Extra {
   unread?: boolean
   flagged?: boolean
   place?: MailPlace
+  folder?: string
+  labels?: string[]
+  /** 다시 알릴 때, 또는 다시 알린 때 */
+  snoozed?: Date
+  returned?: string
   sent?: boolean
   url?: string
   /** 메일 서버에서 원문을 받지 못한다 */
@@ -57,12 +67,17 @@ function put(id: string, hours: number, from: string, title: string, body: strin
     from: address(from),
     to: (x.to ?? [ADDRESS[account]!]).map(address),
     cc: (x.cc ?? []).map(address),
+    bcc: [],
     files: (x.files ?? []).map((f) => f[0]),
     automated: !!x.category && x.category !== 'people',
     sent: !!x.sent,
     seen: !x.unread,
     flagged: !!x.flagged,
-    place: x.place ?? 'inbox',
+    place: x.folder ? 'folder' : (x.place ?? 'inbox'),
+    folder: x.folder ?? null,
+    labels: x.labels ?? [],
+    snoozed_until: x.snoozed?.toISOString() ?? null,
+    returned_at: x.returned ?? null,
     thread: x.thread ?? id,
     category: x.category ?? 'people',
     html: x.html ?? null,
@@ -89,7 +104,7 @@ const notice = (title: string, inner: string) => `<div style="font-family: Helve
 
 // 사람이 보낸 메일
 put('rm-1', 3, 'Mina Park <mina@partner.test>', 'Quote for the Q1 rollout', 'Hi Alex,\n\nCould you send the quote for 40 seats by Wednesday?\n\nMina', { unread: true, to: [ME], url: 'https://mail.example.com/m/rm-1' })
-put('trip-1', 52, 'Keith Moore <keith@friends.test>', 'Lake trip in January', 'Hey both,\n\nThe cabin by the lake is free from the 16th to the 18th. Shall I book it?\n\nKeith', { thread: 'trip', cc: ['Bruce Lin <bruce@friends.test>'] })
+put('trip-1', 52, 'Keith Moore <keith@friends.test>', 'Lake trip in January', 'Hey both,\n\nThe cabin by the lake is free from the 16th to the 18th. Shall I book it?\n\nKeith', { thread: 'trip', labels: ['Travel'], cc: ['Bruce Lin <bruce@friends.test>'] })
 put('trip-2', 50, ME, 'Re: Lake trip in January', 'Yes, please book it. I can drive.\n\nAlex', { thread: 'trip', sent: true, to: ['Keith Moore <keith@friends.test>'], cc: ['Bruce Lin <bruce@friends.test>'] })
 put('trip-3', 28, 'Bruce Lin <bruce@friends.test>', 'Re: Lake trip in January', 'I am in. I will bring the grill.\n\nOn Mon, Dec 28, 2026 at 9:12 AM Alex <alex@naver.test> wrote:\n> Yes, please book it. I can drive.\n>\n> Alex', { thread: 'trip', cc: ['Keith Moore <keith@friends.test>'] })
 put('trip-4', 4, 'Keith Moore <keith@friends.test>', 'Re: Lake trip in January', 'Booked. The plan and a photo of the cabin are attached.\n\nWe should leave on Friday by 3 PM, before the traffic starts.\n\nKeith\n\nOn Tue, Dec 29, 2026 at 6:40 AM Bruce Lin <bruce@friends.test> wrote:\n> I am in. I will bring the grill.', {
@@ -99,7 +114,7 @@ put('trip-4', 4, 'Keith Moore <keith@friends.test>', 'Re: Lake trip in January',
   files: [['cabin.jpg', 'image/jpeg', 2140], ['trip-plan.pdf', PDF, 96]],
   html: '<div dir="ltr"><div>Booked. The plan and a photo of the cabin are attached.</div><div><br></div><div>We should leave on <b>Friday by 3 PM</b>, before the traffic starts. <a href="https://maps.example.com/cabin">Here is the way</a>.</div><div><br></div><div>Keith</div></div><br><div class="gmail_quote"><div>On Tue, Dec 29, 2026 at 6:40 AM Bruce Lin &lt;bruce@friends.test&gt; wrote:</div><blockquote style="margin:0 0 0 8px;border-left:1px solid lightgray;padding-left:8px">I am in. I will bring the grill.</blockquote></div>',
 })
-put('desk-1', 6, 'Jerry Flores <jerry@build.test>', 'Home office desk', 'Alex, I have time next week to put the desk in. The estimate is attached. Tell me which day suits you.\n\nJerry', { files: [['desk-estimate.xlsx', XLSX, 41]], flagged: true })
+put('desk-1', 6, 'Jerry Flores <jerry@build.test>', 'Home office desk', 'Alex, I have time next week to put the desk in. The estimate is attached. Tell me which day suits you.\n\nJerry', { files: [['desk-estimate.xlsx', XLSX, 41]], flagged: true, labels: ['Home'] })
 put('lunch-1', 31, 'Ben Johnson <ben@friends.test>', 'Lunch this Friday?', 'Hey Alex, it has been a while. I am near your office on Friday. Lunch?\n\nBen', { thread: 'lunch' })
 put('lunch-2', 30, ME, 'Re: Lunch this Friday?', 'Friday is good. Where do you want to go?', { thread: 'lunch', sent: true, to: ['Ben Johnson <ben@friends.test>'] })
 put('lunch-3', 9, 'Ben Johnson <ben@friends.test>', 'Re: Lunch this Friday?', '12 at the noodle place sounds great.\n\nSee you on Friday!\n\nBen\n\nOn Mon, Dec 28, 2026 at 8:19 PM Alex <alex@naver.test> wrote:\n\n> Friday is good. Where do you want to go?', { thread: 'lunch' })
@@ -107,14 +122,27 @@ put('art-1', 12, 'Samantha Schultz <sam.schultz@read.test>', 'An article you may
 put('rm-2', 26, 'Jo <jo@friends.test>', 'Photos from the weekend', 'The album link is ready. Tell me which ones you want printed.')
 put('order-1', 27, 'Dana Lee <dana@studio.test>', 'Sample colors for the spring set', 'Hello,\n\nHere are the three colors we talked about. The second one can ship in two weeks, the others need four.\n\nDana', { account: SHOP, unread: true, files: [['colors.png', 'image/png', 820]] })
 put('order-2', 47, 'Hana Mori <hana@store.test>', 'Can we change the order to 30?', 'Hi, we would like 30 instead of 20. Is it too late to change it?\n\nHana', { account: SHOP, flagged: true })
-put('hotel-1', 54, 'Sara Stewart <sara@travel.test>', 'Hotels in London', 'For your trip to London, I would stay near the river. Three places I liked are in the list.\n\nSara', { files: [['hotels.pdf', PDF, 210]] })
+put('hotel-1', 54, 'Sara Stewart <sara@travel.test>', 'Hotels in London', 'For your trip to London, I would stay near the river. Three places I liked are in the list.\n\nSara', { files: [['hotels.pdf', PDF, 210]], labels: ['Travel'] })
 put('ref-1', 77, 'Gregory Gardner <greg@work.test>', 'Asking for a reference', 'Hey Alex! I am applying for a job at your old team. Would you write a few lines for me?\n\nGreg', { files: [['job-post.pdf', PDF, 120]], lost: true })
 put('visit-1', 101, 'Aaron Wells <aaron@friends.test>', 'Visiting in February', 'I was thinking of coming over on the second weekend. Are you around?', { thread: 'visit' })
 put('visit-2', 99, ME, 'Re: Visiting in February', 'I am. The sofa is yours.', { thread: 'visit', sent: true, to: ['Aaron Wells <aaron@friends.test>'] })
 put('fair-1', 125, 'Theo Grant <theo@fair.test>', 'Your table at the spring fair', 'Your table is number 14, next to the entrance. Set-up starts at 8.', { account: SHOP })
 put('lease-0', 196, 'Olive Tran <olive@homes.test>', 'Lease papers', 'Please sign the last page. The old copy is attached.', { thread: 'lease', place: 'trash' })
-put('lease-1', 190, 'Olive Tran <olive@homes.test>', 'Lease papers', 'The signed copy is attached. Keep it with the first one.', { thread: 'lease', files: [['lease-signed.pdf', PDF, 1480]], place: 'archive' })
+put('lease-1', 190, 'Olive Tran <olive@homes.test>', 'Lease papers', 'The signed copy is attached. Keep it with the first one.', { thread: 'lease', files: [['lease-signed.pdf', PDF, 1480]], place: 'archive', labels: ['Home'] })
 put('gym-1', 260, 'Ravi Shah <ravi@friends.test>', 'Climbing on Sunday', 'We start at 10. I have a spare pair of shoes.', { place: 'archive' })
+// 다시 알림으로 빼 둔 것과, 다시 알려 돌아온 것
+put('piano-1', 34, 'Iris Cole <iris@music.test>', 'Piano lesson times', 'Tuesday at 6 or Thursday at 7. Tell me by the end of the week.\n\nIris', { snoozed: tomorrowAt(8), labels: ['Home'] })
+put('print-1', 60, 'Leo Marsh <leo@prints.test>', 'Proofs for the spring labels', 'The second proof is ready. I need your yes before we print.\n\nLeo', { account: SHOP, snoozed: tomorrowAt(8, 3) })
+put('dentist-1', 150, 'Dr. Ana Ruiz <ana@dental.test>', 'Your next check-up', 'It is time for your next check-up. Any morning in January works for us.', { returned: iso(26.5) })
+
+// 서버의 폴더와 스팸함에만 있는 것
+put('sup-1', 210, 'Marta Klein <marta@linen.test>', 'Linen prices for January', 'The price per roll stays the same. The new sand color costs 4% more.\n\nMarta', { account: SHOP, folder: 'Suppliers', files: [['linen-prices.pdf', PDF, 74]] })
+put('@sup-2', 900, 'Oskar Lind <oskar@buttons.test>', 'Wooden buttons, 500 pieces', 'They left our workshop this morning and should reach you in six days.\n\nOskar', { account: SHOP, folder: 'Suppliers' })
+put('@ret-1', 1300, 'Hana Mori <hana@store.test>', 'Two aprons to send back', 'Two of them have a loose strap. Can I send them back?\n\nHana', { account: SHOP, folder: 'Orders/Returns' })
+put('@trip-old', 4200, 'Sara Stewart <sara@travel.test>', 'Train to Lisbon', 'The night train is full until the 9th. The day train still has seats.\n\nSara', { place: 'archive', labels: ['Travel'] })
+put('@prize-1', 14, 'Prize Desk <winner@prizedesk.example>', 'You have been chosen!!!', 'Claim your prize in the next 24 hours. Open the link and enter your details.', { place: 'spam', unread: true, html: notice('You have been chosen!!!', '<p>Claim your prize in the next <b>24 hours</b>.</p><p><a href="https://prizedesk.example.com/claim">Claim now</a></p>') })
+put('@loan-1', 70, 'Fast Loans <offer@fastloans.example>', 'Approved: 0% for 60 months', 'No papers, no questions. Answer today.', { place: 'spam', unread: true })
+put('@club-1', 90, 'Potters Club <hello@potters.example>', 'Your place in the Saturday class', 'You are in. The class starts at 10, clay is included.', { account: SHOP, place: 'spam', unread: true })
 put('sale-1', 300, 'Nora Field <nora@market.test>', 'Old shelf', 'Is the shelf still for sale?', { place: 'trash' })
 
 // 구독 소식
@@ -141,7 +169,7 @@ put('ci-1', 1, 'Build Bot <build@ci.example>', '[acme/web] Build failed on main'
   unread: true,
   html: notice('Build failed on main', '<p>The build failed after <b>4 minutes</b>.</p><table cellpadding="8" style="border: 1px solid lightgray"><tr><td>Tests</td><td style="color: crimson">2 of 318 failed</td></tr><tr><td>Branch</td><td>main</td></tr></table><p><a href="https://ci.example.com/run/1">Open the run</a></p>'),
 })
-put('pay-1', 7, 'Pay Desk <receipts@paydesk.example>', 'Receipt for your payment of $42.00', 'You paid $42.00 to Cloud Rooms. The receipt is attached.', { category: 'notices', files: [['receipt-1042.pdf', PDF, 58]] })
+put('pay-1', 7, 'Pay Desk <receipts@paydesk.example>', 'Receipt for your payment of $42.00', 'You paid $42.00 to Cloud Rooms. The receipt is attached.', { category: 'notices', files: [['receipt-1042.pdf', PDF, 58]], labels: ['Home/Receipts'] })
 put('ship-1', 8, 'Parcel Line <track@parcel.example>', 'Out for delivery today', 'Your parcel arrives between 2 PM and 5 PM.', { account: SHOP, category: 'notices', unread: true })
 put('login-1', 23, 'Naver <account@naver.example>', 'New sign-in on a Mac', 'Someone signed in to your account on a Mac. If this was you, there is nothing to do.', { category: 'notices' })
 put('cal-1', 49, 'Calendar <calendar@calendar.example>', 'Reminder: Dentist tomorrow at 10:00', 'Dentist, tomorrow at 10:00.', { category: 'notices' })
@@ -151,10 +179,14 @@ put('backup-1', 98, 'Backup <status@backup.example>', 'Weekly backup finished', 
 put('old-1', 400, 'Survey <ask@survey.example>', 'How was your stay?', 'Two questions, one minute.', { category: 'notices', place: 'trash' })
 if (EMPTY) MAILS.length = 0
 
+const folder = (name: string): MailFolder => ({ name, title: name.split('/').at(-1)!, depth: name.split('/').length - 1 })
+/** 한 계정은 라벨을, 다른 계정은 폴더를 쓴다 */
+const FOLDERS: Record<string, MailFolder[]> = EMPTY ? {} : { [PERSONAL]: ['Home', 'Home/Receipts', 'Travel'].map(folder), [SHOP]: ['Orders', 'Orders/Returns', 'Suppliers'].map(folder) }
+
 const byTime = (a: Held, b: Held) => (a.at < b.at ? -1 : 1)
 const inboxes = (): MailInbox[] =>
   connections().flatMap((c) =>
-    c.accounts.filter((a) => a.source === 'imap').map((a) => ({ key: a.name, name: c.name, email: ADDRESS[a.name] ?? c.identity, provider: c.provider, can_move: true })),
+    c.accounts.filter((a) => a.source === 'imap').map((a) => ({ key: a.name, name: c.name, email: ADDRESS[a.name] ?? c.identity, provider: c.provider, can_move: true, labels: a.name === PERSONAL, folders: FOLDERS[a.name] ?? [] })),
   )
 const nameOf = (account: string) => inboxes().find((i) => i.key === account)?.name ?? null
 const find = (id: string): Held => {
@@ -166,7 +198,10 @@ const conversation = (id: string): Held[] => {
   const { thread, account } = find(id)
   return MAILS.filter((m) => m.thread === thread && m.account === account).sort(byTime)
 }
-const isUnread = (m: Held) => !m.seen && !m.sent && m.place !== 'trash'
+const isHidden = (m: Held) => m.place === 'trash' || m.place === 'spam'
+/** 앱에 모아 두지 않아 스팸함과 폴더에서만 보인다 */
+const isRemote = (m: Held) => m.id.startsWith('@') && m.place !== 'inbox'
+const isUnread = (m: Held) => !m.seen && !m.sent && !isHidden(m)
 const conversations = (): Held[][] => {
   const by = new Map<string, Held[]>()
   for (const m of [...MAILS].sort(byTime)) by.set(`${m.account}/${m.thread}`, [...(by.get(`${m.account}/${m.thread}`) ?? []), m])
@@ -176,48 +211,68 @@ const categoryOf = (t: Held[]): MailCategory => {
   const got = t.filter((m) => !m.sent)
   return (got.findLast((m) => m.place === 'inbox') ?? got.at(-1))?.category ?? 'people'
 }
-const IN = {
-  inbox: (t: Held[]) => t.some((m) => !m.sent && m.place === 'inbox'),
-  starred: (t: Held[]) => t.some((m) => m.flagged && m.place !== 'trash'),
-  all: (t: Held[]) => t.some((m) => m.place !== 'trash'),
-  trash: (t: Held[]) => t.some((m) => m.place === 'trash'),
+/** 다시 알릴 때는 받은편지함의 가장 최근 메일을 따른다 */
+const waits = (t: Held[]): string | null => {
+  const at = t.findLast((m) => !m.sent && m.place === 'inbox')?.snoozed_until
+  return at && new Date(at) > new Date() ? at : null
+}
+const inInbox = (t: Held[]) => t.some((m) => !m.sent && m.place === 'inbox')
+const own = (t: Held[]) => t.filter((m) => !isRemote(m))
+const IN: Record<MailBoxId, (t: Held[], folder?: string) => boolean> = {
+  inbox: (t) => inInbox(t) && !waits(t),
+  snoozed: (t) => inInbox(t) && !!waits(t),
+  starred: (t) => own(t).some((m) => m.flagged && !isHidden(m)),
+  sent: (t) => t.some((m) => m.sent),
+  all: (t) => own(t).some((m) => !isHidden(m)),
+  spam: (t) => t.some((m) => m.place === 'spam'),
+  trash: (t) => t.some((m) => m.place === 'trash'),
+  folder: (t, name) => t.some((m) => !isHidden(m) && (m.place === 'folder' ? m.folder === name : m.labels.includes(name!))),
 }
 
-function row(t: Held[], trash: boolean): MailThread {
-  const shown = t.filter((m) => (m.place === 'trash') === trash)
-  const last = shown.at(-1)!
+function row(t: Held[], box: MailBoxId): MailThread {
+  const shown = t.filter((m) => (box === 'trash' || box === 'spam' ? m.place === box : !isHidden(m)))
+  const got = shown.filter((m) => !m.sent)
+  const top = (box === 'sent' ? shown.findLast((m) => m.sent) : undefined) ?? shown.at(-1)!
   const people: MailThread['people'] = []
   for (const m of shown) {
     const at = people.find((p) => p.email === m.from!.email)
-    if (at) at.unread ||= isUnread(m)
-    else people.push({ ...m.from!, me: m.sent, unread: isUnread(m) })
+    if (at) at.unread ||= !m.seen && !m.sent
+    else people.push({ ...m.from!, me: m.sent, unread: !m.seen && !m.sent })
   }
+  const place = (['inbox', 'folder', 'archive', 'spam', 'trash'] as const).find((p) => got.some((m) => m.place === p)) ?? 'gone'
+  const returned = got.findLast((m) => m.place === 'inbox')?.returned_at ?? null
   return {
-    id: last.id,
+    id: top.id,
     ids: shown.map((m) => m.id),
-    account: last.account,
+    account: top.account,
     title: shown[0]!.title,
-    snippet: (last.body ?? '').replace(/\s+/g, ' ').slice(0, 240),
-    at: last.at,
+    snippet: (top.body ?? '').replace(/\s+/g, ' ').slice(0, 240),
+    at: top.at,
     people,
+    to: top.to,
     files: [...new Set(shown.flatMap((m) => m.files))],
-    last: (shown.findLast((m) => !m.sent) ?? last).id,
-    unread: shown.filter(isUnread).map((m) => m.id),
+    last: (got.at(-1) ?? top).id,
+    unread: shown.filter((m) => !m.seen && !m.sent).map((m) => m.id),
     flagged: shown.some((m) => m.flagged),
-    place: (['inbox', 'archive', 'trash'] as const).find((p) => shown.some((m) => !m.sent && m.place === p)) ?? 'gone',
+    place,
+    folder: got.find((m) => m.place === place)?.folder ?? null,
+    labels: [...new Set(got.flatMap((m) => m.labels))].sort(),
     category: categoryOf(t),
+    snoozed_until: waits(t),
+    returned_at: returned && returned > top.at ? returned : null,
   }
 }
 
-function threads({ box = 'inbox', account, category, q, unread, starred, keep = [], limit = LIMIT }: MailThreadQuery): { items: MailThread[]; more: boolean } {
+function threads({ box = 'inbox', account, accounts, folder: name, category, q, unread, starred, keep = [], limit = LIMIT }: MailThreadQuery): { items: MailThread[]; more: boolean; failed: string[] } {
   const text = q?.trim().toLowerCase()
   const hit = (m: Held) => !text || [m.title, m.body, m.from?.name, m.from?.email, ...m.to.map((a) => a.email)].some((x) => x?.toLowerCase().includes(text))
+  const time = (t: MailThread) => (box === 'inbox' ? (t.returned_at ?? t.at) : t.at)
   const all = conversations()
-    .filter((t) => IN[box](t) && (!account || t[0]!.account === account) && (!category || categoryOf(t) === category) && t.some(hit))
-    .filter((t) => !(unread || starred) || (unread && t.some(isUnread)) || (starred && t.some((m) => m.flagged)) || t.some((m) => keep.includes(m.id)))
-    .map((t) => row(t, box === 'trash'))
-    .sort((a, b) => (a.at < b.at ? 1 : -1))
-  return { items: all.slice(0, limit), more: all.length > limit }
+    .filter((t) => IN[box](t, name) && (!account || t[0]!.account === account) && (!accounts || accounts.includes(t[0]!.account)) && (!category || categoryOf(t) === category) && t.some(hit))
+    .filter((t) => !(unread || starred) || (unread && t.some((m) => !m.seen && !m.sent)) || (starred && t.some((m) => m.flagged)) || t.some((m) => keep.includes(m.id)))
+    .map((t) => row(t, box))
+    .sort((a, b) => (box === 'snoozed' ? (a.snoozed_until! < b.snoozed_until! ? -1 : 1) : time(a) < time(b) ? 1 : -1))
+  return { items: all.slice(0, limit), more: all.length > limit, failed: [] }
 }
 
 const unreadCounts = (): MailUnread[] => {
@@ -230,18 +285,28 @@ const unreadCounts = (): MailUnread[] => {
   return [...n.values()]
 }
 
-async function mark({ ids, seen, flagged, place }: MailMark): Promise<{ was: MailWas[] }> {
+async function mark({ ids, seen, flagged, place, folder: name, label, snooze }: MailMark): Promise<MailDone> {
   await new Promise((r) => setTimeout(r, SERVER_MS))
-  const was = new Map<MailWas['place'], string[]>()
-  for (const m of MAILS.filter((x) => ids.includes(x.id) && !x.sent)) {
-    if (place && m.place !== place && m.place !== 'gone') {
-      was.set(m.place, [...(was.get(m.place) ?? []), m.id])
-      m.place = place
+  const done: MailDone = { was: [], labeled: [] }
+  for (const m of MAILS.filter((x) => ids.includes(x.id))) {
+    if (label && m.labels.includes(label.name) !== label.on) {
+      m.labels = label.on ? [...m.labels, label.name].sort() : m.labels.filter((l) => l !== label.name)
+      done.labeled.push(m.id)
     }
+    if (m.sent) continue
+    const to = place === 'folder' ? (name ?? null) : null
+    if (place && m.place !== 'gone' && (m.place !== place || m.folder !== to)) {
+      const was = { place: m.place, ...(m.folder ? { folder: m.folder } : {}), ...(m.snoozed_until ? { snooze: m.snoozed_until } : {}) }
+      const same = done.was.find((w) => w.place === was.place && w.folder === was.folder && w.snooze === was.snooze)
+      if (same) same.ids.push(m.id)
+      else done.was.push({ ...was, ids: [m.id] })
+      Object.assign(m, { place, folder: to, snoozed_until: null, returned_at: null })
+    }
+    if (snooze !== undefined && m.place === 'inbox') Object.assign(m, { snoozed_until: snooze, returned_at: null })
     Object.assign(m, { seen: seen ?? m.seen, flagged: flagged ?? m.flagged })
   }
   changed('mail')
-  return { was: [...was].map(([at, moved]) => ({ place: at, ids: moved })) }
+  return done
 }
 
 const HUES = ['teal', 'darkgreen', 'steelblue', 'peru']
@@ -285,12 +350,23 @@ export default {
   },
   'mail.images': ({ urls }) => ({ items: Object.fromEntries(urls.map((u) => [u, drawn(u)])) }),
   'mail.mark': mark,
+  'mail.keep': ({ id }) => {
+    const m = find(id)
+    m.id = id.replace(/^@/, '')
+    return { id: m.id }
+  },
+  'mail.folder_add': ({ account, name }) => {
+    const all = (FOLDERS[account] ??= [])
+    if (!all.some((f) => f.name === name)) FOLDERS[account] = [...all, folder(name)].sort((a, b) => a.name.localeCompare(b.name))
+    changed('mail')
+    return { name }
+  },
   'mail.refresh': async () => {
     await new Promise((r) => setTimeout(r, SERVER_MS))
     return { failed: [] }
   },
   'mail.received': ({ q }) => ({
-    items: MAILS.filter((m) => !m.sent && (!q || `${m.title} ${m.body} ${m.from?.name}`.toLowerCase().includes(q.toLowerCase())))
+    items: MAILS.filter((m) => !m.sent && !isRemote(m) && (!q || `${m.title} ${m.body} ${m.from?.name}`.toLowerCase().includes(q.toLowerCase())))
       .sort((a, b) => byTime(b, a))
       .map(received),
   }),

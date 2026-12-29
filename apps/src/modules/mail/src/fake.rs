@@ -1,15 +1,20 @@
 //! 시험용 가짜 받은편지함과 SMTP 서버. 원문을 넣으면 UID 를 차례로 붙이고, 비밀번호가 다르면 거절한다.
 
+use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use chrono::NaiveDate;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tting_task_manager_base::{AppError, AppResult};
 
-use crate::{Batch, Change, Changed, Key, Known, Mail, Mailbox, Mark, Marks, Place, Server, parse};
+use crate::folders::no_folder;
+use crate::mailbox::no_labels;
+use crate::{
+    Ask, Batch, Change, Changed, Flags, Folder, Folders, Key, Known, Listing, Located, Mail,
+    Mailbox, Mark, Marks, Next, Place, Server, parse,
+};
 
 /// 가짜 메일함에 든 메일 하나.
 #[derive(Debug, Clone)]
@@ -21,6 +26,8 @@ pub struct Held {
     pub place: Place,
     pub seen: bool,
     pub flagged: bool,
+    /// Gmail 인 척할 때 붙어 있는 라벨
+    pub labels: BTreeSet<String>,
 }
 
 #[derive(Debug)]
@@ -30,6 +37,10 @@ pub struct FakeMailbox {
     uid_validity: AtomicU32,
     /// 보관함이 없는 서버인 척한다.
     pub no_archive: bool,
+    /// 폴더가 라벨인 서버(Gmail)인 척한다.
+    pub gmail: bool,
+    /// 사용자가 만든 폴더
+    pub folders: Mutex<Vec<String>>,
     /// 옮긴 메일의 새 번호를 알려 주지 않는 서버인 척한다.
     pub no_new_uids: bool,
     pub held: Mutex<Vec<Held>>,
@@ -44,6 +55,8 @@ impl FakeMailbox {
             user: None,
             uid_validity: AtomicU32::new(1),
             no_archive: false,
+            gmail: false,
+            folders: Mutex::default(),
             no_new_uids: false,
             held: Mutex::default(),
             logins: Mutex::default(),
@@ -58,24 +71,30 @@ impl FakeMailbox {
     }
 
     pub fn deliver(&self, raw: &str) -> u32 {
-        self.put(None, raw)
+        self.put(None, raw, Place::Inbox)
+    }
+
+    /// 받은편지함이 아닌 폴더에 넣는다.
+    pub fn file(&self, at: Place, raw: &str) -> u32 {
+        self.put(None, raw, at)
     }
 
     /// 한 계정의 받은편지함에만 넣는다. 번호는 계정마다 1 부터 따로 붙는다.
     pub fn deliver_to(&self, user: &str, raw: &str) -> u32 {
-        self.put(Some(user), raw)
+        self.put(Some(user), raw, Place::Inbox)
     }
 
-    fn put(&self, user: Option<&str>, raw: &str) -> u32 {
+    fn put(&self, user: Option<&str>, raw: &str, place: Place) -> u32 {
         let mut held = self.held.lock().unwrap();
         let uid = next_uid(&held, user);
         held.push(Held {
             user: user.map(str::to_string),
             mail: parse(uid, raw.as_bytes(), None),
             raw: raw.into(),
-            place: Place::Inbox,
+            place,
             seen: false,
             flagged: false,
+            labels: BTreeSet::new(),
         });
         uid
     }
@@ -104,7 +123,7 @@ impl FakeMailbox {
         held.iter()
             .map(|h| {
                 let subject = h.mail.subject.clone().unwrap_or_default();
-                (subject, h.place, h.seen, h.flagged)
+                (subject, h.place.clone(), h.seen, h.flagged)
             })
             .collect()
     }
@@ -125,6 +144,25 @@ impl Held {
     fn of(&self, user: &str) -> bool {
         self.user.as_deref().is_none_or(|u| u == user)
     }
+
+    /// 그 폴더를 열면 보이는지. Gmail 의 라벨 폴더는 붙어 있는 메일을, 전체보관함은 받은 메일도 보인다.
+    fn at(&self, place: &Place, gmail: bool) -> bool {
+        let kept = matches!(self.place, Place::Inbox | Place::Archive);
+        match place {
+            Place::Folder(name) if gmail => kept && self.labels.contains(name),
+            Place::Archive if gmail => kept,
+            _ => self.place == *place,
+        }
+    }
+
+    fn flags(&self, gmail: bool) -> Flags {
+        Flags {
+            seen: self.seen,
+            flagged: self.flagged,
+            labels: gmail.then(|| self.labels.iter().cloned().collect()),
+            inbox: self.place == Place::Inbox,
+        }
+    }
 }
 
 fn next_uid(held: &[Held], user: Option<&str>) -> u32 {
@@ -133,10 +171,17 @@ fn next_uid(held: &[Held], user: Option<&str>) -> u32 {
 }
 
 /// `key` 가 가리키는 메일들의 자리. 번호는 Message-ID 까지 같을 때만 믿고, 아니면 Message-ID 로 찾는다.
-fn find(held: &[Held], user: &str, at: Place, validity: u32, key: &Key) -> Vec<usize> {
+fn find(
+    held: &[Held],
+    user: &str,
+    at: &Place,
+    gmail: bool,
+    validity: u32,
+    key: &Key,
+) -> Vec<usize> {
     let here = |uids: Option<&[u32]>| -> Vec<usize> {
         let all = held.iter().enumerate();
-        all.filter(|(_, h)| h.of(user) && h.place == at)
+        all.filter(|(_, h)| h.of(user) && h.at(at, gmail))
             .filter(|(_, h)| h.mail.message_id == key.message_id)
             .filter(|(_, h)| uids.is_none_or(|u| u.contains(&h.mail.uid)))
             .map(|(i, _)| i)
@@ -156,29 +201,27 @@ impl Mailbox for FakeMailbox {
         self.login(srv, user, password)
     }
 
-    async fn inbox(
+    async fn batch(
         &self,
         srv: &Server,
         user: &str,
         password: &str,
-        after: Option<(u32, u32)>,
-        _since: NaiveDate,
-        limit: usize,
+        at: &Place,
+        next: Next,
     ) -> AppResult<Batch> {
         self.login(srv, user, password)?;
-        let floor = after
+        let floor = next
+            .after
             .filter(|(v, _)| *v == self.validity())
             .map_or(0, |(_, u)| u);
-        let mut mails: Vec<Mail> = self
-            .held
-            .lock()
-            .unwrap()
+        let held = self.held.lock().unwrap();
+        let mut mails: Vec<Mail> = held
             .iter()
-            .filter(|h| h.of(user) && h.place == Place::Inbox && h.mail.uid > floor)
+            .filter(|h| h.of(user) && h.at(at, self.gmail) && h.mail.uid > floor)
             .map(|h| h.mail.clone())
             .collect();
         mails.sort_by_key(|m| m.uid);
-        mails.truncate(limit);
+        mails.truncate(next.limit);
         Ok(Batch {
             uid_validity: self.validity(),
             last_uid: mails.last().map_or(floor, |m| m.uid),
@@ -205,8 +248,7 @@ impl Mailbox for FakeMailbox {
                 .filter(|h| h.of(user) && h.place == Place::Inbox && h.mail.uid >= first_uid)
                 .map(|h| Mark {
                     uid: h.mail.uid,
-                    seen: h.seen,
-                    flagged: h.flagged,
+                    flags: h.flags(self.gmail),
                     message_id: h
                         .mail
                         .message_id
@@ -222,42 +264,61 @@ impl Mailbox for FakeMailbox {
         srv: &Server,
         user: &str,
         password: &str,
-        at: Place,
+        at: &Place,
         keys: &[Key],
         change: Change,
     ) -> AppResult<Vec<Changed>> {
         self.login(srv, user, password)?;
         if self.no_archive && change == Change::Move(Place::Archive) {
-            return Err(crate::mailbox::no_folder(Place::Archive));
+            return Err(no_folder(&Place::Archive));
         }
+        if let Change::Move(to @ Place::Folder(name)) = &change
+            && !self.folders.lock().unwrap().contains(name)
+        {
+            return Err(no_folder(to));
+        }
+        if matches!(change, Change::Label(..)) && !self.gmail {
+            return Err(no_labels());
+        }
+        let in_label = self.gmail && matches!(at, Place::Folder(_));
+        let from = match &change {
+            Change::Label(..) if in_label => &Place::Archive,
+            _ => at,
+        };
         let mut held = self.held.lock().unwrap();
         let hits: Vec<Vec<usize>> = keys
             .iter()
-            .map(|k| find(&held, user, at, self.validity(), k))
+            .map(|k| find(&held, user, from, self.gmail, self.validity(), k))
             .collect();
+        let stays = in_label && matches!(change, Change::Move(Place::Inbox | Place::Archive));
         for &i in hits.iter().flatten() {
-            match change {
-                Change::Seen(on) => held[i].seen = on,
-                Change::Flagged(on) => held[i].flagged = on,
+            match &change {
+                Change::Seen(on) => held[i].seen = *on,
+                Change::Flagged(on) => held[i].flagged = *on,
+                Change::Label(name, true) => _ = held[i].labels.insert(name.clone()),
+                Change::Label(name, false) => _ = held[i].labels.remove(name),
                 Change::Move(to) => {
                     // 옮긴 메일은 새 번호를 받는다.
-                    held[i].mail.uid = next_uid(&held, held[i].user.as_deref());
-                    held[i].place = to;
+                    if !stays {
+                        held[i].mail.uid = next_uid(&held, held[i].user.as_deref());
+                    }
+                    held[i].place = to.clone();
                 }
             }
         }
         let landed = |hit: &[usize]| {
-            let moved = matches!(change, Change::Move(_)) && !self.no_new_uids;
-            moved.then(|| {
+            (!self.no_new_uids).then(|| {
                 let uids = hit.iter().map(|&i| held[i].mail.uid).collect();
                 (self.validity(), uids)
             })
         };
+        let moved = matches!(change, Change::Move(_)) && !stays;
         Ok(hits
             .iter()
             .map(|hit| match hit.is_empty() {
                 true => Changed::Missing,
-                false => Changed::Done(landed(hit)),
+                false if moved => Changed::Done(landed(hit)),
+                false => Changed::Stayed,
             })
             .collect())
     }
@@ -267,14 +328,106 @@ impl Mailbox for FakeMailbox {
         srv: &Server,
         user: &str,
         password: &str,
-        at: Place,
+        at: &Place,
         key: &Key,
     ) -> AppResult<Option<Vec<u8>>> {
         self.login(srv, user, password)?;
         let held = self.held.lock().unwrap();
-        Ok(find(&held, user, at, self.validity(), key)
+        Ok(find(&held, user, at, self.gmail, self.validity(), key)
             .first()
             .map(|&i| held[i].raw.clone().into_bytes()))
+    }
+
+    async fn list(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        at: &Place,
+        ask: &Ask,
+    ) -> AppResult<Listing> {
+        self.login(srv, user, password)?;
+        if let Place::Folder(name) = at
+            && !self.folders.lock().unwrap().contains(name)
+        {
+            return Err(no_folder(at));
+        }
+        let held = self.held.lock().unwrap();
+        let mut hits: Vec<&Held> = held
+            .iter()
+            .filter(|h| h.of(user) && h.at(at, self.gmail))
+            .filter(|h| ask.q.as_ref().is_none_or(|q| h.raw.contains(q)))
+            .filter(|h| {
+                !(ask.unread || ask.starred)
+                    || (ask.unread && !h.seen)
+                    || (ask.starred && h.flagged)
+            })
+            .collect();
+        hits.sort_by_key(|h| std::cmp::Reverse(h.mail.uid));
+        let have = ask.have.as_ref().filter(|(v, _)| *v == self.validity());
+        Ok(Listing {
+            uid_validity: self.validity(),
+            more: hits.len() > ask.limit,
+            mails: hits
+                .into_iter()
+                .take(ask.limit)
+                .map(|h| {
+                    let new = have.is_none_or(|(_, u)| !u.contains(&h.mail.uid));
+                    (h.mail.uid, h.flags(self.gmail), new.then(|| h.mail.clone()))
+                })
+                .collect(),
+        })
+    }
+
+    async fn locate(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        ids: &[String],
+    ) -> AppResult<Vec<Option<Located>>> {
+        self.login(srv, user, password)?;
+        let held = self.held.lock().unwrap();
+        let found = |id: &String| {
+            let mine = held.iter().filter(|h| h.of(user));
+            let out = mine.filter(|h| !matches!(h.place, Place::Inbox | Place::Sent));
+            let mut hits = out.filter(|h| h.mail.message_id.as_ref() == Some(id));
+            hits.next().map(|h| Located {
+                place: h.place.clone(),
+                uids: (self.validity(), vec![h.mail.uid]),
+                flags: h.flags(self.gmail),
+            })
+        };
+        Ok(ids.iter().map(found).collect())
+    }
+
+    async fn folders(&self, srv: &Server, user: &str, password: &str) -> AppResult<Folders> {
+        self.login(srv, user, password)?;
+        let names = self.folders.lock().unwrap().clone();
+        let one = |name: String| Folder {
+            title: name.clone(),
+            name,
+            depth: 0,
+        };
+        Ok(Folders {
+            labels: self.gmail,
+            items: names.into_iter().map(one).collect(),
+        })
+    }
+
+    async fn create_folder(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        title: &str,
+    ) -> AppResult<String> {
+        self.login(srv, user, password)?;
+        let mut all = self.folders.lock().unwrap();
+        if !all.iter().any(|f| f == title) {
+            all.push(title.into());
+        }
+        Ok(title.into())
     }
 }
 

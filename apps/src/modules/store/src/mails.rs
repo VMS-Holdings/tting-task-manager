@@ -1,31 +1,37 @@
 //! 메일함: 읽음 · 별표 · 있는 곳(`mail_state`)과 스레드 묶음.
 //! 상태가 아직 없는 메일은 받은편지함에 있는 읽은 메일로 본다.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
-use chrono::{DateTime, TimeDelta, Utc};
-use rusqlite::{Connection, Row, params};
+use chrono::{DateTime, Utc};
+use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tting_task_manager_base::text::clip_line;
 use tting_task_manager_base::{AppError, AppResult};
-use tting_task_manager_db::{Json, Ms, RowExt, Store, all, exec, first, like_pattern, scalar};
+use tting_task_manager_db::{Json, RowExt, Store, all, first, like_pattern};
 
 use crate::notices::FROM_PEOPLE;
 
+mod state;
+
+pub use state::{
+    At, Folders, Held, Known, Mark, Met, SENT_ID, Set, Uids, Woken, apply, folders, has_number,
+    held, known, lost, met, set, set_folders, sought, start, stored, wake,
+};
+
 const SNIPPET_MAX: usize = 240;
-/// 받은편지함의 표시를 처음 맞춰 볼 때 거슬러 올라가는 상한.
-const LOOK_BACK: TimeDelta = TimeDelta::days(365);
-/// 받은 시각과 메일에 적힌 시각이 다를 수 있어 넉넉히 잡는다.
-const DATE_SLACK: TimeDelta = TimeDelta::days(2);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Place {
     Inbox,
     Archive,
+    /// 사용자가 만든 폴더
+    Folder,
+    Spam,
     Trash,
-    /// 다른 메일 앱에서 옮겼다.
+    /// 다른 메일 앱에서 옮겼고 아직 찾지 못했다.
     Gone,
 }
 
@@ -34,6 +40,8 @@ impl Place {
         match self {
             Self::Inbox => "inbox",
             Self::Archive => "archive",
+            Self::Folder => "folder",
+            Self::Spam => "spam",
             Self::Trash => "trash",
             Self::Gone => "gone",
         }
@@ -41,10 +49,16 @@ impl Place {
     fn parse(s: &str) -> Self {
         match s {
             "archive" => Self::Archive,
+            "folder" => Self::Folder,
+            "spam" => Self::Spam,
             "trash" => Self::Trash,
             "gone" => Self::Gone,
             _ => Self::Inbox,
         }
+    }
+    /// 그 메일함을 열어야만 보인다.
+    fn hidden(self) -> bool {
+        matches!(self, Self::Spam | Self::Trash)
     }
 }
 
@@ -63,8 +77,24 @@ pub enum MailBox {
     #[default]
     Inbox,
     Starred,
+    /// 다시 알림을 걸어 받은편지함에서 뺀 스레드
+    Snoozed,
+    Sent,
     All,
+    Spam,
     Trash,
+    /// 사용자가 만든 폴더나 라벨 하나. 이름은 `ThreadQuery::folder`.
+    Folder,
+}
+
+impl MailBox {
+    fn shows(self, p: Place) -> bool {
+        match self {
+            Self::Spam => p == Place::Spam,
+            Self::Trash => p == Place::Trash,
+            _ => !p.hidden(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -72,6 +102,10 @@ pub struct ThreadQuery {
     #[serde(rename = "box", default)]
     pub mailbox: MailBox,
     pub account: Option<String>,
+    /// 이 계정들만(프로필). 비어 있으면 모두.
+    #[serde(default)]
+    pub accounts: Vec<String>,
+    pub folder: Option<String>,
     pub category: Option<Category>,
     pub q: Option<String>,
     /// 켠 것끼리는 「또는」으로 거른다.
@@ -86,18 +120,35 @@ pub struct ThreadQuery {
     pub limit: usize,
 }
 
+impl ThreadQuery {
+    /// 이 계정을 보는가.
+    pub fn covers(&self, account: &str) -> bool {
+        match &self.account {
+            Some(a) => a == account,
+            None => self.accounts.is_empty() || self.accounts.iter().any(|a| a == account),
+        }
+    }
+}
+
 /// 묶는 데 필요한 것만 읽은 메일 하나.
 #[derive(Debug, Clone)]
 struct Light {
     id: String,
     account: String,
     thread: String,
+    message_id: Option<String>,
     at: DateTime<Utc>,
     seen: bool,
     flagged: bool,
     place: Place,
     category: Category,
     sent: bool,
+    /// 내가 보냈다. 나에게 보낸 메일은 받은 것이면서 보낸 것이다.
+    mine: bool,
+    snoozed_until: Option<DateTime<Utc>>,
+    returned_at: Option<DateTime<Utc>>,
+    /// 묻는 폴더나 라벨에 있다.
+    filed: bool,
     hit: bool,
 }
 
@@ -113,19 +164,27 @@ pub struct Mail {
     pub from: Option<Value>,
     pub to: Vec<Value>,
     pub cc: Vec<Value>,
+    pub bcc: Vec<Value>,
     pub files: Vec<String>,
     pub automated: bool,
-    /// 이 앱에서 보낸 메일
+    /// 내가 보낸 메일
     pub sent: bool,
     pub seen: bool,
     pub flagged: bool,
     pub place: Place,
+    /// `place` 가 `folder` 일 때 그 폴더의 이름
+    pub folder: Option<String>,
+    pub labels: Vec<String>,
+    /// 받은편지함에서 빼 두었다가 이때 다시 알린다.
+    pub snoozed_until: Option<DateTime<Utc>>,
+    #[serde(skip)]
+    pub message_id: Option<String>,
 }
 
 /// 목록의 한 줄.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Thread {
-    /// 스레드의 가장 최근 메일
+    /// 이 줄이 보여 주는 메일: 스레드의 가장 최근 메일, 보낸 편지함에서는 내가 보낸 가장 최근 메일
     pub id: String,
     pub ids: Vec<String>,
     pub account: String,
@@ -134,20 +193,28 @@ pub struct Thread {
     pub at: DateTime<Utc>,
     /// 보낸 사람들, 처음 나온 차례
     pub people: Vec<Sender>,
+    /// 이 줄이 보여 주는 메일을 받는 사람들
+    pub to: Vec<Value>,
     pub files: Vec<String>,
     /// 가장 최근에 받은 메일. 읽지 않음으로 되돌릴 때 이 메일을 고친다.
     pub last: String,
     pub unread: Vec<String>,
     pub flagged: bool,
     pub place: Place,
+    pub folder: Option<String>,
+    pub labels: Vec<String>,
     pub category: Category,
+    /// 받은편지함에서 빼 두었다가 이때 다시 알린다.
+    pub snoozed_until: Option<DateTime<Utc>>,
+    /// 다시 알린 때
+    pub returned_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Sender {
     pub name: Option<String>,
     pub email: String,
-    /// 내가 이 앱에서 보냈다
+    /// 내가 보냈다
     pub me: bool,
     pub unread: bool,
 }
@@ -159,66 +226,43 @@ pub struct Unread {
     pub threads: usize,
 }
 
-/// 폴더의 `UIDVALIDITY` 와 그 메일의 UID 들. 같은 메일이 한 폴더에 두 통 있을 수 있다.
-pub type Uids = (u32, Vec<u32>);
-
-/// 메일 서버에서 그 메일을 찾을 단서와 지금 상태.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Held {
-    pub id: String,
-    pub source: String,
-    pub account: String,
-    pub uids: Option<Uids>,
-    pub message_id: Option<String>,
-    pub place: Place,
-    pub sent: bool,
-}
-
-/// 받은편지함의 표시를 맞춰 보려고 미리 아는 것.
-#[derive(Debug, Clone, Default)]
-pub struct Known {
-    pub uid_validity: Option<u32>,
-    pub first_uid: u32,
-    pub uids: HashSet<u32>,
-    /// 가장 오래된 메일의 날짜. 모아 둔 메일이 없으면 `None`.
-    pub since: Option<DateTime<Utc>>,
-}
-
-/// 받은편지함에 있는 메일 하나의 표시.
-#[derive(Debug, Clone)]
-pub struct Mark {
-    pub uid: u32,
-    pub seen: bool,
-    pub flagged: bool,
-    pub message_id: Option<String>,
-}
-
 fn light_sql() -> String {
     format!(
         "SELECT i.id, COALESCE(i.account, '') AS account,
            COALESCE(json_extract(i.meta, '$.thread_id'), json_extract(i.meta, '$.references[0]'),
                     json_extract(i.meta, '$.message_id'), i.id) AS thread,
+           json_extract(i.meta, '$.message_id') AS message_id,
            COALESCE(i.created_at, i.inserted_at) AS at,
            COALESCE(s.seen, 1) AS seen, COALESCE(s.flagged, 0) AS flagged,
-           COALESCE(s.place, 'inbox') AS place,
+           COALESCE(s.place, 'inbox') AS place, s.snoozed_until, s.returned_at,
            json_extract(i.meta, '$.sent') IS NOT NULL AS sent,
            CASE WHEN {FROM_PEOPLE} THEN 'people'
                 WHEN json_extract(i.meta, '$.list_id') IS NOT NULL THEN 'news' ELSE 'notices' END AS category,
+           ?3 IS NOT NULL AND ((s.place = 'folder' AND s.folder = ?3)
+             OR EXISTS (SELECT 1 FROM json_each(s.labels) WHERE value = ?3)) AS filed,
            ?1 IS NULL OR i.title LIKE ?1 ESCAPE '\\' OR i.body LIKE ?1 ESCAPE '\\'
              OR json_extract(i.meta, '$.from') LIKE ?1 ESCAPE '\\'
              OR json_extract(i.meta, '$.to') LIKE ?1 ESCAPE '\\' AS hit
          FROM items i LEFT JOIN mail_state s ON s.item_id = i.id
-         WHERE i.kind = 'mail' AND i.invalid_at IS NULL AND (?2 IS NULL OR i.account = ?2)"
+         WHERE i.kind = 'mail' AND i.invalid_at IS NULL
+           AND (?2 IS NULL OR i.account IN (SELECT value FROM json_each(?2)))"
     )
 }
 
-fn lights(c: &Connection, q: Option<&str>, account: Option<&str>) -> AppResult<Vec<Light>> {
-    let q = q.map(str::trim).filter(|q| !q.is_empty()).map(like_pattern);
-    all(c, &light_sql(), params![q, account], |r| {
+fn lights(c: &Connection, q: &ThreadQuery) -> AppResult<Vec<Light>> {
+    let text = q.q.as_deref().map(str::trim).filter(|q| !q.is_empty());
+    let accounts = match &q.account {
+        Some(a) => Some(vec![a.clone()]),
+        None => (!q.accounts.is_empty()).then(|| q.accounts.clone()),
+    };
+    let bound = params![text.map(like_pattern), accounts.map(Json), q.folder];
+    all(c, &light_sql(), bound, |r| {
+        let sent = r.get("sent")?;
         Ok(Light {
             id: r.get("id")?,
             account: r.get("account")?,
             thread: r.get("thread")?,
+            message_id: r.get("message_id")?,
             at: r.time("at")?,
             seen: r.get("seen")?,
             flagged: r.get("flagged")?,
@@ -228,7 +272,11 @@ fn lights(c: &Connection, q: Option<&str>, account: Option<&str>) -> AppResult<V
                 "news" => Category::News,
                 _ => Category::Notices,
             },
-            sent: r.get("sent")?,
+            sent,
+            mine: sent,
+            snoozed_until: r.time_opt("snoozed_until")?,
+            returned_at: r.time_opt("returned_at")?,
+            filed: r.get::<_, Option<bool>>("filed")?.unwrap_or(false),
             hit: r.get::<_, Option<bool>>("hit")?.unwrap_or(false),
         })
     })
@@ -237,6 +285,9 @@ fn lights(c: &Connection, q: Option<&str>, account: Option<&str>) -> AppResult<V
 impl Light {
     fn unread(&self) -> bool {
         !self.seen && !self.sent && self.place != Place::Trash
+    }
+    fn in_inbox(&self) -> bool {
+        !self.sent && self.place == Place::Inbox
     }
 }
 
@@ -251,30 +302,55 @@ fn group(rows: Vec<Light>) -> Threads {
     }
     for t in by.values_mut() {
         t.sort_by(|a, b| (a.at, &a.id).cmp(&(b.at, &b.id)));
+        // 나에게 보낸 메일은 보낸 것과 받은 것 두 통이다. 받은 것만 남긴다.
+        let sent: Vec<String> = t
+            .iter()
+            .filter(|m| m.sent)
+            .filter_map(|m| m.message_id.clone())
+            .collect();
+        for m in t.iter_mut().filter(|m| !m.sent) {
+            m.mine = m.message_id.as_ref().is_some_and(|i| sent.contains(i));
+        }
+        let twice: Vec<String> = t
+            .iter()
+            .filter(|m| m.mine && !m.sent)
+            .filter_map(|m| m.message_id.clone())
+            .collect();
+        t.retain(|m| !m.sent || m.message_id.as_ref().is_none_or(|i| !twice.contains(i)));
     }
     by
 }
 
-/// 스레드의 나눔: 받은편지함에 있는 가장 최근 메일을 따른다.
+/// 받은편지함에 있는 가장 최근 메일. 스레드의 나눔과 다시 알림은 이 메일을 따른다.
+fn newest_received(t: &[Light]) -> Option<&Light> {
+    t.iter().rev().find(|m| m.in_inbox())
+}
+
 fn category_of(t: &[Light]) -> Category {
-    let received = || t.iter().rev().filter(|m| !m.sent);
-    received()
-        .find(|m| m.place == Place::Inbox)
-        .or_else(|| received().next())
+    newest_received(t)
+        .or_else(|| t.iter().rev().find(|m| !m.sent))
         .map_or(Category::People, |m| m.category)
 }
 
-fn in_box(t: &[Light], b: MailBox) -> bool {
+/// 다시 알릴 때까지 받은편지함에서 뺀 스레드면 그때. 새 답장이 오면 바로 돌아온다.
+fn snoozed(t: &[Light], now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    newest_received(t)?.snoozed_until.filter(|at| *at > now)
+}
+
+fn in_box(t: &[Light], b: MailBox, now: DateTime<Utc>) -> bool {
+    let mut shown = t.iter().filter(|m| b.shows(m.place));
     match b {
-        MailBox::Inbox => t.iter().any(|m| !m.sent && m.place == Place::Inbox),
-        MailBox::Starred => t.iter().any(|m| m.flagged && m.place != Place::Trash),
-        MailBox::All => t.iter().any(|m| m.place != Place::Trash),
-        MailBox::Trash => t.iter().any(|m| m.place == Place::Trash),
+        MailBox::Inbox => shown.any(Light::in_inbox) && snoozed(t, now).is_none(),
+        MailBox::Snoozed => snoozed(t, now).is_some(),
+        MailBox::Starred => shown.any(|m| m.flagged),
+        MailBox::Sent => shown.any(|m| m.mine),
+        MailBox::Folder => shown.any(|m| m.filed),
+        MailBox::All | MailBox::Spam | MailBox::Trash => shown.next().is_some(),
     }
 }
 
-fn wanted(t: &[Light], q: &ThreadQuery) -> bool {
-    in_box(t, q.mailbox)
+fn wanted(t: &[Light], q: &ThreadQuery, now: DateTime<Utc>) -> bool {
+    in_box(t, q.mailbox, now)
         && q.category.is_none_or(|c| category_of(t) == c)
         && t.iter().any(|m| m.hit)
         && (!(q.unread || q.starred)
@@ -286,7 +362,8 @@ fn wanted(t: &[Light], q: &ThreadQuery) -> bool {
 const MAIL_COLS: &str =
     "i.id, COALESCE(i.account, '') AS account, i.title, i.body, i.url, i.source,
     COALESCE(i.created_at, i.inserted_at) AS at, i.meta, COALESCE(s.seen, 1) AS seen,
-    COALESCE(s.flagged, 0) AS flagged, COALESCE(s.place, 'inbox') AS place";
+    COALESCE(s.flagged, 0) AS flagged, COALESCE(s.place, 'inbox') AS place, s.folder,
+    COALESCE(s.labels, '[]') AS labels, s.snoozed_until";
 
 fn list(meta: &Value, key: &str) -> Vec<Value> {
     meta[key].as_array().cloned().unwrap_or_default()
@@ -313,12 +390,17 @@ fn mails_in(c: &Connection, ids: &[String]) -> AppResult<HashMap<String, Mail>> 
             from: meta.get("from").filter(|f| !f.is_null()).cloned(),
             to: list(&meta, "to"),
             cc: list(&meta, "cc"),
+            bcc: list(&meta, "bcc"),
             files: list(&meta, "files").into_iter().filter_map(text).collect(),
             automated: meta["automated"].as_bool().unwrap_or(false),
             sent: meta["sent"].as_bool().unwrap_or(false),
             seen: r.get("seen")?,
             flagged: r.get("flagged")?,
             place: Place::parse(&r.get::<_, String>("place")?),
+            folder: r.get("folder")?,
+            labels: r.json("labels")?,
+            snoozed_until: r.time_opt("snoozed_until")?,
+            message_id: text(meta["message_id"].clone()),
         })
     })?;
     Ok(rows.into_iter().map(|m| (m.id.clone(), m)).collect())
@@ -343,72 +425,119 @@ fn people(mails: &[&Mail]) -> Vec<Sender> {
     out
 }
 
-fn row(t: &[Light], mails: &HashMap<String, Mail>, trash: bool) -> Option<Thread> {
-    // 휴지통이 아니면 버린 메일은 스레드에서 뺀다.
-    let shown: Vec<&Light> = t
-        .iter()
-        .filter(|m| (m.place == Place::Trash) == trash)
-        .collect();
-    let full: Vec<&Mail> = shown.iter().filter_map(|m| mails.get(&m.id)).collect();
-    let last = full.last()?;
-    let mut files: Vec<String> = Vec::new();
-    for f in full.iter().flat_map(|m| &m.files) {
-        if !files.contains(f) {
-            files.push(f.clone());
+fn each_once<'a>(all: impl Iterator<Item = &'a String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for s in all {
+        if !out.contains(s) {
+            out.push(s.clone());
         }
     }
-    let place = [Place::Inbox, Place::Archive, Place::Trash]
-        .into_iter()
-        .find(|p| full.iter().any(|m| !m.sent && m.place == *p))
-        .unwrap_or(Place::Gone);
+    out
+}
+
+/// 한 스레드의 메일들(오래된 것부터)로 목록의 한 줄을 만든다. `focus` 는 줄이 보여 줄 메일의 자리.
+pub fn thread_of(mails: &[&Mail], focus: usize, category: Category) -> Option<Thread> {
+    let shown = mails.get(focus)?;
+    let received = || mails.iter().filter(|m| !m.sent);
+    let place = [
+        Place::Inbox,
+        Place::Folder,
+        Place::Archive,
+        Place::Spam,
+        Place::Trash,
+    ]
+    .into_iter()
+    .find(|p| received().any(|m| m.place == *p))
+    .unwrap_or(Place::Gone);
     Some(Thread {
-        id: last.id.clone(),
-        ids: full.iter().map(|m| m.id.clone()).collect(),
-        account: last.account.clone(),
-        title: full.iter().find_map(|m| m.title.clone()),
-        snippet: last
+        id: shown.id.clone(),
+        ids: mails.iter().map(|m| m.id.clone()).collect(),
+        account: shown.account.clone(),
+        title: mails.iter().find_map(|m| m.title.clone()),
+        snippet: shown
             .body
             .as_deref()
             .map(|b| clip_line(b, SNIPPET_MAX))
             .filter(|s| !s.is_empty()),
-        at: last.at,
-        people: people(&full),
-        files,
-        last: shown
-            .iter()
-            .rev()
-            .find(|m| !m.sent)
-            .map_or(&last.id, |m| &m.id)
-            .clone(),
-        unread: shown
-            .iter()
-            .filter(|m| m.unread())
+        at: shown.at,
+        people: people(mails),
+        to: shown.to.clone(),
+        files: each_once(mails.iter().flat_map(|m| &m.files)),
+        last: received().next_back().unwrap_or(shown).id.clone(),
+        unread: received()
+            .filter(|m| !m.seen && m.place != Place::Trash)
             .map(|m| m.id.clone())
             .collect(),
-        flagged: shown.iter().any(|m| m.flagged),
+        flagged: mails.iter().any(|m| m.flagged),
         place,
-        category: category_of(t),
+        folder: received()
+            .find(|m| m.place == place)
+            .and_then(|m| m.folder.clone()),
+        labels: each_once(received().flat_map(|m| &m.labels)),
+        category,
+        snoozed_until: None,
+        returned_at: None,
     })
+}
+
+/// 줄이 보여 줄 메일의 자리.
+fn focus(t: &[&Light], b: MailBox) -> usize {
+    let last = t.len().saturating_sub(1);
+    match b {
+        MailBox::Sent => t.iter().rposition(|m| m.mine).unwrap_or(last),
+        _ => last,
+    }
 }
 
 /// 최근 순 스레드와, 더 있는지.
 pub async fn threads(store: &Store, q: ThreadQuery) -> AppResult<(Vec<Thread>, bool)> {
     store
         .read(move |c| {
-            let all = group(lights(c, q.q.as_deref(), q.account.as_deref())?);
-            let trash = q.mailbox == MailBox::Trash;
-            let last = |t: &[Light]| {
-                let of = |m: &&Light| (m.place == Place::Trash) == trash;
-                t.iter().filter(of).map(|m| m.at).max()
+            let (b, now) = (q.mailbox, Utc::now());
+            let all = group(lights(c, &q)?);
+            let returned = |t: &[Light]| {
+                let m = newest_received(t).filter(|_| b == MailBox::Inbox)?;
+                m.returned_at.or(m.snoozed_until)
             };
-            let mut hits: Vec<Vec<Light>> = all.into_values().filter(|t| wanted(t, &q)).collect();
-            hits.sort_by(|a, b| (last(b), &b[0].id).cmp(&(last(a), &a[0].id)));
+            let shown = |t: &[Light]| -> Vec<Light> {
+                t.iter().filter(|m| b.shows(m.place)).cloned().collect()
+            };
+            // 다시 알릴 것은 이른 것부터, 나머지는 최근 것부터.
+            let order = |t: &[Light]| {
+                if b == MailBox::Snoozed {
+                    return snoozed(t, now).map_or(0, |at| -at.timestamp_millis());
+                }
+                let of = shown(t);
+                let at = of
+                    .get(focus(&of.iter().collect::<Vec<_>>(), b))
+                    .map(|m| m.at);
+                at.max(returned(t)).map_or(0, |at| at.timestamp_millis())
+            };
+            let mut hits: Vec<(i64, Vec<Light>)> = all
+                .into_values()
+                .filter(|t| wanted(t, &q, now))
+                .map(|t| (order(&t), t))
+                .collect();
+            hits.sort_by(|(a, t), (b, u)| (b, &u[0].id).cmp(&(a, &t[0].id)));
             let more = hits.len() > q.limit;
-            let hits: Vec<Vec<Light>> = hits.into_iter().take(q.limit).collect();
-            let ids: Vec<String> = hits.iter().flatten().map(|m| m.id.clone()).collect();
+            let hits: Vec<(i64, Vec<Light>)> = hits.into_iter().take(q.limit).collect();
+            let ids: Vec<String> = hits
+                .iter()
+                .flat_map(|(_, t)| t)
+                .map(|m| m.id.clone())
+                .collect();
             let mails = mails_in(c, &ids)?;
-            let rows = hits.iter().filter_map(|t| row(t, &mails, trash)).collect();
-            Ok((rows, more))
+            let row = |(_, t): &(i64, Vec<Light>)| {
+                let of = shown(t);
+                let full: Vec<&Mail> = of.iter().filter_map(|m| mails.get(&m.id)).collect();
+                let at = focus(&of.iter().collect::<Vec<_>>(), b);
+                Some(Thread {
+                    snoozed_until: snoozed(t, now),
+                    returned_at: returned(t),
+                    ..thread_of(&full, at, category_of(t))?
+                })
+            };
+            Ok((hits.iter().filter_map(row).collect(), more))
         })
         .await
 }
@@ -417,9 +546,11 @@ pub async fn threads(store: &Store, q: ThreadQuery) -> AppResult<(Vec<Thread>, b
 pub async fn unread(store: &Store) -> AppResult<Vec<Unread>> {
     store
         .read(|c| {
+            let now = Utc::now();
             let mut n: BTreeMap<(String, Category), usize> = BTreeMap::new();
-            for t in group(lights(c, None, None)?).into_values() {
-                if in_box(&t, MailBox::Inbox) && t.iter().any(Light::unread) {
+            for t in group(lights(c, &ThreadQuery::default())?).into_values() {
+                let unread = |m: &Light| m.unread() && !m.place.hidden();
+                if in_box(&t, MailBox::Inbox, now) && t.iter().any(unread) {
                     *n.entry((t[0].account.clone(), category_of(&t)))
                         .or_default() += 1;
                 }
@@ -447,314 +578,17 @@ pub async fn thread(store: &Store, id: &str) -> AppResult<Vec<Mail>> {
                 |r| r.get(0),
             )?;
             let account = account.ok_or_else(|| AppError::not_found(format!("mail {id}")))?;
-            let all = group(lights(c, None, account.as_deref())?);
-            let t = all.into_values().find(|t| t.iter().any(|m| m.id == id));
-            let t = t.ok_or_else(|| AppError::not_found(format!("mail {id}")))?;
-            let ids: Vec<String> = t.iter().map(|m| m.id.clone()).collect();
+            let of = ThreadQuery {
+                account,
+                ..Default::default()
+            };
+            let rows = lights(c, &of)?;
+            let key = rows.iter().find(|m| m.id == id).map(|m| m.thread.clone());
+            let key = key.ok_or_else(|| AppError::not_found(format!("mail {id}")))?;
+            let rows = rows.into_iter().filter(|m| m.thread == key).collect();
+            let ids: Vec<String> = group(rows).into_values().flatten().map(|m| m.id).collect();
             let mut mails = mails_in(c, &ids)?;
             Ok(ids.iter().filter_map(|i| mails.remove(i)).collect())
-        })
-        .await
-}
-
-/// 서버의 Message-ID 와 번호. 수집할 때 `meta` 의 글은 비밀값이 가려질 수 있어 IMAP 메일은 `source_id` 를 쓴다.
-/// Message-ID 가 없는 메일의 `source_id` 는 `호스트/계정/UIDVALIDITY/UID` 다.
-fn on_server(r: &Row<'_>) -> rusqlite::Result<(Option<String>, Option<Uids>)> {
-    let message_id: Option<String> = r.get("message_id")?;
-    let source_id: String = r.get("source_id")?;
-    let mut uids: Vec<u32> = r
-        .get::<_, Option<String>>("uids")?
-        .and_then(|u| serde_json::from_str(&u).ok())
-        .unwrap_or_default();
-    uids.sort_unstable();
-    let held = r
-        .get::<_, Option<u32>>("uid_validity")?
-        .filter(|_| !uids.is_empty())
-        .map(|v| (v, uids));
-    if r.get::<_, String>("source")? != "imap" {
-        return Ok((message_id, held));
-    }
-    if message_id.is_some() {
-        return Ok((Some(source_id), held));
-    }
-    let mut tail = source_id.rsplit('/').map(|p| p.parse::<u32>().ok());
-    let named = match (tail.next(), tail.next()) {
-        (Some(Some(u)), Some(Some(v))) => Some((v, vec![u])),
-        _ => None,
-    };
-    Ok((None, held.or(named)))
-}
-
-/// 다른 계정이 매긴 번호는 빼고 읽는다.
-const SERVER_COLS: &str =
-    "i.source, i.source_id, json_extract(i.meta, '$.message_id') AS message_id,
-    CASE WHEN s.account = i.account THEN s.uids END AS uids, s.uid_validity";
-
-pub async fn held(store: &Store, ids: &[String]) -> AppResult<Vec<Held>> {
-    let ids = ids.to_vec();
-    store
-        .read(move |c| {
-            let sql = format!(
-                "SELECT i.id, COALESCE(i.account, '') AS account, {SERVER_COLS},
-                   json_extract(i.meta, '$.sent') IS NOT NULL AS sent, COALESCE(s.place, 'inbox') AS place
-                 FROM items i LEFT JOIN mail_state s ON s.item_id = i.id
-                 WHERE i.kind = 'mail' AND i.invalid_at IS NULL AND i.id IN (SELECT value FROM json_each(?1))"
-            );
-            all(c, &sql, params![Json(&ids)], |r| {
-                let (message_id, uids) = on_server(r)?;
-                Ok(Held {
-                    id: r.get("id")?,
-                    source: r.get("source")?,
-                    account: r.get("account")?,
-                    uids,
-                    message_id,
-                    place: Place::parse(&r.get::<_, String>("place")?),
-                    sent: r.get("sent")?,
-                })
-            })
-        })
-        .await
-}
-
-/// 바꿀 것만 채운다.
-#[derive(Debug, Clone, Default)]
-pub struct Set {
-    pub seen: Option<bool>,
-    pub flagged: Option<bool>,
-    /// 옮긴 곳과 거기서 받은 번호. 번호를 모르면 다음에는 Message-ID 로 찾는다.
-    pub place: Option<(Place, Option<Uids>)>,
-}
-
-pub async fn set(store: &Store, changes: Vec<(String, Set)>) -> AppResult<()> {
-    store
-        .write(move |tx| {
-            for (id, s) in &changes {
-                let place = s.place.as_ref().map(|(p, _)| p.as_str());
-                let uids = s.place.as_ref().and_then(|(_, u)| u.as_ref());
-                exec(
-                    tx,
-                    "INSERT INTO mail_state (item_id, account, uid_validity, uids, seen, flagged, place, updated_at)
-                       VALUES (?1, (SELECT account FROM items WHERE id = ?1), ?5, ?6,
-                               COALESCE(?2, 1), COALESCE(?3, 0), COALESCE(?4, 'inbox'), ?7)
-                     ON CONFLICT (item_id) DO UPDATE SET
-                       seen = COALESCE(?2, seen), flagged = COALESCE(?3, flagged), place = COALESCE(?4, place),
-                       account = CASE WHEN ?4 IS NULL THEN account ELSE excluded.account END,
-                       uid_validity = CASE WHEN ?4 IS NULL THEN uid_validity ELSE ?5 END,
-                       uids = CASE WHEN ?4 IS NULL THEN uids ELSE ?6 END,
-                       updated_at = ?7",
-                    params![
-                        id,
-                        s.seen,
-                        s.flagged,
-                        place,
-                        uids.map(|(v, _)| v),
-                        Json(uids.map_or(&[][..], |(_, u)| u)),
-                        Ms::now()
-                    ],
-                )?;
-            }
-            Ok(())
-        })
-        .await
-}
-
-/// 수집할 때 표시를 함께 받는 연결(Gmail · Outlook)의 읽음 · 별표. 지난번에 받은 값과 달라진 것만 따른다.
-pub async fn start(store: &Store, id: &str, seen: bool, flagged: bool) -> AppResult<()> {
-    let id = id.to_string();
-    store
-        .write(move |tx| {
-            exec(
-                tx,
-                "INSERT INTO mail_state (item_id, seen, flagged, server_seen, server_flagged, updated_at)
-                   VALUES (?1, ?2, ?3, ?2, ?3, ?4)
-                 ON CONFLICT (item_id) DO UPDATE SET
-                   seen = CASE WHEN server_seen IS ?2 THEN seen ELSE ?2 END,
-                   flagged = CASE WHEN server_flagged IS ?3 THEN flagged ELSE ?3 END,
-                   server_seen = ?2, server_flagged = ?3, updated_at = ?4
-                 WHERE server_seen IS NOT ?2 OR server_flagged IS NOT ?3",
-                params![id, seen, flagged, Ms::now()],
-            )?;
-            Ok(())
-        })
-        .await
-}
-
-/// 받은편지함의 그 번호가 이미 가진 메일인지. 되돌려 새 번호를 받은 메일을 새 메일로 세지 않게 한다.
-pub async fn has_number(
-    store: &Store,
-    account: &str,
-    uid_validity: u32,
-    uid: u32,
-) -> AppResult<bool> {
-    let account = account.to_string();
-    store
-        .read(move |c| {
-            scalar(
-                c,
-                "SELECT EXISTS (
-                   SELECT 1 FROM mail_state s JOIN items i ON i.id = s.item_id, json_each(s.uids) u
-                   WHERE s.account = ?1 AND s.uid_validity = ?2 AND s.place = 'inbox'
-                     AND u.value = ?3 AND i.invalid_at IS NULL)",
-                params![account, uid_validity, uid],
-            )
-        })
-        .await
-}
-
-pub async fn known(store: &Store, account: &str) -> AppResult<Known> {
-    let account = account.to_string();
-    store
-        .read(move |c| {
-            let oldest: Option<Ms> = first(
-                c,
-                "SELECT MIN(COALESCE(created_at, inserted_at)) FROM items
-                 WHERE kind = 'mail' AND account = ?1 AND invalid_at IS NULL AND json_extract(meta, '$.sent') IS NULL",
-                [&account],
-                |r| r.get(0),
-            )?
-            .flatten();
-            let rows: Vec<(u32, u32)> = all(
-                c,
-                "SELECT s.uid_validity, u.value FROM mail_state s JOIN items i ON i.id = s.item_id, json_each(s.uids) u
-                 WHERE i.account = ?1 AND s.account = ?1 AND i.invalid_at IS NULL AND s.place = 'inbox'
-                   AND s.uid_validity IS NOT NULL ORDER BY s.updated_at DESC",
-                [&account],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )?;
-            // 표시를 맞춘 적 없는 메일이 더 앞쪽에 있으면(다른 컴퓨터에서 가져온 자료) 처음부터 다시 본다.
-            let behind: bool = scalar(
-                c,
-                "SELECT EXISTS (
-                   SELECT 1 FROM items i LEFT JOIN mail_state s ON s.item_id = i.id
-                   WHERE i.kind = 'mail' AND i.account = ?1 AND i.invalid_at IS NULL AND s.item_id IS NULL
-                     AND json_extract(i.meta, '$.sent') IS NULL AND COALESCE(i.created_at, i.inserted_at) BETWEEN ?2 AND (
-                       SELECT MIN(COALESCE(o.created_at, o.inserted_at)) FROM items o JOIN mail_state t ON t.item_id = o.id
-                       WHERE o.kind = 'mail' AND o.account = ?1 AND t.account = ?1 AND t.place = 'inbox' AND t.uids <> '[]'))",
-                params![account, Ms(Utc::now() - LOOK_BACK)],
-            )?;
-            let uid_validity = rows.first().map(|(v, _)| *v).filter(|_| !behind);
-            let uids: HashSet<u32> = rows
-                .iter()
-                .filter(|(v, _)| Some(*v) == uid_validity)
-                .map(|(_, u)| *u)
-                .collect();
-            Ok(Known {
-                uid_validity,
-                first_uid: uids.iter().min().copied().unwrap_or(0),
-                uids,
-                since: oldest.map(|o| (o.0 - DATE_SLACK).max(Utc::now() - LOOK_BACK)),
-            })
-        })
-        .await
-}
-
-/// 받은편지함에 지금 있는 메일(`first_uid` 부터)에 맞춘다. 없어진 메일은 `gone`.
-/// `started` 뒤에 고친 메일은 건드리지 않는다. 바뀐 메일 수를 돌려준다.
-pub async fn apply(
-    store: &Store,
-    account: &str,
-    uid_validity: u32,
-    first_uid: u32,
-    since: Option<DateTime<Utc>>,
-    marks: Vec<Mark>,
-    started: DateTime<Utc>,
-) -> AppResult<usize> {
-    struct Have {
-        id: String,
-        message_id: Option<String>,
-        uids: Option<Uids>,
-        state: Option<(bool, bool, Place)>,
-        old: bool,
-    }
-    let account = account.to_string();
-    store
-        .write(move |tx| {
-            let sql = format!(
-                "SELECT i.id, {SERVER_COLS}, COALESCE(i.created_at, i.inserted_at) AS at,
-                   s.seen, s.flagged, s.place
-                 FROM items i LEFT JOIN mail_state s ON s.item_id = i.id
-                 WHERE i.kind = 'mail' AND i.account = ?1 AND i.invalid_at IS NULL
-                   AND json_extract(i.meta, '$.sent') IS NULL
-                   AND i.inserted_at <= ?2 AND (s.updated_at IS NULL OR s.updated_at <= ?2)"
-            );
-            let have = all(tx, &sql, params![account, Ms(started)], |r| {
-                let (message_id, uids) = on_server(r)?;
-                let state = match r.get::<_, Option<String>>("place")? {
-                    Some(p) => Some((r.get("seen")?, r.get("flagged")?, Place::parse(&p))),
-                    None => None,
-                };
-                Ok(Have {
-                    id: r.get("id")?,
-                    message_id,
-                    // 다른 폴더의 번호는 받은편지함의 번호와 견줄 수 없다.
-                    uids: uids.filter(|_| state.is_none_or(|(.., p)| p == Place::Inbox)),
-                    state,
-                    old: since.is_some_and(|s| r.time("at").is_ok_and(|at| at < s)),
-                })
-            })?;
-            let by_uid: HashMap<u32, &Mark> = marks.iter().map(|m| (m.uid, m)).collect();
-            let mut by_id: HashMap<&str, Vec<&Mark>> = HashMap::new();
-            for m in &marks {
-                if let Some(id) = m.message_id.as_deref() {
-                    by_id.entry(id).or_default().push(m);
-                }
-            }
-            let mut changed = 0;
-            for h in have {
-                let own = match h.uids {
-                    Some((v, uids)) if v == uid_validity => uids,
-                    _ => vec![],
-                };
-                let named = h.message_id.as_deref().and_then(|m| by_id.get(m));
-                // 같은 메일이 두 통이면 모두 읽어야 읽은 것이고, 하나라도 별표가 있으면 별표다.
-                let hits: BTreeMap<u32, &Mark> = own
-                    .iter()
-                    .filter_map(|u| by_uid.get(u))
-                    .chain(named.into_iter().flatten())
-                    .map(|m| (m.uid, *m))
-                    .collect();
-                let next = match h.state {
-                    _ if !hits.is_empty() => (
-                        hits.values().all(|m| m.seen),
-                        hits.values().any(|m| m.flagged),
-                        Place::Inbox,
-                    ),
-                    // 받은편지함에 있던 메일이 읽은 범위 안에서 사라졌다.
-                    Some((seen, flagged, Place::Inbox))
-                        if match own.is_empty() {
-                            true => !h.old,
-                            false => own.iter().all(|u| *u >= first_uid),
-                        } =>
-                    {
-                        (seen, flagged, Place::Gone)
-                    }
-                    None if !h.old => (true, false, Place::Gone),
-                    _ => continue,
-                };
-                let uids: Vec<u32> = hits.into_keys().collect();
-                if h.state == Some(next) && uids == own {
-                    continue;
-                }
-                changed += usize::from(h.state != Some(next));
-                exec(
-                    tx,
-                    "INSERT INTO mail_state (item_id, account, uid_validity, uids, seen, flagged, place, updated_at)
-                       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-                     ON CONFLICT (item_id) DO UPDATE SET account = ?2, uid_validity = ?3, uids = ?4, seen = ?5,
-                       flagged = ?6, place = ?7, updated_at = ?8",
-                    params![
-                        h.id,
-                        account,
-                        (!uids.is_empty()).then_some(uid_validity),
-                        Json(&uids),
-                        next.0,
-                        next.1,
-                        next.2.as_str(),
-                        Ms::now()
-                    ],
-                )?;
-            }
-            Ok(changed)
         })
         .await
 }

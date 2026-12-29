@@ -27,10 +27,12 @@ import { tKey, useT } from '../../i18n'
 import { CopyButton } from '../../parts/code-line'
 import { failureOf, LoginFailed, loginOf, LoginStarting, LoginWaiting, useStarting, useWaiting } from '../../parts/login-wait'
 import { act, useLatest } from '../../shell/data'
+import { MAIL_PROFILES, type Route } from '../../shell/nav'
 import { CliMcpSection } from './CliMcp'
 import { useConnectFlow } from './connect-flow'
 import { inBrowser, NameFields, StartCheck, type Way, waysOf, WRITE_CAPS, writeLabel } from './ConnectDialog'
 import { isLocalApp, LocalFix, localHint, LocalLines, LocalService, readsOnly } from './LocalApps'
+import { MailProfiles } from './MailProfiles'
 import { SettingsBlock, SettingsPage, SettingsRow, SettingsSection } from './parts'
 import { AccountLabel, TaskMcpSection } from './TaskMcp'
 
@@ -40,7 +42,7 @@ const CUSTOM = 'custom'
 /** 따로 한 줄로 보이는 메일 서비스 수. 나머지는 「다른 메일」에서 고른다 */
 const MAIL_ROWS = 5
 
-export function ConnectionsPage() {
+export function ConnectionsPage({ route }: { route?: Route }) {
   const t = useT()
   const catalog = useLatest('accounts.catalog', {}, { scopes: ['accounts'] })
   const list = useLatest('accounts.list', {}, { scopes: ['accounts'] })
@@ -214,6 +216,7 @@ export function ConnectionsPage() {
           ) : null}
         </SettingsSection>
       ) : null}
+      {catalog.data && list.data && tasks.data ? <MailProfiles focus={route?.doc === MAIL_PROFILES.doc} /> : null}
       {calendars.length > 0 ? <SettingsSection title={t('settings.connections.calendar')}>{calendars.map(row)}</SettingsSection> : null}
       {messengers.length > 0 ? (
         <SettingsSection title={t('settings.connections.messenger')}>

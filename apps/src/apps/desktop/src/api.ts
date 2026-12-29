@@ -281,16 +281,21 @@ interface Methods {
   'mail.discard': [{ id: string }, Ok]
   'mail.mark_sent': [{ id: string }, Ok]
   'mail.boxes': [{}, { items: T.MailInbox[]; unread: T.MailUnread[] }]
-  'mail.threads': [T.MailThreadQuery, { items: T.MailThread[]; more: boolean }]
-  /** 그 메일이 든 대화, 오래된 것부터 */
-  'mail.thread': [{ id: string }, { items: T.MailMessage[] }]
+  /** 스팸함과 폴더는 메일 서버에서 읽는다. `failed` 는 읽지 못한 연결의 이름 */
+  'mail.threads': [T.MailThreadQuery, { items: T.MailThread[]; more: boolean; failed: string[] }]
+  /** 그 메일이 든 대화, 오래된 것부터. 스팸함이나 폴더에서 열었으면 그 메일함을 함께 준다 */
+  'mail.thread': [{ id: string } & Pick<T.MailThreadQuery, 'box' | 'account' | 'folder'>, { items: T.MailMessage[] }]
+  /** 스팸함 · 폴더에서 본 메일(`@…`)을 앱에 들이고 그 id 를 준다. 답장하거나 할 일로 만들기 전에 부른다 */
+  'mail.keep': [{ id: string }, { id: string }]
+  /** 폴더(Gmail 은 라벨)를 만든다 */
+  'mail.folder_add': [{ account: string; name: string }, { name: string }]
   /** 메일 서버에 있는 원문. `full` 이 거짓이면 받을 수 없어 모아 둔 글만 있다 */
   'mail.open': [{ id: string }, T.MailOpened]
   'mail.file': [{ id: string; index: number }, { name: string; mime: string; data: string }]
   'mail.save_file': [{ id: string; index: number }, { path: string; name: string }]
   /** 본문의 그림 주소 → `data:` 주소. 받지 못한 것은 빠진다 */
   'mail.images': [{ urls: string[] }, { items: Record<string, string> }]
-  'mail.mark': [T.MailMark, { was: T.MailWas[] }]
+  'mail.mark': [T.MailMark, T.MailDone]
   /** 지금 메일을 받는다. 받지 못한 연결의 이름이 온다 */
   'mail.refresh': [{}, { failed: string[] }]
   'outputs.cancel': [{ id: string }, unknown]

@@ -37,6 +37,7 @@ pub struct Config {
     /// 알림 종류마다 앱 알림 · OS 알림, 방해 금지 시간
     pub notifications: NotificationSettings,
     pub assistant: AssistantSettings,
+    pub mail: MailSettings,
     pub remote: RemoteSettings,
     pub runs: RunSettings,
     #[serde(flatten)]
@@ -376,6 +377,22 @@ impl Default for CommunitySettings {
 pub struct RemoteSettings {
     /// 꺼져 있으면 tting 으로 연결을 열지 않는다.
     pub enabled: bool,
+}
+
+/// `mail:` 섹션
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MailSettings {
+    pub profiles: Vec<MailProfile>,
+}
+
+/// 메일 화면에서 함께 보는 계정 묶음.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MailProfile {
+    pub name: String,
+    /// 메일을 받는 계정의 키
+    pub accounts: Vec<String>,
 }
 
 /// AI 비서: Ctrl 을 두 번 눌러 부르는 비서.

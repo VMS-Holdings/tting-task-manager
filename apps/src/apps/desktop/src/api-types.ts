@@ -1495,11 +1495,11 @@ export interface ReceivedMail {
   meta: { from?: MailAddr | null; to?: MailAddr[]; cc?: MailAddr[] }
 }
 
-/** 메일이 있는 곳. `gone` 은 다른 메일 앱이 옮긴 것이라 어디 있는지 모른다 */
-export type MailPlace = 'inbox' | 'archive' | 'trash' | 'gone'
+/** 메일이 있는 곳. `folder` 는 사용자가 만든 폴더, `gone` 은 메일 서버에서 찾지 못한 것 */
+export type MailPlace = 'inbox' | 'archive' | 'folder' | 'spam' | 'trash' | 'gone'
 /** 받은편지함의 나눔: 사람이 보낸 메일 · 구독 소식 · 자동 알림 */
 export type MailCategory = 'people' | 'news' | 'notices'
-export type MailBoxId = 'inbox' | 'starred' | 'all' | 'trash'
+export type MailBoxId = 'inbox' | 'starred' | 'snoozed' | 'sent' | 'all' | 'spam' | 'trash' | 'folder'
 
 /** 메일을 받는 연결 하나 */
 export interface MailInbox {
@@ -1510,6 +1510,18 @@ export interface MailInbox {
   provider: string | null
   /** 보관 · 휴지통을 쓸 수 있다 */
   can_move: boolean
+  /** 폴더가 라벨이다 (Gmail). 메일 하나에 여럿을 붙인다 */
+  labels: boolean
+  folders: MailFolder[]
+}
+
+/** 메일 서버에 사용자가 만든 폴더나 라벨 */
+export interface MailFolder {
+  /** 서버에서 부르는 이름 (`고객/2026`) */
+  name: string
+  /** 이름의 마지막 마디 */
+  title: string
+  depth: number
 }
 
 export interface MailUnread {
@@ -1521,6 +1533,10 @@ export interface MailUnread {
 export interface MailThreadQuery {
   box?: MailBoxId
   account?: string
+  /** 이 계정들만 (프로필) */
+  accounts?: string[]
+  /** `box` 가 `folder` 일 때 그 폴더나 라벨의 이름. `account` 도 있어야 한다 */
+  folder?: string
   category?: MailCategory
   q?: string
   unread?: boolean
@@ -1532,7 +1548,7 @@ export interface MailThreadQuery {
 
 /** 목록의 한 줄: 주고받은 메일 묶음 */
 export interface MailThread {
-  /** 가장 최근 메일 */
+  /** 이 줄이 보이는 메일: 가장 최근 것, 보낸 메일함에서는 내가 보낸 가장 최근 것 */
   id: string
   /** 오래된 것부터 */
   ids: string[]
@@ -1541,6 +1557,8 @@ export interface MailThread {
   snippet: string | null
   at: string
   people: { name: string | null; email: string; me: boolean; unread: boolean }[]
+  /** 이 줄이 보이는 메일을 받는 사람 */
+  to: MailAddr[]
   files: string[]
   /** 가장 최근에 받은 메일 */
   last: string
@@ -1548,7 +1566,13 @@ export interface MailThread {
   unread: string[]
   flagged: boolean
   place: MailPlace
+  folder: string | null
+  labels: string[]
   category: MailCategory
+  /** 받은편지함에서 빼 두었다가 이때 다시 알린다 */
+  snoozed_until: string | null
+  /** 다시 알린 때 */
+  returned_at: string | null
 }
 
 export interface MailMessage {
@@ -1562,13 +1586,17 @@ export interface MailMessage {
   from: MailAddr | null
   to: MailAddr[]
   cc: MailAddr[]
+  bcc: MailAddr[]
   files: string[]
   automated: boolean
-  /** 이 앱에서 보냈다 */
+  /** 내가 보냈다 */
   sent: boolean
   seen: boolean
   flagged: boolean
   place: MailPlace
+  folder: string | null
+  labels: string[]
+  snoozed_until: string | null
 }
 
 export interface MailFile {
@@ -1590,12 +1618,31 @@ export interface MailMark {
   seen?: boolean
   flagged?: boolean
   place?: Exclude<MailPlace, 'gone'>
+  /** `place` 가 `folder` 일 때 그 폴더의 이름 */
+  folder?: string
+  label?: { name: string; on: boolean }
+  /** 다시 알릴 때. `null` 이면 다시 알림을 끈다 */
+  snooze?: string | null
 }
 
 /** 옮긴 메일들이 있던 곳. 되돌릴 때 이것만 되돌린다 */
 export interface MailWas {
   place: Exclude<MailPlace, 'gone'>
+  folder?: string
+  snooze?: string
   ids: string[]
+}
+
+export interface MailDone {
+  was: MailWas[]
+  /** 라벨이 실제로 바뀐 메일 */
+  labeled: string[]
+}
+
+/** 계정 묶음. `accounts` 는 받는 계정의 키 (`MailInbox.key`) */
+export interface MailProfile {
+  name: string
+  accounts: string[]
 }
 
 export interface SetupStep {
@@ -2042,6 +2089,8 @@ export interface SettingsView {
   notifications: NotificationSettings
   /** 지식을 뽑지 않을 이슈의 낱말 · 이미 저장된 지식도 엔티티에 잇기 */
   knowledge: { skip_issues: string[]; link_existing: boolean }
+  /** 메일 계정 묶음 */
+  mail: { profiles: MailProfile[] }
   /** 뜻으로 찾기를 앱 안의 모델로 한다 */
   embeddings: { local: boolean }
   /** 사용 정보 공개. 아직 고르지 않았으면 null */

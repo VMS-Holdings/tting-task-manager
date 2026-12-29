@@ -8110,6 +8110,7 @@ dependencies = [
  "serde",
  "tokio",
  "tokio-rustls",
+ "tracing",
  "tting-task-manager-base",
  "webpki-roots 1.0.12",
 ]

@@ -1,6 +1,7 @@
 // 메일 읽기: 단추 줄 · 제목 · 주고받은 메일. 지난 메일은 한 줄로 접고, 안 읽은 것과 마지막 것을 편다.
 import {
   Avatar,
+  Button,
   cn,
   EmptyState,
   ErrorLine,
@@ -22,7 +23,9 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   CircleEllipsis,
+  Clock,
   ExternalLink,
+  FolderInput,
   Forward,
   Inbox,
   ListPlus,
@@ -30,31 +33,39 @@ import {
   Mail as MailIcon,
   MailOpen,
   Mails,
+  OctagonAlert,
   Reply,
   ReplyAll,
   Star,
+  Tag,
   Trash2,
   X,
 } from 'lucide-react'
 import * as React from 'react'
 import { openUrl, revealPath } from '../../api'
-import type { MailMessage, MailOpened, MailRow } from '../../api-types'
+import type { MailInbox, MailMessage, MailOpened, MailRow } from '../../api-types'
 import { useT } from '../../i18n'
 import { fileKind, fileSize } from '../../parts/files'
 import { TaskRow } from '../../parts/task'
 import { act, useLatest } from '../../shell/data'
 import { go, taskRoute } from '../../shell/nav'
 import { addressLine, people } from './address'
+import { folderTitle } from './Boxes'
 import type { Answer } from './Composer'
+import { SnoozeItems } from './Filing'
 import { MailBody, TextBody } from './MailBody'
-import { mailTime } from './model'
+import { mailTime, snoozedUntil } from './model'
+import { LabelChip } from './ThreadList'
 import { useOpened } from './use-mail'
 
 /** 단추 줄과 글쇠와 메뉴가 같이 쓰는 일 */
 export interface Does {
   archive: () => void
   inbox: () => void
+  spam: () => void
   trash: () => void
+  /** `null` 이면 다시 알림을 끈다 */
+  snooze: (at: string | null) => void
   read: () => void
   star: () => void
 }
@@ -63,20 +74,44 @@ export interface Now {
   place: MailMessage['place']
   unread: boolean
   flagged: boolean
+  /** 받은 메일이 있다. 보낸 메일만 있으면 옮길 것이 없다 */
+  received: boolean
+  /** 다시 알릴 때 */
+  snoozed: string | null
 }
 export type AnswerHow = Answer['how']
 
-/** 고른 메일(여럿일 수 있다)에 하는 일의 단추. `now` 가 없으면 눌리지 않는다 */
-export function MailActions({ now, does, onAnswer, onToTask, onBack }: { now: Now | null; does: Does; onAnswer?: (how: AnswerHow) => void; onToTask?: () => void; onBack?: () => void }) {
+interface ActionProps {
+  now: Now | null
+  does: Does
+  /** 라벨을 붙이거나 폴더로 옮긴다. `open` 이 없으면 고른 메일의 계정이 여럿이거나 폴더를 쓸 수 없다 */
+  filing: { labels: boolean; open?: () => void }
+  snooze: { open: boolean; setOpen: (o: boolean) => void; onCustom: () => void }
+  onAnswer?: (how: AnswerHow) => void
+  onToTask?: () => void
+  onBack?: () => void
+}
+
+/** 고른 메일(여럿일 수 있다)에 하는 일의 단추. `now` 가 없으면 눌리지 않는다. 칸이 좁으면 몇 개는 「더보기」에 있다 */
+export function MailActions({ now, does, filing, snooze, onAnswer, onToTask, onBack }: ActionProps) {
   const t = useT()
-  const button = (label: string, Icon: LucideIcon, onClick?: () => void, more?: { icon?: string; testid?: string }) => (
-    <IconButton label={label} disabled={!now || !onClick} onClick={onClick} data-testid={more?.testid}>
+  const button = (label: string, Icon: LucideIcon, onClick?: () => void, more?: { icon?: string; testid?: string; wide?: boolean }) => (
+    <IconButton label={label} disabled={!now || !onClick} onClick={onClick} data-testid={more?.testid} className={cn(more?.wide && 'hidden @md:inline-flex')}>
       <Icon className={more?.icon} />
     </IconButton>
   )
+  const moves = !now || now.received
+  const inInbox = !now || now.place === 'inbox' || !now.received
+  /** 좁으면 메뉴로 가는 것 */
+  const extra: { label: string; icon: LucideIcon; run?: () => void; testid?: string }[] = [
+    ...(now?.place === 'spam' ? [] : [{ label: t('mail.to_spam'), icon: OctagonAlert, run: moves ? does.spam : undefined }]),
+    { label: t(filing.labels ? 'mail.label_as' : 'mail.move_to_folder'), icon: filing.labels ? Tag : FolderInput, run: moves ? filing.open : undefined },
+    { label: now?.unread ? t('mail.mark_read') : t('mail.mark_unread'), icon: now?.unread ? MailOpen : MailIcon, run: moves ? does.read : undefined },
+    { label: t('tasks.to_task'), icon: ListPlus, run: onToTask, testid: 'mail-to-task' },
+  ]
   return (
     <PaneHead
-      className="border-transparent bg-panel px-3"
+      className="@container border-transparent bg-panel px-3"
       leading={
         <div className="flex items-center gap-0.5">
           {onBack ? (
@@ -84,11 +119,37 @@ export function MailActions({ now, does, onAnswer, onToTask, onBack }: { now: No
               <ArrowLeft />
             </IconButton>
           ) : null}
-          {!now || now.place === 'inbox' ? button(t('mail.archive'), Archive, does.archive) : button(t('mail.to_inbox'), Inbox, does.inbox)}
-          {button(t('mail.to_trash'), Trash2, now?.place === 'trash' ? undefined : does.trash)}
-          {button(now?.unread ? t('mail.mark_read') : t('mail.mark_unread'), now?.unread ? MailOpen : MailIcon, does.read)}
+          {inInbox ? button(t('mail.archive'), Archive, moves ? does.archive : undefined) : button(t(now?.place === 'spam' ? 'mail.not_spam' : 'mail.to_inbox'), Inbox, does.inbox)}
+          {button(t('mail.to_trash'), Trash2, now?.place === 'trash' || !moves ? undefined : does.trash)}
+          <Menu open={snooze.open} onOpenChange={snooze.setOpen}>
+            <MenuTrigger asChild>
+              <IconButton label={t('mail.snooze')} disabled={!now?.received || now.place !== 'inbox'}>
+                <Clock className={cn(now?.snoozed && 'text-hue-blue')} />
+              </IconButton>
+            </MenuTrigger>
+            <MenuContent align="start">
+              <SnoozeItems until={now?.snoozed ?? null} onSnooze={does.snooze} onCustom={snooze.onCustom} />
+            </MenuContent>
+          </Menu>
           {button(now?.flagged ? t('mail.unstar') : t('mail.star'), Star, does.star, { icon: cn(now?.flagged && 'fill-current text-hue-yellow') })}
-          {button(t('tasks.to_task'), ListPlus, onToTask, { testid: 'mail-to-task' })}
+          {extra.map((x) => (
+            <React.Fragment key={x.label}>{button(x.label, x.icon, x.run, { testid: x.testid, wide: true })}</React.Fragment>
+          ))}
+          <Menu>
+            <MenuTrigger asChild>
+              <IconButton label={t('mail.more')} disabled={!now} className="@md:hidden">
+                <CircleEllipsis />
+              </IconButton>
+            </MenuTrigger>
+            <MenuContent align="start">
+              {extra.map(({ label, icon: Icon, run }) => (
+                <MenuItem key={label} disabled={!run} onSelect={run}>
+                  <Icon />
+                  {label}
+                </MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
         </div>
       }
       actions={
@@ -109,10 +170,16 @@ export function Nothing({ picked }: { picked: number }) {
 
 export interface ConversationProps {
   mails: MailMessage[]
+  /** 이 대화의 계정 */
+  inbox?: MailInbox
   active: boolean
   autoImages: boolean
-  onAutoImages: () => void
+  onAutoImages?: () => void
   onArchive: () => void
+  onUnlabel: (name: string) => void
+  onNotSpam: () => void
+  /** 다시 알림을 끈다 */
+  onWake: () => void
   onAnswer: (how: AnswerHow, mail: MailMessage) => void
   onToTask: (mail: MailMessage) => void
   onStar: (mail: MailMessage) => void
@@ -121,14 +188,19 @@ export interface ConversationProps {
 }
 
 /** 대화 하나. 다른 대화를 열면 새로 그린다(`key`) */
-export function Conversation({ mails, active, onArchive, ...p }: ConversationProps) {
+export function Conversation({ mails, inbox, active, onArchive, onUnlabel, onNotSpam, onWake, autoImages, onAutoImages, ...p }: ConversationProps) {
   const t = useT()
   const [open, setOpen] = React.useState<Record<string, boolean>>({})
   const fresh = mails.filter((m) => !(m.id in open))
   if (fresh.length) setOpen({ ...open, ...Object.fromEntries(fresh.map((m) => [m.id, m === mails.at(-1) || (!m.seen && !m.sent)])) })
   const all = mails.every((m) => open[m.id])
   const title = mails[0]?.title || t('mail.no_subject')
-  const inInbox = mails.some((m) => !m.sent && m.place === 'inbox')
+  const received = mails.filter((m) => !m.sent)
+  const spam = received.length > 0 && received.every((m) => m.place === 'spam')
+  const until = snoozedUntil(mails)
+  const inInbox = !until && received.some((m) => m.place === 'inbox')
+  const folders = [...new Set(received.flatMap((m) => (m.place === 'folder' && m.folder ? [m.folder] : [])))]
+  const labels = [...new Set(received.flatMap((m) => m.labels))]
   const top = React.useRef<HTMLDivElement>(null)
   // 긴 대화는 처음 펴진 메일부터 보인다
   React.useLayoutEffect(() => {
@@ -142,14 +214,22 @@ export function Conversation({ mails, active, onArchive, ...p }: ConversationPro
         <div className="flex items-start gap-3 pb-2">
           <h2 className="min-w-0 flex-1 text-title font-semibold break-words text-ink select-text">
             {title}
-            {inInbox ? (
-              <span className="ml-2 inline-flex items-center gap-0.5 rounded-sm bg-muted py-0.5 pr-0.5 pl-1.5 align-middle text-meta font-normal text-ink">
-                {t('mail.inbox')}
-                <button type="button" aria-label={t('mail.remove_from_inbox')} onClick={onArchive} className="tap-target inline-flex size-4 cursor-default items-center justify-center rounded-sm text-ink2 hover:bg-hover hover:text-ink">
-                  <X className="size-3" />
-                </button>
-              </span>
-            ) : null}
+            <span className="ml-2 inline-flex max-w-full flex-wrap items-center gap-1 align-middle">
+              {inInbox ? (
+                <span className="inline-flex items-center gap-0.5 rounded-sm bg-muted py-0.5 pr-0.5 pl-1.5 text-min font-normal text-ink">
+                  {t('mail.inbox')}
+                  <ChipX label={t('mail.remove_from_inbox')} onClick={onArchive} />
+                </span>
+              ) : null}
+              {folders.map((f) => (
+                <LabelChip key={f} name={f} title={folderTitle(inbox, f)} />
+              ))}
+              {labels.map((l) => (
+                <LabelChip key={l} name={l} title={folderTitle(inbox, l)}>
+                  <ChipX label={t('mail.label_off', { name: folderTitle(inbox, l) })} onClick={() => onUnlabel(l)} />
+                </LabelChip>
+              ))}
+            </span>
           </h2>
           {mails.length > 1 ? (
             <IconButton label={all ? t('mail.collapse_all') : t('mail.expand_all')} onClick={() => setOpen(Object.fromEntries(mails.map((m) => [m.id, !all || m === mails.at(-1)])))}>
@@ -157,13 +237,47 @@ export function Conversation({ mails, active, onArchive, ...p }: ConversationPro
             </IconButton>
           ) : null}
         </div>
+        {until ? <Banner icon={<Clock className="text-hue-blue" />} text={t('mail.snoozed_until', { at: mailTime(until) })} action={t('mail.snooze_off')} onAction={onWake} /> : null}
+        {spam ? <Banner icon={<OctagonAlert className="text-hue-yellow" />} text={t('mail.in_spam')} action={t('mail.not_spam')} onAction={onNotSpam} /> : null}
         <div className="flex flex-col divide-y divide-line">
           {mails.map((m) => (
-            <Letter key={m.id} mail={m} open={!!open[m.id]} only={mails.length === 1} active={active} onToggle={() => setOpen({ ...open, [m.id]: !open[m.id] })} {...p} />
+            <Letter
+              key={m.id}
+              mail={m}
+              open={!!open[m.id]}
+              only={mails.length === 1}
+              active={active}
+              autoImages={autoImages && m.place !== 'spam'}
+              onAutoImages={m.place === 'spam' ? undefined : onAutoImages}
+              onToggle={() => setOpen({ ...open, [m.id]: !open[m.id] })}
+              {...p}
+            />
           ))}
         </div>
       </article>
     </ScrollArea>
+  )
+}
+
+/** 제목 아래에 이 대화가 어디 있는지 알리고, 되돌리는 단추를 둔다 */
+function Banner({ icon, text, action, onAction }: { icon: React.ReactNode; text: string; action: string; onAction: () => void }) {
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-tertiary py-1 pr-1 pl-3 text-meta text-ink2 [&>svg]:size-4 [&>svg]:shrink-0">
+      {icon}
+      <span className="min-w-0 flex-1 basis-48">{text}</span>
+      <Button size="sm" variant="ghost" onClick={onAction}>
+        {action}
+      </Button>
+    </div>
+  )
+}
+
+/** 표를 떼는 단추 */
+function ChipX({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} onClick={onClick} className="tap-target inline-flex size-4 shrink-0 cursor-default items-center justify-center rounded-sm text-ink2 hover:bg-hover hover:text-ink">
+      <X className="size-3" />
+    </button>
   )
 }
 
@@ -178,10 +292,10 @@ function Letter({
   onStar,
   onUnread,
   ...p
-}: Omit<ConversationProps, 'mails' | 'onArchive'> & { mail: MailMessage; open: boolean; only: boolean; onToggle: () => void }) {
+}: Omit<ConversationProps, 'mails' | 'inbox' | 'onArchive' | 'onUnlabel' | 'onNotSpam' | 'onWake'> & { mail: MailMessage; open: boolean; only: boolean; onToggle: () => void }) {
   const t = useT()
   const [details, setDetails] = React.useState(false)
-  const { data: opened, failed } = useOpened(m.id, !open || m.sent)
+  const { data: opened, failed } = useOpened(m.id, !open)
   const from = m.from?.name || m.from?.email || ''
   const star = m.sent ? null : (
     <IconButton
@@ -281,7 +395,7 @@ function Letter({
           </div>
         </div>
       </div>
-      {details ? <Details rows={[['mail.from', m.from ? [m.from] : []], ['mail.to', m.to], ['mail.cc', m.cc]]} /> : null}
+      {details ? <Details rows={[['mail.from', m.from ? [m.from] : []], ['mail.to', m.to], ['mail.cc', m.cc], ['mail.bcc', m.bcc]]} /> : null}
       <MailBody mail={m} opened={opened} failed={failed} {...p} />
       <Files mail={m} opened={opened} />
       {m.sent ? null : <MadeTasks id={m.id} active={active} />}

@@ -44,7 +44,7 @@ export const MENUS = [
     group: 'connect',
     icon: Cable,
     desc: 'settings.menu_desc.connections',
-    keys: ['settings.connections.services', 'settings.task_mcp.title', 'settings.connections.cli', 'settings.connections.custom', 'settings.connections.mail', 'settings.connections.calendar'],
+    keys: ['settings.connections.services', 'settings.task_mcp.title', 'settings.connections.cli', 'settings.connections.custom', 'settings.connections.mail', 'settings.mail.profiles', 'settings.connections.calendar'],
   },
   { id: 'data', group: 'system', icon: ArrowDownUp, desc: 'settings.menu_desc.data', keys: ['settings.data.export_title', 'settings.data.import_title', 'settings.data.ai_title'] },
   { id: 'tools', group: 'system', icon: Terminal, desc: 'settings.menu_desc.tools', keys: ['tools.run_title', 'tools.connect_title'] },
