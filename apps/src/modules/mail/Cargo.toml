@@ -8,9 +8,9 @@ publish.workspace = true
 tting-task-manager-base.workspace = true
 async-trait.workspace = true
 async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
-futures.workspace = true
 mail-builder = { version = "2.0.1", default-features = false }
-mail-parser = "1.0"
+# full_encoding: EUC-KR · ISO-2022-JP · GBK 같은 두 바이트 글자표. 없으면 한국 · 일본 메일의 글이 깨진 채 저장된다.
+mail-parser = { version = "1.0", features = ["full_encoding"] }
 base64 = "0.22"
 regex.workspace = true
 tokio.workspace = true

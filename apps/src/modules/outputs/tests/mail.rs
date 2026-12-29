@@ -409,6 +409,23 @@ async fn refuses_bad_drafts() {
     );
 }
 
+/// 쓰다 만 주소도 초안으로는 남고, 보낼 때 막는다.
+#[tokio::test]
+async fn an_unfinished_draft_keeps_what_was_typed() {
+    let rig = Rig::new(SmtpMode::Accept).await;
+    let typed = json!({"to": ["김 부장 <kim@partner", "lee@partner.com"], "body": "쓰던 글", "unfinished": true});
+    let row = rig.call("mail.save", typed).await.unwrap();
+    assert_eq!(row["to"][0]["email"], "김 부장 <kim@partner");
+    assert_eq!(row["to"][1]["email"], "lee@partner.com");
+    let e = rig.press(&row, json!({})).await.unwrap_err();
+    assert_eq!(e.key(), Some("server.error.mail_address_invalid"));
+    assert!(rig.smtp.log().is_empty());
+    let fixed = json!({"id": row["id"], "to": ["kim@partner.com"], "body": "쓰던 글"});
+    let row = rig.call("mail.save", fixed).await.unwrap();
+    rig.press(&row, json!({})).await.unwrap();
+    assert_eq!(rig.settled(&row["id"]).await["state"], "sent");
+}
+
 fn outgoing() -> Outgoing {
     Outgoing {
         from: address("jin@acme.com").unwrap(),

@@ -35,6 +35,6 @@ On Task and in Explorer you pick on that screen. On any other screen a window op
 
 ![Note: Make a task and the tasks made from the page](shots/note.en.png)
 
-- **Mail**: press **Make a task** on a received mail or in the open mail. The title is filled in; press `Enter` to create it. The head of the task room leads back to the mail.
+- **Mail**: press **Make a task** in the open mail, or right-click it in the list. The title is filled in; press `Enter` to create it. The head of the task room leads back to the mail.
 - **Note**: press **Make a task** in the page head. With text selected it uses the selected lines; otherwise it uses the checklist lines not yet checked. With several lines you choose one task per line or one task for all. The tasks you made are listed next to the button.
 - **Inbox memo**: press **Make it a task** on the row.

@@ -1,4 +1,4 @@
-//! 캘린더 주소(ICS) 받기. 주소 자체가 비밀이라 오류 · 로그에는 호스트 이름만 나간다.
+//! 캘린더 주소(ICS)와 메일 본문의 그림 받기. 주소 자체가 비밀이라 오류 · 로그에는 호스트 이름만 나간다.
 //! 리다이렉트마다 주소를 다시 검사하고, 검사한 IP 로만 붙는다(DNS 를 다시 묻지 않는다).
 
 mod guard;
@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use reqwest::header::{
-    ETAG, HeaderValue, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED, LOCATION,
+    CONTENT_TYPE, ETAG, HeaderValue, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED, LOCATION,
 };
 use reqwest::{Response, StatusCode};
 use tokio::sync::Mutex;
@@ -23,6 +23,7 @@ pub use guard::is_public;
 const TIMEOUT: Duration = Duration::from_secs(30);
 const REDIRECTS_MAX: usize = 5;
 const BYTES_MAX: usize = 10 * 1024 * 1024;
+const IMAGE_TIMEOUT: Duration = Duration::from_secs(12);
 /// 이 안에 다시 물으면 받아 둔 것을 준다.
 const FRESH: Duration = Duration::from_secs(60);
 const KEEP_MAX: usize = 32;
@@ -38,6 +39,8 @@ const TOO_BIG: &str = "server.error.feed_too_big";
 #[async_trait]
 pub trait Feeds: Send + Sync {
     async fn fetch(&self, address: &SecretString) -> AppResult<Arc<str>>;
+    /// 그림 하나의 종류와 내용.
+    async fn image(&self, address: &str) -> AppResult<(String, Vec<u8>)>;
 }
 
 struct Kept {
@@ -197,7 +200,7 @@ impl LiveFeeds {
     }
 }
 
-async fn read(mut r: Response, name: &str) -> AppResult<Arc<str>> {
+async fn bytes(mut r: Response, name: &str) -> AppResult<Vec<u8>> {
     let too_big = || keyed(AppError::invalid, TOO_BIG, name, "too big");
     if r.content_length().is_some_and(|n| n > BYTES_MAX as u64) {
         return Err(too_big());
@@ -213,6 +216,11 @@ async fn read(mut r: Response, name: &str) -> AppResult<Arc<str>> {
         }
         body.extend_from_slice(&chunk);
     }
+    Ok(body)
+}
+
+async fn read(r: Response, name: &str) -> AppResult<Arc<str>> {
+    let body = bytes(r, name).await?;
     let text = String::from_utf8_lossy(&body);
     let text = text.trim_start_matches('\u{feff}').trim_start();
     let head = text.get(..15).unwrap_or_default();
@@ -229,6 +237,27 @@ async fn read(mut r: Response, name: &str) -> AppResult<Arc<str>> {
 
 #[async_trait]
 impl Feeds for LiveFeeds {
+    async fn image(&self, address: &str) -> AppResult<(String, Vec<u8>)> {
+        let u = parse(address)?;
+        let name = host(&u);
+        let job = async {
+            let (r, name) = self.follow(u, None, None).await?;
+            if !r.status().is_success() {
+                return Err(unavailable(&name, r.status()));
+            }
+            let kind = r.headers().get(CONTENT_TYPE).and_then(|v| v.to_str().ok());
+            let kind = kind.and_then(|k| k.split(';').next()).unwrap_or_default();
+            let kind = kind.trim().to_ascii_lowercase();
+            if !kind.starts_with("image/") {
+                return Err(unavailable(&name, "not an image"));
+            }
+            Ok((kind, bytes(r, &name).await?))
+        };
+        tokio::time::timeout(IMAGE_TIMEOUT, job)
+            .await
+            .map_err(|e| unavailable(&name, e))?
+    }
+
     async fn fetch(&self, address: &SecretString) -> AppResult<Arc<str>> {
         let u = parse(address.expose())?;
         let key = sha256_hex(u.as_str());
@@ -314,6 +343,10 @@ mod tests {
             .route("/loop", get(|| async { Redirect::temporary("/loop") }))
             .route("/html", get(|| async { "<html>" }))
             .route(
+                "/logo.png",
+                get(|| async { ([("content-type", "image/png")], "png") }),
+            )
+            .route(
                 "/big",
                 get(|| async { format!("BEGIN:VCALENDAR{}", "x".repeat(BYTES_MAX)) }),
             );
@@ -345,6 +378,21 @@ mod tests {
             assert!(!e.text().contains("secret-9"), "{e}");
         }
         assert_eq!(name(ICS).as_deref(), Some("팀 일정"));
+    }
+
+    #[tokio::test]
+    async fn pictures_come_from_public_addresses_only() {
+        let (base, _) = serve().await;
+        let f = LiveFeeds::loopback();
+        let logo = f.image(&format!("{base}/logo.png")).await.unwrap();
+        assert_eq!(logo, ("image/png".to_string(), b"png".to_vec()));
+        for bad in ["html", "inside", "loop", "nothing"] {
+            assert!(f.image(&format!("{base}/{bad}")).await.is_err(), "{bad}");
+        }
+        assert!(f.image("file:///etc/hosts").await.is_err());
+        let live = LiveFeeds::default();
+        let e = live.image(&format!("{base}/logo.png")).await.unwrap_err();
+        assert_eq!(e.key(), Some(REFUSED));
     }
 
     #[tokio::test]

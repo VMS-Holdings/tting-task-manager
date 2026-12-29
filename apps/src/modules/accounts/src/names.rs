@@ -8,6 +8,8 @@ use tting_task_manager_config::{AccountConfig, Config, ConnectionConfig};
 use tting_task_manager_mcp::ResultHook;
 use tting_task_manager_runtime::Ctx;
 
+use crate::{providers, store};
+
 pub const NAME_MAX: usize = 20;
 pub const NOTE_MAX: usize = 200;
 
@@ -95,6 +97,19 @@ pub fn of_account(cfg: &Config, account: &str) -> String {
         .map(|(_, c)| c.name.clone())
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| account.to_string())
+}
+
+/// 이 계정의 메일 주소. 아이디만 있으면 그 메일 서비스의 주소로 바꾼다.
+pub fn email_of(cfg: &Config, account: &str) -> Option<String> {
+    let (_, c) = cfg.connection_of(account)?;
+    let user = c.username.as_deref().unwrap_or_default();
+    match (user, providers::mail_domains(&c.provider).first()) {
+        (u, _) if u.contains('@') => Some(u.to_string()),
+        (u, Some(domain)) if !u.is_empty() => Some(format!("{u}@{domain}")),
+        _ => store::identity_of(c.identity.as_ref())
+            .1
+            .filter(|l| l.contains('@')),
+    }
 }
 
 fn find<'a>(cfg: &'a Config, name: &str) -> Option<(&'a String, &'a ConnectionConfig)> {

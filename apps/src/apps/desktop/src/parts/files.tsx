@@ -25,6 +25,9 @@ export interface DraftFile {
 const PART = 6 * 1024 * 1024
 
 const KINDS: [FileKind, RegExp][] = [
+  ['image', /\.(png|jpe?g|gif|webp|heic|bmp|tiff?|svg|avif)$/i],
+  ['video', /\.(mp4|mov|m4v|webm|avi|mkv)$/i],
+  ['audio', /\.(mp3|m4a|wav|aac|flac|ogg)$/i],
   ['sheet', /\.(xlsx?|csv|tsv|numbers|ods)$/i],
   ['archive', /\.(zip|tar|gz|tgz|7z|rar|dmg)$/i],
   ['text', /\.(pdf|docx?|pptx?|key|pages|hwpx?|txt|md|json|ya?ml|html?|log|rtf)$/i],

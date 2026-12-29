@@ -1,76 +1,587 @@
-// Mail: 보낼 메일(초안) · 받은 메일 · 보낸 메일. AI 가 쓴 초안도 여기서 사람이 보고 눌러야 나간다. 받은 메일은 「할 일로」 만들 수 있다.
-import { Badge, Button, EmptyState, ErrorLine, Input, ListRow, ScrollArea, Section, Sheet, SheetContent, SkeletonList, Tabs, TabsContent, TabsList, TabsTrigger } from '@tting-task-manager/ui'
-import { Inbox, ListPlus, Mail, PenLine, Reply, Search } from 'lucide-react'
+// 메일: 메일함 · 목록 · 읽기 세 칸. 받은 메일을 읽고 정리하고, AI 가 쓴 초안도 여기서 사람이 보고 눌러야 나간다.
+import {
+  Button,
+  cn,
+  EmptyState,
+  FilterChip,
+  IconButton,
+  Input,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+  PaneHead,
+  PointMenu,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  ResizeHandle,
+  ScrollArea,
+  Segmented,
+  SkeletonList,
+  Split,
+  SplitPanel,
+  toast,
+} from '@tting-task-manager/ui'
+import { Archive, Check, ChevronDown, Forward, Inbox, ListFilter, ListPlus, Mail, MailOpen, PenLine, RefreshCw, Reply, ReplyAll, Search, SlidersHorizontal, Star, Trash2 } from 'lucide-react'
 import * as React from 'react'
-import { Screen } from '../../parts/screen'
-import type { MailAccount, MailRow, ReceivedMail } from '../../api-types'
-import { ago, t as tt, useT } from '../../i18n'
-import { TaskRow } from '../../parts/task'
+import { call } from '../../api'
+import type { MailAccount, MailMark, MailMessage, MailRow, MailThread, MailThreadQuery } from '../../api-types'
+import { tKey, t as tt, useT } from '../../i18n'
+import { HEAD_LABEL, Screen } from '../../parts/screen'
+import { useStored } from '../../parts/stored'
 import { ToTaskDialog } from '../../parts/to-task'
-import { useLatest } from '../../shell/data'
-import { CONNECTIONS, go, type ScreenProps, taskRoute } from '../../shell/nav'
+import { act, useLatest } from '../../shell/data'
+import { useDebounced } from '../../shell/debounce'
+import { CONNECTIONS, go, replace, type ScreenProps } from '../../shell/nav'
+import { isTyping } from '../../shell/shortcuts'
+import { pushUndo, undoLast } from '../../shell/undo'
 import { useShownTab } from '../../shell/usage'
 import { addressLine, people } from './address'
-import { Composer, type Compose } from './Composer'
+import { Boxes, viewTitle } from './Boxes'
+import { type Compose, Composer } from './Composer'
+import { between, type Box, type Group, groupOf, isOf, isWritten, keyOf, nextAfter, patchMail, patchThreads, type View, viewKey } from './model'
+import { type AnswerHow, Conversation, type Does, LoadFailed, Nothing, type Now, SentMail, MailActions } from './Reader'
+import { type Density, ListBox, type PickHow, rowId, ThreadRows, WrittenRow } from './ThreadList'
+import { openMail, useFresh, useMarks, useWidth } from './use-mail'
+
+const HOME: View = { box: 'inbox', category: 'people' }
+/** 목록을 한 번에 받는 수. 끝까지 내리면 이만큼 더 받는다 */
+const PAGE = 60
+/** 「모두 읽음」이 한 번에 다루는 대화 수 */
+const ALL_MAX = 10_000
+const SEARCH_MS = 150
+/** 이만큼 열어 두면 읽은 것으로 본다. 화살표로 지나가는 메일은 그대로 둔다 */
+const READ_MS = 400
+/** 화면을 보고 있는 동안 새 메일을 받는 간격 */
+const REFRESH_MS = 120_000
+/** 세 칸 · 두 칸(메일함은 목록 제목에서 고른다) · 한 칸으로 바뀌는 폭 */
+const THREE = 860
+const TWO = 600
+const DENSITIES: Density[] = ['dense', 'compact', 'default', 'expanded']
 
 /** 할 일 본문: 보낸 사람 · 원문 주소 · 메일 글 앞부분 */
 const BODY_MAX = 4000
-function taskBody(m: ReceivedMail): string {
-  const head = [m.meta.from ? tt('mail.sender', { name: addressLine([m.meta.from]) }) : '', m.url ?? ''].filter(Boolean).join('\n')
+function taskBody(m: MailMessage): string {
+  const head = [m.from ? tt('mail.sender', { name: addressLine([m.from]) }) : '', m.url ?? ''].filter(Boolean).join('\n')
   return [head, (m.body ?? '').slice(0, BODY_MAX)].filter(Boolean).join('\n\n')
 }
 
+const tabOf = (b: Box) => (b === 'drafts' || b === 'sent' ? b : 'received')
+const fromRoute = (tab?: string): View | null => (tab === 'drafts' || tab === 'sent' ? { box: tab } : tab === 'received' ? HOME : null)
+
 export default function MailScreen({ route, active }: ScreenProps) {
   const t = useT()
-  const [tab, setTab] = React.useState('drafts')
-  useShownTab('mail', tab)
+  const [view, setView] = React.useState<View>(() => fromRoute(route.tab) ?? HOME)
+  useShownTab('mail', tabOf(view.box))
   const [q, setQ] = React.useState('')
-  const [compose, setCompose] = React.useState<Compose | null>(null)
-  const [reading, setReading] = React.useState<ReceivedMail | null>(null)
-  const [toTask, setToTask] = React.useState<ReceivedMail | null>(null)
-  // 할 일의 원문 링크(`#/mail?tab=received&key=<id>`)로 오면 그 메일을 연다
-  const linked = useLatest('mail.read', { id: route.key ?? '' }, { active, skip: !route.key })
-  React.useEffect(() => {
-    if (route.tab === 'received' || route.tab === 'sent' || route.tab === 'drafts') setTab(route.tab)
-  }, [route.tab])
-  React.useEffect(() => {
-    if (route.key && linked.data?.id === route.key) setReading(linked.data)
-  }, [route.key, linked.data])
-  const closeReading = () => {
-    setReading(null)
-    if (route.key) go({ screen: 'mail', tab: 'received' })
+  const [everywhere, setEverywhere] = React.useState(true)
+  const [only, setOnly] = React.useState<{ unread?: true; starred?: true }>({})
+  const [limit, setLimit] = React.useState(PAGE)
+  const [picked, setPicked] = React.useState<string[]>(route.key ? [route.key] : [])
+  const anchor = React.useRef<string | null>(null)
+  const [compose, setCompose] = React.useState<{ n: number; target: Compose } | null>(null)
+  /** 마지막으로 연 메일 쓰기. 원문을 늦게 받은 앞의 답장이 새로 연 것을 덮지 않게 한다 */
+  const wrote = React.useRef(0)
+  const write = (target: Compose) => setCompose({ n: ++wrote.current, target })
+  const [toTask, setToTask] = React.useState<MailMessage | null>(null)
+  const [menu, setMenu] = React.useState<{ x: number; y: number } | null>(null)
+  const [density, setDensity] = useStored<Density>('mail-density', 'default')
+  const [autoImages, setAutoImages] = useStored('mail-auto-images', false)
+  const [ref, width] = useWidth()
+  const search = React.useRef<HTMLInputElement>(null)
+  const list = React.useRef<HTMLDivElement>(null)
+
+  const show = (v: View) => {
+    setView(v)
+    setPicked([])
+    setOnly({})
+    setLimit(PAGE)
+    setQ('')
+    // 알림이 데려온 주소를 비워야 같은 알림을 다시 눌러도 그곳으로 간다
+    if (route.tab || route.key) replace({ screen: 'mail' })
   }
-  const query = React.useDeferredValue(q.trim())
+  React.useEffect(() => {
+    const to = fromRoute(route.tab)
+    if (to) {
+      setView(to)
+      setQ('')
+      setOnly({})
+    }
+    if (to || route.key) setPicked(route.key ? [route.key] : [])
+  }, [route.tab, route.key])
+
+  // 자료
+  const query = useDebounced(q.trim(), SEARCH_MS)
+  /** 찾을 때는 전체 메일에서 찾고, 「이 메일함」을 고르면 보던 곳에서 찾는다 */
+  const shown: View = query && everywhere ? { box: 'all' } : view
+  const written = isWritten(shown.box)
+  const filtered = !written && !!(only.unread || only.starred)
+  const open = picked.length === 1 ? picked[0]! : null
   const accounts = useLatest('mail.accounts', {}, { active, scopes: ['accounts'] })
-  const list = useLatest('mail.list', {}, { active, scopes: ['outputs', 'accounts'] })
-  const received = useLatest('mail.received', query ? { q: query } : {}, { active: active && tab === 'received', scopes: ['memory'] })
+  const boxes = useLatest('mail.boxes', {}, { active, scopes: ['memory', 'mail', 'accounts'] })
+  const own = useLatest('mail.list', {}, { active, scopes: ['outputs', 'accounts'] })
+  const args: MailThreadQuery = {
+    ...(written ? {} : { box: shown.box as MailThreadQuery['box'] }),
+    ...(shown.account ? { account: shown.account } : {}),
+    ...(shown.category ? { category: shown.category } : {}),
+    ...(query ? { q: query } : {}),
+    ...(written ? {} : only),
+    // 거르는 동안 읽은 메일이 목록에서 바로 사라지지 않게 한다
+    ...(filtered && open ? { keep: [open] } : {}),
+    limit,
+  }
+  const got = useLatest('mail.threads', args, { active, skip: written, scopes: ['memory', 'mail', 'accounts'] })
+  const page = useFresh(got.data, JSON.stringify([viewKey(shown), query, only]))
+  const { patches, mark } = useMarks()
+  const threads = React.useMemo(() => (written ? [] : patchThreads(page?.items ?? [], patches, shown.box as MailThreadQuery['box'] & string)), [page, patches, written, shown.box])
+  const inboxes = React.useMemo(() => boxes.data?.items ?? [], [boxes.data])
   const senders = accounts.data?.items ?? []
-  const rows = list.data?.items ?? []
-  const drafts = rows.filter((r) => r.state !== 'sent')
-  const sent = rows.filter((r) => r.state === 'sent')
+  const mine = own.data?.items ?? []
+  const connection = inboxes.find((i) => i.key === shown.account)?.name
+  const isDraft = (r: MailRow) => r.state !== 'sent'
+  const text = query.toLowerCase()
+  const rows = written
+    ? mine
+        .filter((r) => isDraft(r) === (shown.box === 'drafts') && (!connection || r.connection === connection))
+        .filter((r) => !text || [r.subject, r.body, addressLine([...r.to, ...r.cc, ...r.bcc])].some((x) => x.toLowerCase().includes(text)))
+    : []
+  const keys = written ? rows.map((r) => r.id) : threads.map(keyOf)
+  const conversation = useLatest('mail.thread', { id: open ?? '' }, { active, skip: !open || written, scopes: ['memory', 'mail'] })
+  const loaded = useFresh(conversation.data, open ?? '')
+  const mails = React.useMemo(() => loaded?.items.map((m) => patchMail(m, patches)), [loaded, patches])
+  const failed = useFresh(conversation.error ?? undefined, open ?? '')
   const canSend = senders.some((a) => a.write)
-  const unconnected = !!accounts.data && !senders.length && !!list.data && !rows.length
+  const unconnected = !!accounts.data && !senders.length && !!boxes.data && !inboxes.length && !!own.data && !mine.length
+
+  /** 읽음을 다룬 메일. 여는 동안 한 번만 붙이고, 손으로 바꾼 것은 건드리지 않는다 */
+  const readFor = React.useRef<string | null>(null)
+
+  // 고른 메일에 하는 일
+  const target = threads.filter((m) => picked.some((k) => isOf(m, k)))
+  const linked = target.length || !mails ? null : groupOf(mails)
+  const groups: Group[] = target.length ? target.map((m) => ({ ...m, unread: m.unread.length > 0 })) : linked ? [linked] : []
+  const now: Now | null = groups.length
+    ? { place: groups.every((g) => g.place === 'trash') ? 'trash' : groups.some((g) => g.place === 'inbox') ? 'inbox' : 'archive', unread: groups.some((g) => g.unread), flagged: groups.every((g) => g.flagged) }
+    : null
+  const every = groups.flatMap((g) => g.ids)
+
+  const leaveFor = (patch: MailMark) => {
+    if (!target.length || written) return
+    const after = patchThreads(threads, [patch], shown.box as MailThreadQuery['box'] & string)
+    if (target.every((m) => after.some((x) => isOf(x, keyOf(m))))) return
+    const next = nextAfter(threads, target.map(keyOf))
+    setPicked(next ? [next] : [])
+    anchor.current = next
+  }
+  const move = (place: 'inbox' | 'archive' | 'trash') => {
+    const moving = groups.filter((g) => g.place !== place)
+    if (!moving.length) return
+    const stuck = moving.find((g) => !inboxes.find((i) => i.key === g.account)?.can_move)
+    if (stuck) {
+      toast(tKey('server.error.mail_move_off', { account: inboxes.find((i) => i.key === stuck.account)?.name ?? '' }), { level: 'warn' })
+      return
+    }
+    if (moving.every((g) => g.place === 'gone')) {
+      toast(t('server.error.mail_moved_away'), { level: 'warn' })
+      return
+    }
+    const patch: MailMark = { ids: moving.flatMap((g) => g.ids), place }
+    const done = mark(patch)
+    leaveFor(patch)
+    const n = moving.length
+    const label = { inbox: ['mail.restored', 'mail.restored_many'], archive: ['mail.archived', 'mail.archived_many'], trash: ['mail.trashed', 'mail.trashed_many'] } as const
+    pushUndo(n > 1 ? t(label[place][1], { n }) : t(label[place][0]), async () => {
+      const was = await done
+      if (!was) return undefined
+      const did = await Promise.all(was.map((w) => mark(w, patch)))
+      return did.every(Boolean) || undefined
+    })
+  }
+  const does: Does = {
+    archive: () => move('archive'),
+    inbox: () => move('inbox'),
+    trash: () => move('trash'),
+    // 안 읽음은 마지막에 받은 한 통에만 단다
+    read: () => {
+      readFor.current = open
+      void mark(now?.unread ? { ids: every, seen: true } : { ids: groups.map((g) => g.last), seen: false })
+    },
+    star: () => void mark(now?.flagged ? { ids: every, flagged: false } : { ids: groups.map((g) => g.last), flagged: true }),
+  }
+  const starThread = (m: MailThread) => void mark(m.flagged ? { ids: m.ids, flagged: false } : { ids: [m.last], flagged: true })
+
+  // 연 메일은 잠깐 뒤에 읽음이 된다
+  React.useEffect(() => {
+    readFor.current = null
+  }, [open])
+  React.useEffect(() => {
+    if (!active || !open || !loaded) return
+    const h = setTimeout(() => {
+      if (readFor.current === open) return
+      readFor.current = open
+      void mark({ ids: loaded.items.filter((m) => !m.seen && !m.sent && m.place !== 'trash').map((m) => m.id), seen: true })
+    }, READ_MS)
+    return () => clearTimeout(h)
+  }, [active, open, loaded, mark])
+  // 다음 메일의 원문을 미리 받아 둔다
+  const nextKey = open && !written ? threads[threads.findIndex((m) => isOf(m, open)) + 1]?.id : undefined
+  React.useEffect(() => {
+    if (!active || !nextKey) return
+    const h = setTimeout(() => void openMail(nextKey).catch(() => {}), READ_MS)
+    return () => clearTimeout(h)
+  }, [active, nextKey])
+
+  const markAllRead = async () => {
+    const all = await act('mail.threads', { ...args, unread: true, limit: ALL_MAX })
+    const ids = all?.items.flatMap((m) => m.unread) ?? []
+    if (!ids.length || !(await mark({ ids, seen: true }))) return
+    pushUndo(t('mail.all_read', { n: all!.items.length }), async () => (await mark({ ids, seen: false })) || undefined)
+  }
+
+  const answer = async (how: AnswerHow, mail?: MailMessage) => {
+    const m = mail ?? mails?.findLast((x) => !x.sent) ?? mails?.at(-1)
+    if (!m) return
+    const name = inboxes.find((i) => i.key === m.account)?.name
+    if (!senders.some((a) => a.write && (how === 'forward' || a.name === name))) {
+      toast(t('mail.reply_off'), { level: 'warn', action: { label: t('mail.open_connections'), onClick: () => go(CONNECTIONS) } })
+      return
+    }
+    const turn = ++wrote.current
+    const full = m.sent ? undefined : await openMail(m.id).catch(() => undefined)
+    if (turn !== wrote.current) return
+    const partial = m.sent ? m.files.length > 0 : !full?.full
+    write({ answer: { mail: m, how, text: full?.text || m.body || '', files: full?.files ?? [], partial, connection: name } })
+  }
+  const mailto = (to: string) => write({ to })
+  const makeTask = () => setToTask(mails?.findLast((m) => !m.sent) ?? null)
+
+  // 새 메일 받기
+  const [refreshing, setRefreshing] = React.useState(false)
+  const refreshed = React.useRef(0)
+  const refresh = async () => {
+    setRefreshing(true)
+    refreshed.current = Date.now()
+    const r = await act('mail.refresh', {})
+    setRefreshing(false)
+    if (r?.failed.length) toast(t('mail.refresh_failed', { names: r.failed.join(', ') }), { level: 'warn' })
+  }
+  const receives = inboxes.length > 0
+  React.useEffect(() => {
+    if (!active || !receives) return
+    const quietly = () => {
+      if (document.hidden || Date.now() - refreshed.current < REFRESH_MS) return
+      refreshed.current = Date.now()
+      call('mail.refresh', {}).catch(() => {})
+    }
+    quietly()
+    const h = setInterval(quietly, REFRESH_MS / 4)
+    return () => clearInterval(h)
+  }, [active, receives])
+
+  // 고르기
+  /** 마지막으로 고른 줄. 화살표는 여기서 움직인다 */
+  const head = React.useRef<string | null>(null)
+  const pick = (key: string, how: PickHow = 'one') => {
+    head.current = key
+    if (how === 'range' && anchor.current && !written) return setPicked(between(threads, anchor.current, key))
+    if (how === 'toggle' && !written) {
+      const m = threads.find((x) => isOf(x, key))
+      const rest = picked.filter((k) => !(m ? isOf(m, k) : k === key))
+      setPicked(rest.length < picked.length ? rest : [...picked, key])
+    } else setPicked([key])
+    anchor.current = key
+  }
+  React.useEffect(() => {
+    if (picked.length <= 1) head.current = picked[0] ?? null
+  }, [picked])
+  const step = (by: 1 | -1, extend: boolean) => {
+    if (!keys.length) return
+    const at = head.current ? (written ? keys.indexOf(head.current) : threads.findIndex((m) => isOf(m, head.current!))) : -1
+    const to = keys[at < 0 ? (by > 0 ? 0 : keys.length - 1) : Math.min(keys.length - 1, Math.max(0, at + by))]!
+    pick(to, extend ? 'range' : 'one')
+    document.getElementById(rowId(to))?.scrollIntoView({ block: 'nearest' })
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.isComposing || isTyping(e) || document.querySelector('[role=dialog],[role=alertdialog],[role=menu]')) return
+    const key = e.key.toLowerCase()
+    const cmd = e.metaKey || e.ctrlKey
+    const run = (f: () => unknown) => {
+      e.preventDefault()
+      f()
+    }
+    if (cmd) {
+      if (key === 'z' && !e.shiftKey) return run(undoLast)
+      if (key === 'a' && !written && threads.length) return run(() => setPicked(threads.map(keyOf)))
+      if (key === 'backspace' && now) return run(does.trash)
+      return
+    }
+    if (e.altKey) return
+    // 단추나 메일함에 있을 때 화살표와 Enter 는 그쪽 것이다
+    if (key === 'arrowdown' || key === 'j') return run(() => step(1, e.shiftKey))
+    if (key === 'arrowup' || key === 'k') return run(() => step(-1, e.shiftKey))
+    if (key === 'escape' && picked.length) return run(() => setPicked([]))
+    if (key === '/') return run(() => search.current?.focus())
+    if (key === 'c' && canSend) return run(() => write({}))
+    if (!now || written) return
+    if (key === 'e') return run(now.place === 'inbox' ? does.archive : does.inbox)
+    if (key === '#' || key === 'delete') return run(does.trash)
+    if (key === 's') return run(does.star)
+    if (key === 'u') return run(does.read)
+    if (!mails) return
+    if (key === 'r') return run(() => answer('reply'))
+    if (key === 'a') return run(() => answer('reply_all'))
+    if (key === 'f') return run(() => answer('forward'))
+  }
+  const keyed = React.useRef(onKey)
+  React.useLayoutEffect(() => {
+    keyed.current = onKey
+  })
+  React.useEffect(() => {
+    if (!active) return
+    const h = (e: KeyboardEvent) => keyed.current(e)
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [active])
+
+  // 목록 끝이 보이면 더 받는다
+  const more = !written && !!page?.more
+  const end = React.useCallback(
+    (el: HTMLElement | null) => {
+      if (!el) return
+      const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setLimit((n) => n + PAGE), { rootMargin: '300px' })
+      io.observe(el)
+      return () => io.disconnect()
+    },
+    // 새로 받은 뒤에도 끝이 보이면 또 받는다
+    [page],
+  )
+
+  const three = width >= THREE
+  const two = width >= TWO
+  const reading = picked.length > 0
+  const back = two ? undefined : () => setPicked([])
+  const tree = <Boxes view={view} inboxes={inboxes} unread={boxes.data?.unread ?? []} drafts={(a) => mine.filter((r) => isDraft(r) && (!a || r.connection === inboxes.find((i) => i.key === a)?.name)).length} onView={show} />
+  const title = viewTitle(shown, inboxes)
+  const unreadHere = shown.box === 'inbox' && shown.category !== 'people' && !query ? (boxes.data?.unread ?? []).filter((u) => u.category === shown.category && (!shown.account || u.account === shown.account)).reduce((n, u) => n + u.threads, 0) : 0
+  const toggleOnly = (k: 'unread' | 'starred') => {
+    setOnly(only[k] ? { ...only, [k]: undefined } : { ...only, [k]: true })
+    setLimit(PAGE)
+  }
+  const nothing = query ? t('mail.search_empty') : filtered ? t('mail.filtered_empty') : shown.box === 'drafts' ? t('mail.drafts_empty') : shown.box === 'sent' ? t('mail.sent_empty') : t('mail.received_empty')
+  const loading = written ? !own.data && !own.error : !page && !got.error
+  const error = written ? (own.data ? null : own.error) : page ? null : got.error
+  const written1 = written ? rows.find((r) => r.id === open) : undefined
+
+  const listPane = (
+    <div className="flex h-full flex-col bg-panel">
+      <PaneHead
+        className="border-transparent bg-panel pr-2"
+        title={three ? title : undefined}
+        leading={three ? undefined : <BoxPicker title={title}>{tree}</BoxPicker>}
+        actions={
+          <div className="flex items-center gap-0.5">
+            {written ? null : (
+              <Menu>
+                <MenuTrigger asChild>
+                  <IconButton size="sm" label={t('mail.filter')} pressed={filtered}>
+                    <ListFilter />
+                  </IconButton>
+                </MenuTrigger>
+                <MenuContent>
+                  <CheckItem on={!!only.unread} onSelect={() => toggleOnly('unread')}>
+                    {t('mail.filter_unread')}
+                  </CheckItem>
+                  <CheckItem on={!!only.starred} onSelect={() => toggleOnly('starred')}>
+                    {t('mail.starred')}
+                  </CheckItem>
+                </MenuContent>
+              </Menu>
+            )}
+            <Menu>
+              <MenuTrigger asChild>
+                <IconButton size="sm" label={t('mail.view_options')}>
+                  <SlidersHorizontal />
+                </IconButton>
+              </MenuTrigger>
+              <MenuContent>
+                <MenuLabel>{t('mail.density')}</MenuLabel>
+                <MenuRadioGroup value={density} onValueChange={(v) => setDensity(v as Density)}>
+                  {DENSITIES.map((d) => (
+                    <MenuRadioItem key={d} value={d}>
+                      {t(`mail.density_${d}`)}
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+                <MenuSeparator />
+                <CheckItem on={autoImages} onSelect={() => setAutoImages(!autoImages)}>
+                  {t('mail.images_auto')}
+                </CheckItem>
+              </MenuContent>
+            </Menu>
+            <IconButton size="sm" label={t('mail.refresh')} disabled={refreshing || !receives} onClick={() => void refresh()}>
+              <RefreshCw className={cn(refreshing && 'animate-spin')} />
+            </IconButton>
+          </div>
+        }
+      />
+      {query ? (
+        <Strip>
+          <span className="shrink-0">{t('mail.search_in')}</span>
+          <Segmented
+            aria-label={t('mail.search_in')}
+            value={everywhere ? 'all' : 'here'}
+            onChange={(v) => {
+              setEverywhere(v === 'all')
+              setPicked([])
+            }}
+            options={[
+              { value: 'all', label: t('mail.all') },
+              { value: 'here', label: viewTitle(view, inboxes) },
+            ]}
+          />
+        </Strip>
+      ) : null}
+      {filtered ? (
+        <Strip>
+          <span className="shrink-0">{t('mail.filtered_by')}</span>
+          {only.unread ? (
+            <FilterChip active aria-label={t('mail.filter_off', { name: t('mail.filter_unread') })} onClick={() => toggleOnly('unread')}>
+              {t('mail.filter_unread')}
+            </FilterChip>
+          ) : null}
+          {only.starred ? (
+            <FilterChip active aria-label={t('mail.filter_off', { name: t('mail.starred') })} onClick={() => toggleOnly('starred')}>
+              {t('mail.starred')}
+            </FilterChip>
+          ) : null}
+        </Strip>
+      ) : null}
+      {unreadHere ? (
+        <Strip>
+          <span className="min-w-0 flex-1 truncate">{t('mail.unread_count', { n: unreadHere })}</span>
+          <Button size="sm" variant="ghost" onClick={() => void markAllRead()}>
+            {t('mail.mark_all_read')}
+          </Button>
+        </Strip>
+      ) : null}
+      <ScrollArea className="flex-1" viewportRef={list}>
+        {error ? <LoadFailed error={error} onRetry={written ? own.reload : got.reload} /> : null}
+        {loading ? <SkeletonList rows={7} className="p-4" /> : null}
+        {!loading && !error && !keys.length ? (
+          <EmptyState compact icon={shown.box === 'inbox' ? <Inbox /> : <Mail />} title={nothing} description={shown.box === 'drafts' && !query ? t('mail.drafts_empty_hint') : undefined} />
+        ) : null}
+        {keys.length ? (
+          <ListBox label={title} active={open}>
+            {written ? (
+              rows.map((r, i) => (
+                <WrittenRow key={r.id} row={r} density={density} on={r.id === open} line={i < rows.length - 1 && r.id !== open && rows[i + 1]?.id !== open} onClick={() => pick(r.id)} />
+              ))
+            ) : (
+              <ThreadRows
+                items={threads}
+                picked={picked}
+                density={density}
+                inboxes={inboxes}
+                showAccount={inboxes.length > 1 && !shown.account}
+                onPick={pick}
+                onStar={starThread}
+                onMenu={(key, at) => {
+                  if (!target.some((m) => isOf(m, key))) pick(key)
+                  setMenu(at)
+                }}
+              />
+            )}
+            {more ? (
+              <div ref={end}>
+                <SkeletonList rows={2} className="px-4 py-3" />
+              </div>
+            ) : null}
+          </ListBox>
+        ) : null}
+      </ScrollArea>
+    </div>
+  )
+
+  const readPane = written ? (
+    <div className="flex h-full flex-col bg-panel">
+      {!written1 ? (
+        <Nothing picked={0} />
+      ) : written1.state === 'held' || written1.state === 'failed' ? (
+        <Composer key={written1.id} inline target={{ row: written1 }} senders={senders} onBack={back} onClose={() => setPicked([])} />
+      ) : (
+        <SentMail key={written1.id} row={written1} onBack={back} onMailto={mailto} />
+      )}
+    </div>
+  ) : (
+    <div className="flex h-full flex-col bg-panel">
+      <MailActions now={now} does={does} onBack={back} onAnswer={mails ? (how) => void answer(how) : undefined} onToTask={mails?.some((m) => !m.sent) ? makeTask : undefined} />
+      {!open ? (
+        <Nothing picked={picked.length} />
+      ) : mails?.length ? (
+        <Conversation
+          key={open}
+          mails={mails}
+          active={active}
+          autoImages={autoImages}
+          onAutoImages={() => setAutoImages(true)}
+          onArchive={does.archive}
+          onAnswer={(how, m) => void answer(how, m)}
+          onToTask={setToTask}
+          onStar={(m) => void mark({ ids: [m.id], flagged: !m.flagged })}
+          onUnread={(m) => {
+            readFor.current = open
+            void mark({ ids: [m.id], seen: false })
+          }}
+          onMailto={mailto}
+        />
+      ) : failed ? (
+        <LoadFailed error={failed} onRetry={conversation.reload} />
+      ) : null}
+    </div>
+  )
 
   return (
-    <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
-      <Screen
-        title={t('mail.title')}
-        actions={
-          <Button disabled={!canSend} onClick={() => setCompose({})}>
+    <Screen
+      title={t('mail.title')}
+      actions={
+        <>
+          {unconnected ? null : (
+            <Input
+              ref={search}
+              icon={<Search />}
+              className="w-40 @5xl/head:w-field"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value)
+                setLimit(PAGE)
+              }}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return
+                if (e.key === 'Escape') {
+                  setQ('')
+                  e.currentTarget.blur()
+                } else if (e.key === 'ArrowDown' || e.key === 'Enter') {
+                  e.preventDefault()
+                  e.currentTarget.blur()
+                  if (!picked.some((k) => keys.includes(k)) && keys[0]) pick(keys[0])
+                }
+              }}
+              placeholder={t('mail.search')}
+              aria-label={t('mail.search')}
+            />
+          )}
+          <Button disabled={!canSend} aria-label={t('mail.new')} onClick={() => write({})}>
             <PenLine />
-            {t('mail.new')}
+            <span className={HEAD_LABEL}>{t('mail.new')}</span>
           </Button>
-        }
-        lead={
-          <TabsList className="border-b-0">
-            <TabsTrigger value="drafts" count={drafts.length}>
-              {t('mail.tab_drafts')}
-            </TabsTrigger>
-            <TabsTrigger value="received">{t('mail.tab_received')}</TabsTrigger>
-            <TabsTrigger value="sent">{t('mail.tab_sent')}</TabsTrigger>
-          </TabsList>
-        }
-      >
+        </>
+      }
+    >
       {unconnected ? (
         <EmptyState
           className="flex-1"
@@ -84,80 +595,131 @@ export default function MailScreen({ route, active }: ScreenProps) {
           }
         />
       ) : (
-      <ScrollArea className="flex-1">
-        <div className="mx-auto flex max-w-page-read flex-col gap-3 p-6">
-          {accounts.data && !canSend ? <NoSender senders={senders} /> : null}
-          {list.error && !list.data ? (
-            <ErrorLine onRetry={list.reload} retryLabel={t('common.retry')}>
-              {list.error}
-            </ErrorLine>
+        <div ref={ref} className="flex min-h-0 flex-1 flex-col">
+          {written && accounts.data && !canSend ? <NoSender senders={senders} /> : null}
+          {width ? (
+            <Split storageKey="mail" className="flex-1">
+              {three ? (
+                <SplitPanel id="boxes" defaultSize={188} minSize={150} maxSize={280} groupResizeBehavior="preserve-pixel-size">
+                  {tree}
+                </SplitPanel>
+              ) : null}
+              {three ? <ResizeHandle label={t('chat.resize')} /> : null}
+              {two || !reading ? (
+                <SplitPanel id="list" defaultSize={340} minSize={240} {...(two ? { maxSize: 560, groupResizeBehavior: 'preserve-pixel-size' as const } : {})}>
+                  {listPane}
+                </SplitPanel>
+              ) : null}
+              {two ? <ResizeHandle label={t('chat.resize')} /> : null}
+              {two || reading ? (
+                <SplitPanel id="reader" minSize={280}>
+                  {readPane}
+                </SplitPanel>
+              ) : null}
+            </Split>
           ) : null}
-          <TabsContent value="drafts">
-            <MailList rows={drafts} loading={!list.data && !list.error} empty={t('mail.drafts_empty')} hint={t('mail.drafts_empty_hint')} onOpen={(row) => setCompose({ row })} />
-          </TabsContent>
-          <TabsContent value="received" className="flex flex-col gap-3">
-            <Input icon={<Search />} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('mail.search')} aria-label={t('mail.search')} />
-            {received.error ? (
-              <ErrorLine onRetry={received.reload} retryLabel={t('common.retry')}>
-                {received.error}
-              </ErrorLine>
-            ) : null}
-            {!received.data && !received.error ? <SkeletonList rows={5} /> : null}
-            {route.key && linked.error ? <ErrorLine>{linked.error}</ErrorLine> : null}
-            {received.data?.items.length === 0 ? <EmptyState icon={<Inbox />} title={t('mail.received_empty')} /> : null}
-            <div>
-              {received.data?.items.map((m) => (
-                <ListRow
-                  key={m.id}
-                  title={m.title || t('mail.no_subject')}
-                  subtitle={[m.meta.from ? people([m.meta.from]) : '', m.account].filter(Boolean).join(' · ')}
-                  meta={ago(m.created_at)}
-                  actions={
-                    <Button size="sm" variant="ghost" data-testid="mail-to-task" onClick={() => setToTask(m)}>
-                      <ListPlus />
-                      {t('tasks.to_task')}
-                    </Button>
-                  }
-                  onClick={() => setReading(m)}
-                />
-              ))}
-            </div>
-          </TabsContent>
-          <TabsContent value="sent">
-            <MailList rows={sent} loading={!list.data && !list.error} empty={t('mail.sent_empty')} onOpen={(row) => setCompose({ row })} />
-          </TabsContent>
         </div>
-      </ScrollArea>
       )}
-      {reading ? (
-        <ReadSheet
-          mail={reading}
-          canReply={senders.some((a) => a.write && a.name === reading.account)}
-          active={active}
-          onClose={closeReading}
-          onOpenTask={(ref) => {
-            setReading(null)
-            go(taskRoute(ref))
-          }}
-          onToTask={() => setToTask(reading)}
-          onReply={() => {
-            closeReading()
-            setCompose({ reply: reading })
-          }}
-        />
+      {menu && now ? (
+        <PointMenu at={menu} onClose={() => setMenu(null)}>
+          {now.place === 'inbox' ? (
+            <MenuItem shortcut="E" onSelect={does.archive}>
+              <Archive />
+              {t('mail.archive')}
+            </MenuItem>
+          ) : (
+            <MenuItem shortcut="E" onSelect={does.inbox}>
+              <Inbox />
+              {t('mail.to_inbox')}
+            </MenuItem>
+          )}
+          {now.place === 'trash' ? null : (
+            <MenuItem shortcut="#" onSelect={does.trash}>
+              <Trash2 />
+              {t('mail.to_trash')}
+            </MenuItem>
+          )}
+          <MenuItem shortcut="U" onSelect={does.read}>
+            {now.unread ? <MailOpen /> : <Mail />}
+            {now.unread ? t('mail.mark_read') : t('mail.mark_unread')}
+          </MenuItem>
+          <MenuItem shortcut="S" onSelect={does.star}>
+            <Star />
+            {now.flagged ? t('mail.unstar') : t('mail.star')}
+          </MenuItem>
+          {open ? (
+            <>
+              <MenuSeparator />
+              <MenuItem shortcut="R" onSelect={() => void answer('reply')}>
+                <Reply />
+                {t('mail.reply')}
+              </MenuItem>
+              <MenuItem shortcut="A" onSelect={() => void answer('reply_all')}>
+                <ReplyAll />
+                {t('mail.reply_all')}
+              </MenuItem>
+              <MenuItem shortcut="F" onSelect={() => void answer('forward')}>
+                <Forward />
+                {t('mail.forward')}
+              </MenuItem>
+              <MenuSeparator />
+              <MenuItem onSelect={makeTask}>
+                <ListPlus />
+                {t('tasks.to_task')}
+              </MenuItem>
+            </>
+          ) : null}
+        </PointMenu>
       ) : null}
       {toTask ? (
         <ToTaskDialog
           from={{ kind: 'mail', id: toTask.id }}
           title={toTask.title ?? ''}
           body={taskBody(toTask)}
-          about={[toTask.meta.from ? t('mail.sender', { name: people([toTask.meta.from]) }) : '', toTask.title || t('mail.no_subject')].filter(Boolean).join(' · ')}
+          about={[toTask.from ? t('mail.sender', { name: people([toTask.from]) }) : '', toTask.title || t('mail.no_subject')].filter(Boolean).join(' · ')}
           onClose={() => setToTask(null)}
         />
       ) : null}
-      {compose ? <Composer key={compose.row?.id ?? compose.reply?.id ?? 'new'} target={compose} senders={senders} onClose={() => setCompose(null)} /> : null}
-      </Screen>
-    </Tabs>
+      {compose ? <Composer key={compose.n} target={compose.target} senders={senders} onClose={() => setCompose(null)} /> : null}
+    </Screen>
+  )
+}
+
+/** 목록 머리 아래 한 줄: 찾는 곳 · 거른 조건 · 안 읽은 수 */
+function Strip({ children }: { children: React.ReactNode }) {
+  return <div className="mx-4 flex min-h-8 shrink-0 flex-wrap items-center gap-1.5 border-b border-line pb-1 text-meta text-ink2">{children}</div>
+}
+
+/** 켜고 끄는 메뉴 항목 */
+function CheckItem({ on, children, onSelect }: { on: boolean; children: React.ReactNode; onSelect: () => void }) {
+  return (
+    <MenuItem role="menuitemcheckbox" aria-checked={on} onSelect={onSelect}>
+      <Check className={cn(!on && 'invisible')} />
+      {children}
+    </MenuItem>
+  )
+}
+
+/** 칸이 좁아 메일함 목록이 없을 때, 목록 제목을 눌러 메일함을 고른다 */
+function BoxPicker({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" data-testid="mail-box-picker" className="tap-target -ml-1 flex min-w-0 cursor-default items-center gap-1 rounded-md px-1 text-sub font-semibold text-ink hover:bg-hover">
+          <span className="truncate">{title}</span>
+          <ChevronDown className="size-3.5 shrink-0 text-ink2" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="w-pane-xs p-0"
+        onClick={(e) => {
+          if (e.target instanceof Element && e.target.closest('button:not([aria-expanded])')) setOpen(false)
+        }}
+      >
+        {children}
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -165,7 +727,7 @@ export default function MailScreen({ route, active }: ScreenProps) {
 function NoSender({ senders }: { senders: MailAccount[] }) {
   const t = useT()
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3">
+    <div className="flex items-center gap-3 border-b border-line bg-panel px-4 py-2">
       <p className="min-w-0 flex-1 text-sub text-ink">{senders.length ? t('mail.send_off') : t('mail.no_connection')}</p>
       <Button size="sm" onClick={() => go(CONNECTIONS)}>
         {t('mail.open_connections')}
@@ -173,102 +735,3 @@ function NoSender({ senders }: { senders: MailAccount[] }) {
     </div>
   )
 }
-
-function MailList({ rows, loading, empty, hint, onOpen }: { rows: MailRow[]; loading: boolean; empty: string; hint?: string; onOpen: (r: MailRow) => void }) {
-  const t = useT()
-  if (loading) return <SkeletonList rows={4} />
-  if (rows.length === 0) return <EmptyState icon={<Mail />} title={empty} description={hint} />
-  return (
-    <>
-      {rows.map((r) => (
-        <ListRow
-          key={r.id}
-          title={
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate">{r.subject || t('mail.no_subject')}</span>
-              {r.author !== 'app' && r.state !== 'sent' ? <Badge>{t('mail.by_ai')}</Badge> : null}
-              {r.state === 'sending' ? <Badge>{t('mail.sending')}</Badge> : null}
-              {r.uncertain && r.state === 'failed' ? <Badge tone="danger">{t('mail.uncertain')}</Badge> : null}
-              {r.error && r.state === 'held' ? <Badge tone="warn">{t('mail.not_sent')}</Badge> : null}
-            </span>
-          }
-          subtitle={[people([...r.to, ...r.cc, ...r.bcc]) || t('mail.no_recipient'), r.connection].join(' · ')}
-          meta={ago(r.sent_at ?? r.created_at)}
-          onClick={() => onOpen(r)}
-        />
-      ))}
-    </>
-  )
-}
-
-function ReadSheet({
-  mail: m,
-  canReply,
-  active,
-  onClose,
-  onReply,
-  onToTask,
-  onOpenTask,
-}: {
-  mail: ReceivedMail
-  canReply: boolean
-  active: boolean
-  onClose: () => void
-  onReply: () => void
-  onToTask: () => void
-  onOpenTask: (ref: string) => void
-}) {
-  const t = useT()
-  const made = useLatest('app.made_from', { kind: 'mail', key: m.id }, { active, scopes: ['tasks'] }).data?.items ?? []
-  return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent
-        title={m.title || t('mail.no_subject')}
-        description={[m.account, ago(m.created_at)].filter(Boolean).join(' · ')}
-        closeLabel={t('common.close')}
-        width="lg"
-        footer={
-          <div className="flex items-center justify-end gap-3">
-            {canReply ? null : <span className="min-w-0 flex-1 text-meta text-ink2">{t('mail.reply_off')}</span>}
-            <Button onClick={onToTask} data-testid="mail-to-task">
-              <ListPlus />
-              {t('tasks.to_task')}
-            </Button>
-            <Button variant="primary" disabled={!canReply} onClick={onReply}>
-              <Reply />
-              {t('mail.reply')}
-            </Button>
-          </div>
-        }
-      >
-        <ScrollArea className="flex-1">
-          <div className="flex flex-col gap-4 p-4">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sub">
-              <dt className="text-ink2">{t('mail.from')}</dt>
-              <dd className="min-w-0 break-words text-ink select-text">{m.meta.from ? addressLine([m.meta.from]) : ''}</dd>
-              <dt className="text-ink2">{t('mail.to')}</dt>
-              <dd className="min-w-0 break-words text-ink select-text">{addressLine(m.meta.to ?? [])}</dd>
-              {m.meta.cc?.length ? (
-                <>
-                  <dt className="text-ink2">{t('mail.cc')}</dt>
-                  <dd className="min-w-0 break-words text-ink select-text">{addressLine(m.meta.cc)}</dd>
-                </>
-              ) : null}
-            </dl>
-            {made.length ? (
-              <div data-testid="made-tasks">
-                <Section title={t('tasks.made_here')} count={made.length} bodyClassName="rounded-lg border border-line p-1">
-                  {made.map((i) => (
-                    <TaskRow key={i.ref} size="sm" item={i} onClick={() => onOpenTask(i.ref)} />
-                  ))}
-                </Section>
-              </div>
-            ) : null}
-            <p className="text-sub break-words whitespace-pre-wrap text-ink select-text">{m.body}</p>
-          </div>
-        </ScrollArea>
-      </SheetContent>
-    </Sheet>
-  )
-}
-

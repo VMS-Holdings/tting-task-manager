@@ -224,7 +224,7 @@ function myTurn(workspace: string | undefined): TurnItem[] {
       author: m.author,
       ...(m.uncertain ? { uncertain: true } : {}),
       at: m.created_at,
-      route: { screen: 'mail' },
+      route: { screen: 'mail', tab: 'drafts' },
     })
   items.push(...waitingMessages())
   for (const c of connections().filter((x) => x.status === 'needs_reauth' || x.status === 'expired'))

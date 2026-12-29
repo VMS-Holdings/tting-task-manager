@@ -22,7 +22,7 @@ for (const [os, userAgent] of [['Windows', WINDOWS], ['Linux', LINUX]] as const)
       expect(await shown(page)).not.toMatch(MAC_KEYS)
 
       await page.goto(`${APP}/help`)
-      await expect(page.locator('li', { hasText: 'Archive' }).locator('kbd')).toHaveText(['Ctrl', 'Backspace'])
+      await expect(page.locator('li', { hasText: 'Archive (a task is finished)' }).locator('kbd')).toHaveText(['Ctrl', 'Backspace'])
       await expect(page.locator('li', { hasText: 'Call the AI assistant' }).locator('kbd')).toHaveText(['Ctrl', 'Ctrl'])
       await page.goto(`${APP}/help?tab=docs&doc=getting-started`)
       await expect(page.locator('article code', { hasText: 'Ctrl+K' }).first()).toBeVisible()

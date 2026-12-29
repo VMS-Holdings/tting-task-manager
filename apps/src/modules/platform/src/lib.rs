@@ -10,6 +10,7 @@ pub mod ax;
 mod claude_desktop;
 mod desktop_app;
 mod display;
+mod downloads;
 mod focus;
 mod keys;
 mod local;
@@ -27,6 +28,7 @@ mod teams;
 pub use claude_desktop::claude_desktop_dirs;
 pub use desktop_app::{DesktopApp, has_desktop_app};
 pub use display::prefer_x11_on_wayland;
+pub use downloads::{downloads_dir, mark_from_outside, safe_name, save_new};
 pub use focus::{FIXED_WINDOW_RESIZES, activate_app, front_app, is_front};
 #[cfg(target_os = "macos")]
 pub use focus::{set_window_height, window_seen};
@@ -70,11 +72,6 @@ pub fn home_dir() -> PathBuf {
 /// 사용자의 홈 폴더.
 pub fn user_home() -> PathBuf {
     dirs::home_dir().unwrap_or_else(|| PathBuf::from("."))
-}
-
-/// OS 의 다운로드 폴더. 폴더가 없으면 `None`.
-pub fn downloads_dir() -> Option<PathBuf> {
-    dirs::download_dir().filter(|d| d.is_dir())
 }
 
 /// 에이전트 CLI 들의 홈을 시험 홈으로 바꾼다.

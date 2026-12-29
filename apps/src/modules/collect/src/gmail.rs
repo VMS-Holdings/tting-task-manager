@@ -91,6 +91,8 @@ pub(crate) fn mail(m: &Value) -> Option<Mail> {
             .map(|d| d.to_utc()),
         text: text(m, "snippet").map(|t| tting_task_manager_mail::without_filler(&t)),
         automated: labels.iter().any(|l| AUTOMATED_LABELS.contains(l)),
+        seen: Some(!labels.contains(&"UNREAD")),
+        flagged: labels.contains(&"STARRED"),
         ..Default::default()
     })
 }

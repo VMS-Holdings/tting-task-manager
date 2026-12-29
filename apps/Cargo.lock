@@ -3702,6 +3702,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7cf90f9a98c022f60db5c29f57aad3c844136cfd850dff03ddf4ddc692fea06d"
 dependencies = [
  "encodify",
+ "encoding_rs",
  "hashify",
  "memchr",
  "simdutf8",
@@ -7709,6 +7710,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "base64 0.22.1",
  "chrono",
  "futures",
  "regex",
@@ -7729,6 +7731,7 @@ dependencies = [
  "tting-task-manager-kakaotalk",
  "tting-task-manager-mail",
  "tting-task-manager-mcp",
+ "tting-task-manager-platform",
  "tting-task-manager-runtime",
  "tting-task-manager-scrub",
  "tting-task-manager-secrets",
@@ -8101,7 +8104,6 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "chrono",
- "futures",
  "mail-builder",
  "mail-parser",
  "regex",
