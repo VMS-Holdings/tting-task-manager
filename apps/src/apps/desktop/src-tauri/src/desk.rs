@@ -49,11 +49,11 @@ struct Place {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Area {
-    x: i32,
-    y: i32,
-    w: i32,
-    h: i32,
+pub(crate) struct Area {
+    pub(crate) x: i32,
+    pub(crate) y: i32,
+    pub(crate) w: i32,
+    pub(crate) h: i32,
 }
 
 #[derive(Default)]
@@ -259,7 +259,7 @@ fn load_places() -> HashMap<String, Place> {
         .unwrap_or_default()
 }
 
-fn area_of(m: &tauri::Monitor) -> Area {
+pub(crate) fn area_of(m: &tauri::Monitor) -> Area {
     let a = m.work_area();
     Area {
         x: a.position.x,

@@ -716,7 +716,7 @@ export function onServerEvent(l: Listener): () => void {
   return () => listeners.delete(l)
 }
 
-export async function onShellEvent<P>(name: 'tting-task-manager://watchdog' | 'tting-task-manager://theme' | 'tting-task-manager://route' | 'tting-task-manager://update' | 'tting-task-manager://voice' | 'tting-task-manager://desk' | 'tting-task-manager://quit', cb: (p: P) => void): Promise<() => void> {
+export async function onShellEvent<P>(name: 'tting-task-manager://watchdog' | 'tting-task-manager://theme' | 'tting-task-manager://route' | 'tting-task-manager://update' | 'tting-task-manager://voice' | 'tting-task-manager://desk' | 'tting-task-manager://quit' | 'tting-task-manager://peer', cb: (p: P) => void): Promise<() => void> {
   if (!inTauri) return () => {}
   const { listen } = await import('@tauri-apps/api/event')
   return listen<P>(name, (ev) => cb(ev.payload))
