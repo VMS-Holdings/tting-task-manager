@@ -28,6 +28,7 @@ import { act } from '../../shell/data'
 import { lastReport, resultPlace, seqAt } from './blocks'
 import { ChatPane } from './ChatPane'
 import { DeleteRunDialog } from './DeleteRun'
+import { PaneName, type PaneSwap } from './PaneName'
 import { PrBadge } from './PrBadge'
 import { runPrs } from './prs'
 import { canRestart, canRestartSession, runLive, runNames, runStateLabel, runTone, stopError, waitingKind } from './runs'
@@ -59,6 +60,7 @@ export function RunBench({
   outputsOpen,
   dragOf,
   outputDrag,
+  swaps,
   alone,
 }: {
   taskRef: string
@@ -77,6 +79,8 @@ export function RunBench({
   /** 탭 · 결과물 카드를 끌어 칸에 놓으면 거기에 열린다 */
   dragOf?: (run: Run, label: string) => RunDrag
   outputDrag?: (p: Preview) => RunDrag
+  /** Run 칸이 나란히 열려 있다: Run 탭 대신 이 Run 의 이름만 적고, 바꿔 열 것은 이것뿐이다 */
+  swaps?: PaneSwap[]
   /** 이 Run 만 띄운 창: Run 탭 대신 할 일 제목을 적고, 지우면 `onGone` */
   alone?: { title: string; onGone: () => void }
 }) {
@@ -156,6 +160,8 @@ export function RunBench({
             ) : null}
             {alone ? (
               <span className="min-w-0 truncate text-sub font-semibold text-ink">{alone.title}</span>
+            ) : swaps ? (
+              <PaneName name={name} swaps={swaps} />
             ) : (
               <div className="no-scrollbar min-w-0 overflow-x-auto">
                 <DragTabs
@@ -190,15 +196,15 @@ export function RunBench({
 
       <div className="flex shrink-0 flex-col gap-2 border-b border-line px-4 py-3">
         {/* 칸에서 가장 눈에 띄는 이름 줄도 잡아 끈다 (목표 글은 고르고 고칠 수 있게 두었다) */}
-        <div {...pane?.grip({ title: name })} className="-mx-4 -mt-3 flex items-start gap-3 px-4 pt-3" data-testid="run-title-row">
-          <div className="min-w-0 flex-1">
+        <div {...pane?.grip({ title: name })} className="-mx-4 -mt-3 flex flex-wrap items-start gap-x-3 gap-y-1.5 px-4 pt-3" data-testid="run-title-row">
+          <div className={swaps ? 'flex-auto' : 'min-w-0 flex-1'}>
             <div className="flex min-h-7 items-center gap-2">
-              <span data-testid="run-name" className="min-w-0 truncate text-sub font-semibold text-ink">{name}</span>
+              {swaps ? null : <span data-testid="run-name" className="min-w-0 truncate text-sub font-semibold text-ink">{name}</span>}
               {state ? <Status tone={runTone(run.state)} pulse={runLive(run.state)} label={state} /> : null}
               <LiveBadge kind={view.approvals.length ? 'approval' : waitingKind(run)} />
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
             {runLive(run.state) ? (
               <Button size="sm" variant="ghost" onClick={() => void doAct('runs.stop', t('chat.stopped'))}>
                 <Square />

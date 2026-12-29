@@ -40,7 +40,7 @@ export function TokenMeter({ session, name, detailed, className }: { session: Se
           type="button"
           aria-label={t('chat.tokens')}
           data-testid="token-meter"
-          className={cn('-mx-1.5 inline-flex h-7 cursor-default items-center gap-1.5 rounded-sm px-1.5 text-meta whitespace-nowrap text-ink2 tabular-nums hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink', className)}
+          className={cn(detailed ? 'min-h-7 flex-wrap' : 'h-7', '-mx-1.5 inline-flex cursor-default items-center gap-1.5 rounded-sm px-1.5 text-meta whitespace-nowrap text-ink2 tabular-nums hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink', className)}
         >
           {pct === null ? null : <MiniMeter percent={pct} />}
           {c ? (

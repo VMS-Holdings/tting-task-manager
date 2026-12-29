@@ -286,6 +286,7 @@
   "pane_below": "Below",
   "pane_open": "Open here",
   "pane_close": "Close pane",
+  "pane_change": "Show something else in this pane",
   "pane_solo": "Show only one",
   "pane_all": "Show all panes",
   "pane_drop_here": "Place here",

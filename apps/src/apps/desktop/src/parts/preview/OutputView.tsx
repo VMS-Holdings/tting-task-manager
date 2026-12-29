@@ -54,6 +54,7 @@ export function OutputView({
   onSent,
   showMaker,
   widens = true,
+  tabs = true,
   dragOf,
 }: {
   task: string
@@ -67,6 +68,8 @@ export function OutputView({
   showMaker?: boolean
   /** 「크게」를 둔다 (할 일 방에서만 접을 것이 있다) */
   widens?: boolean
+  /** 파일 탭을 둔다. 결과물 칸을 나란히 열면 칸의 제목 줄이 파일 이름을 적는다 */
+  tabs?: boolean
   /** 탭을 끌어 칸에 놓으면 거기에 열린다 (할 일 전체의 결과물 칸) */
   dragOf?: (p: Preview) => PaneDragProps
 }) {
@@ -88,7 +91,7 @@ export function OutputView({
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg" data-testid="output-view">
       <PaneHead
-        leading={
+        leading={tabs ? (
           <div className="no-scrollbar min-w-0 overflow-x-auto">
             <DragTabs
               aria-label={t('chat.outputs')}
@@ -110,7 +113,7 @@ export function OutputView({
               }))}
             />
           </div>
-        }
+        ) : undefined}
         actions={
           <>
             <Button size="sm" variant="ghost" onClick={() => void openPreview(current.id).then((ok) => ok || toast(current.path))}>

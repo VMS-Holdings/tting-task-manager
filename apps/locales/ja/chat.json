@@ -286,6 +286,7 @@
   "pane_below": "下",
   "pane_open": "ここに開くもの",
   "pane_close": "この分割を閉じる",
+  "pane_change": "このペインに別のものを表示",
   "pane_solo": "1 つだけ表示",
   "pane_all": "すべて表示",
   "pane_drop_here": "ここに入れる",
