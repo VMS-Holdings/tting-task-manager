@@ -1,5 +1,6 @@
 //! 시험용 가짜 받은편지함과 SMTP 서버. 원문을 넣으면 UID 를 차례로 붙이고, 비밀번호가 다르면 거절한다.
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -8,14 +9,30 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tting_task_manager_base::{AppError, AppResult};
 
-use crate::{Batch, Mail, Mailbox, Server, parse};
+use crate::{Batch, Change, Changed, Key, Known, Mail, Mailbox, Mark, Marks, Place, Server, parse};
+
+/// 가짜 메일함에 든 메일 하나.
+#[derive(Debug, Clone)]
+pub struct Held {
+    /// 이 계정의 메일함에만 있다. 없으면 모든 계정이 함께 본다.
+    pub user: Option<String>,
+    pub mail: Mail,
+    pub raw: String,
+    pub place: Place,
+    pub seen: bool,
+    pub flagged: bool,
+}
 
 #[derive(Debug)]
 pub struct FakeMailbox {
     password: String,
     user: Option<String>,
-    pub uid_validity: u32,
-    mails: Mutex<Vec<Mail>>,
+    uid_validity: AtomicU32,
+    /// 보관함이 없는 서버인 척한다.
+    pub no_archive: bool,
+    /// 옮긴 메일의 새 번호를 알려 주지 않는 서버인 척한다.
+    pub no_new_uids: bool,
+    pub held: Mutex<Vec<Held>>,
     /// 로그인한 `(호스트, 아이디)`.
     pub logins: Mutex<Vec<(String, String)>>,
 }
@@ -25,8 +42,10 @@ impl FakeMailbox {
         Self {
             password: password.into(),
             user: None,
-            uid_validity: 1,
-            mails: Mutex::default(),
+            uid_validity: AtomicU32::new(1),
+            no_archive: false,
+            no_new_uids: false,
+            held: Mutex::default(),
             logins: Mutex::default(),
         }
     }
@@ -39,10 +58,55 @@ impl FakeMailbox {
     }
 
     pub fn deliver(&self, raw: &str) -> u32 {
-        let mut mails = self.mails.lock().unwrap();
-        let uid = mails.last().map_or(1, |m| m.uid + 1);
-        mails.push(parse(uid, raw.as_bytes(), None));
+        self.put(None, raw)
+    }
+
+    /// 한 계정의 받은편지함에만 넣는다. 번호는 계정마다 1 부터 따로 붙는다.
+    pub fn deliver_to(&self, user: &str, raw: &str) -> u32 {
+        self.put(Some(user), raw)
+    }
+
+    fn put(&self, user: Option<&str>, raw: &str) -> u32 {
+        let mut held = self.held.lock().unwrap();
+        let uid = next_uid(&held, user);
+        held.push(Held {
+            user: user.map(str::to_string),
+            mail: parse(uid, raw.as_bytes(), None),
+            raw: raw.into(),
+            place: Place::Inbox,
+            seen: false,
+            flagged: false,
+        });
         uid
+    }
+
+    fn validity(&self) -> u32 {
+        self.uid_validity.load(Ordering::SeqCst)
+    }
+
+    /// 서버가 메일 번호를 새로 매긴다.
+    pub fn renumber(&self) {
+        self.uid_validity.fetch_add(1, Ordering::SeqCst);
+        for h in self.held.lock().unwrap().iter_mut() {
+            h.mail.uid += 100;
+        }
+    }
+
+    /// 다른 메일 앱에서 고친 것처럼 바꾼다.
+    pub fn edit(&self, uid: u32, f: impl FnOnce(&mut Held)) {
+        let mut held = self.held.lock().unwrap();
+        f(held.iter_mut().find(|h| h.mail.uid == uid).unwrap());
+    }
+
+    /// `(제목, 있는 곳, 읽음, 별표)`
+    pub fn seen_as(&self) -> Vec<(String, Place, bool, bool)> {
+        let held = self.held.lock().unwrap();
+        held.iter()
+            .map(|h| {
+                let subject = h.mail.subject.clone().unwrap_or_default();
+                (subject, h.place, h.seen, h.flagged)
+            })
+            .collect()
     }
 
     fn login(&self, srv: &Server, user: &str, password: &str) -> AppResult<()> {
@@ -54,6 +118,35 @@ impl FakeMailbox {
             return Err(AppError::forbidden("IMAP login rejected: fake"));
         }
         Ok(())
+    }
+}
+
+impl Held {
+    fn of(&self, user: &str) -> bool {
+        self.user.as_deref().is_none_or(|u| u == user)
+    }
+}
+
+fn next_uid(held: &[Held], user: Option<&str>) -> u32 {
+    let mine = held.iter().filter(|h| h.user.as_deref() == user);
+    mine.map(|h| h.mail.uid).max().unwrap_or(0) + 1
+}
+
+/// `key` 가 가리키는 메일들의 자리. 번호는 Message-ID 까지 같을 때만 믿고, 아니면 Message-ID 로 찾는다.
+fn find(held: &[Held], user: &str, at: Place, validity: u32, key: &Key) -> Vec<usize> {
+    let here = |uids: Option<&[u32]>| -> Vec<usize> {
+        let all = held.iter().enumerate();
+        all.filter(|(_, h)| h.of(user) && h.place == at)
+            .filter(|(_, h)| h.mail.message_id == key.message_id)
+            .filter(|(_, h)| uids.is_none_or(|u| u.contains(&h.mail.uid)))
+            .map(|(i, _)| i)
+            .collect()
+    };
+    let uids = key.uids.as_ref().filter(|(v, _)| *v == validity);
+    let hits = uids.map(|(_, u)| here(Some(u))).unwrap_or_default();
+    match hits.is_empty() && key.message_id.is_some() {
+        true => here(None),
+        false => hits,
     }
 }
 
@@ -74,22 +167,114 @@ impl Mailbox for FakeMailbox {
     ) -> AppResult<Batch> {
         self.login(srv, user, password)?;
         let floor = after
-            .filter(|(v, _)| *v == self.uid_validity)
+            .filter(|(v, _)| *v == self.validity())
             .map_or(0, |(_, u)| u);
-        let mails: Vec<Mail> = self
-            .mails
+        let mut mails: Vec<Mail> = self
+            .held
             .lock()
             .unwrap()
             .iter()
-            .filter(|m| m.uid > floor)
-            .take(limit)
-            .cloned()
+            .filter(|h| h.of(user) && h.place == Place::Inbox && h.mail.uid > floor)
+            .map(|h| h.mail.clone())
             .collect();
+        mails.sort_by_key(|m| m.uid);
+        mails.truncate(limit);
         Ok(Batch {
-            uid_validity: self.uid_validity,
+            uid_validity: self.validity(),
             last_uid: mails.last().map_or(floor, |m| m.uid),
             mails,
         })
+    }
+
+    async fn marks(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        known: &Known,
+    ) -> AppResult<Marks> {
+        self.login(srv, user, password)?;
+        let same = known.uid_validity == Some(self.validity());
+        let first_uid = if same { known.first_uid.max(1) } else { 1 };
+        let held = self.held.lock().unwrap();
+        Ok(Marks {
+            uid_validity: self.validity(),
+            first_uid,
+            mails: held
+                .iter()
+                .filter(|h| h.of(user) && h.place == Place::Inbox && h.mail.uid >= first_uid)
+                .map(|h| Mark {
+                    uid: h.mail.uid,
+                    seen: h.seen,
+                    flagged: h.flagged,
+                    message_id: h
+                        .mail
+                        .message_id
+                        .clone()
+                        .filter(|_| !(same && known.uids.contains(&h.mail.uid))),
+                })
+                .collect(),
+        })
+    }
+
+    async fn change(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        at: Place,
+        keys: &[Key],
+        change: Change,
+    ) -> AppResult<Vec<Changed>> {
+        self.login(srv, user, password)?;
+        if self.no_archive && change == Change::Move(Place::Archive) {
+            return Err(crate::mailbox::no_folder(Place::Archive));
+        }
+        let mut held = self.held.lock().unwrap();
+        let hits: Vec<Vec<usize>> = keys
+            .iter()
+            .map(|k| find(&held, user, at, self.validity(), k))
+            .collect();
+        for &i in hits.iter().flatten() {
+            match change {
+                Change::Seen(on) => held[i].seen = on,
+                Change::Flagged(on) => held[i].flagged = on,
+                Change::Move(to) => {
+                    // 옮긴 메일은 새 번호를 받는다.
+                    held[i].mail.uid = next_uid(&held, held[i].user.as_deref());
+                    held[i].place = to;
+                }
+            }
+        }
+        let landed = |hit: &[usize]| {
+            let moved = matches!(change, Change::Move(_)) && !self.no_new_uids;
+            moved.then(|| {
+                let uids = hit.iter().map(|&i| held[i].mail.uid).collect();
+                (self.validity(), uids)
+            })
+        };
+        Ok(hits
+            .iter()
+            .map(|hit| match hit.is_empty() {
+                true => Changed::Missing,
+                false => Changed::Done(landed(hit)),
+            })
+            .collect())
+    }
+
+    async fn source(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        at: Place,
+        key: &Key,
+    ) -> AppResult<Option<Vec<u8>>> {
+        self.login(srv, user, password)?;
+        let held = self.held.lock().unwrap();
+        Ok(find(&held, user, at, self.validity(), key)
+            .first()
+            .map(|&i| held[i].raw.clone().into_bytes()))
     }
 }
 

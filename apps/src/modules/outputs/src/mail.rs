@@ -9,7 +9,7 @@ use base64::engine::general_purpose::STANDARD;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tting_task_manager_accounts::providers::{self, Cap};
+use tting_task_manager_accounts::providers::Cap;
 use tting_task_manager_accounts::{client, names, store};
 use tting_task_manager_base::{AppError, AppResult, hash::sha256_hex, ids::new_id};
 use tting_task_manager_config::{AccountConfig, Config};
@@ -103,16 +103,10 @@ fn sendable(cfg: &Config, account: &str) -> bool {
 
 /// 이 계정으로 보낼 때의 보내는 사람. 아이디만 있으면 그 메일 서비스의 주소로 바꾼다.
 fn sender(cfg: &Config, account: &str) -> AppResult<Addr> {
-    let (_, c) = cfg
-        .connection_of(account)
-        .ok_or_else(|| client::not_connected(account))?;
-    let user = c.username.as_deref().unwrap_or_default();
-    let label = store::identity_of(c.identity.as_ref()).1;
-    let email = match (user, providers::mail_domains(&c.provider).first()) {
-        (u, _) if u.contains('@') => Some(u.to_string()),
-        (u, Some(domain)) if !u.is_empty() => Some(format!("{u}@{domain}")),
-        _ => label.filter(|l| l.contains('@')),
-    };
+    if cfg.connection_of(account).is_none() {
+        return Err(client::not_connected(account));
+    }
+    let email = names::email_of(cfg, account);
     let email = email.and_then(|e| compose::address(&e).ok());
     let email = email.ok_or_else(|| {
         AppError::invalid(format!("{account}: no sender address")).keyed(
@@ -236,12 +230,23 @@ pub struct SaveArgs {
     /// 답장할 메일의 memory ID
     pub reply_to: Option<String>,
     pub task: Option<String>,
+    /// 쓰다 만 메일이다. 주소가 틀려도 쓴 글을 잃지 않게 그대로 저장한다. 보낼 때 다시 본다.
+    #[serde(default)]
+    pub unfinished: bool,
 }
 
-fn addresses(list: &[String]) -> AppResult<Vec<Addr>> {
+fn addresses(list: &[String], unfinished: bool) -> AppResult<Vec<Addr>> {
+    let as_written = |s: &str| Addr {
+        name: None,
+        email: s.chars().filter(|c| !c.is_control()).collect(),
+    };
     list.iter()
-        .filter(|s| !s.trim().is_empty())
-        .map(|s| compose::address(s))
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(|s| match compose::address(s) {
+            Err(_) if unfinished => Ok(as_written(s)),
+            r => r,
+        })
         .collect()
 }
 
@@ -328,9 +333,9 @@ pub async fn save(ctx: &Arc<Ctx>, mut a: SaveArgs, author: &str) -> AppResult<Ma
     } else if let Some(item) = a.reply_to.clone().filter(|r| !r.is_empty()) {
         fill_reply(ctx, &item, &mut a, &mut d).await?;
     }
-    d.to = addresses(&a.to)?;
-    d.cc = addresses(&a.cc)?;
-    d.bcc = addresses(&a.bcc)?;
+    d.to = addresses(&a.to, a.unfinished)?;
+    d.cc = addresses(&a.cc, a.unfinished)?;
+    d.bcc = addresses(&a.bcc, a.unfinished)?;
     d.subject = a.subject.trim().to_string();
     d.body = a.body.clone();
     check_text(&d.subject, &d.body)?;
@@ -575,6 +580,9 @@ pub(crate) async fn release(ctx: &Arc<Ctx>, a: &ReleaseArgs) -> AppResult<()> {
         return Err(AppError::invalid("no recipients")
             .with_key("server.error.mail_no_recipient", Default::default()));
     }
+    for to in d.to.iter().chain(&d.cc).chain(&d.bcc) {
+        compose::address(&to.email)?;
+    }
     let changed = || {
         AppError::conflict("the draft changed after it was shown")
             .with_key("server.error.mail_changed", Default::default())
@@ -689,7 +697,7 @@ async fn finish(ctx: &Arc<Ctx>, row: &OutputRow, sent: Result<Value, SendError>)
 }
 
 fn mail_route() -> Value {
-    json!({"screen": "mail"})
+    json!({"screen": "mail", "tab": "drafts"})
 }
 
 /// 보낸 뒤 한 번: 첨부를 지우고, 할 일 활동 기록과 memory 에 남긴다.
@@ -993,6 +1001,8 @@ async fn revise(ctx: &Arc<Ctx>, id: &str, a: &Value) -> AppResult<MailRow> {
         bcc: people("bcc", &d.bcc),
         subject: text("subject", &d.subject),
         body: text("body", &d.body),
+        // 사람이 쓰다 만 주소를 두고 다른 것만 고칠 수 있다.
+        unfinished: ["to", "cc", "bcc"].iter().all(|k| a.get(*k).is_none()),
         ..Default::default()
     };
     no_secret(&args)?;

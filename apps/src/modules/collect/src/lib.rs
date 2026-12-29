@@ -20,6 +20,7 @@ pub mod kakaotalk;
 pub mod line;
 mod linear;
 mod linear_mcp;
+pub mod mailbox;
 pub mod messenger;
 mod notion;
 mod outlook;
@@ -196,8 +197,10 @@ async fn run_once(ctx: &Arc<Ctx>, source: Option<&str>) -> AppResult<Vec<Report>
     let n: i64 = reps
         .iter()
         .map(|r| {
-            r.counts.get("inserted").copied().unwrap_or(0)
-                + r.counts.get("changed").copied().unwrap_or(0)
+            ["inserted", "changed", "marked"]
+                .iter()
+                .filter_map(|k| r.counts.get(*k))
+                .sum::<i64>()
         })
         .sum();
     if n > 0 {
@@ -220,24 +223,25 @@ struct CallsArgs {
 
 /// 앱이 보낸 메일 한 통.
 #[derive(Deserialize)]
-struct SentArgs {
-    account: String,
+pub struct SentArgs {
+    pub account: String,
     /// 제공자가 준 ID, 없으면 메시지 ID
-    id: String,
-    from: Addr,
-    to: Vec<Addr>,
-    cc: Vec<Addr>,
-    bcc: Vec<Addr>,
-    subject: String,
-    text: String,
-    message_id: Option<String>,
-    references: Vec<String>,
-    at: DateTime<Utc>,
+    pub id: String,
+    pub from: Addr,
+    pub to: Vec<Addr>,
+    pub cc: Vec<Addr>,
+    pub bcc: Vec<Addr>,
+    pub subject: String,
+    pub text: String,
+    pub message_id: Option<String>,
+    pub references: Vec<String>,
+    pub at: DateTime<Utc>,
 }
 
-async fn record_sent(ctx: &Arc<Ctx>, a: SentArgs) -> AppResult<()> {
-    let env = live_env(ctx)?;
-    let acc = store_account(&env.config, &a.account)?;
+/// 보낸 메일을 같은 연결의 메일함에 둔다. 답장이 받은 메일과 한 스레드로 묶인다.
+pub async fn record_sent(env: &CollectEnv, a: SentArgs) -> AppResult<()> {
+    let source = store_account(&env.config, &a.account)?.source;
+    let acc = store_account(&env.config, mailbox::of_sender(&env.config, &a.account))?;
     let mail = Mail {
         message_id: a.message_id,
         references: a.references,
@@ -250,11 +254,8 @@ async fn record_sent(ctx: &Arc<Ctx>, a: SentArgs) -> AppResult<()> {
         ..Default::default()
     };
     let extra = json!({"sent": true, "bcc": a.bcc});
-    let source = acc.source.clone();
     let mut rep = Report::new(&acc);
-    imap::save_mail(&env, &acc, &source, a.id, &mail, extra, &mut rep).await?;
-    ctx.events.changed_with("memory", json!({"count": 1}));
-    Ok(())
+    imap::save_mail(env, &acc, &source, a.id, &mail, extra, &mut rep).await
 }
 
 fn store_account(cfg: &Config, name: &str) -> AppResult<Account> {
@@ -282,9 +283,11 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
         Ok(json!({"items": found}))
     });
     r.handle(&ctx, "memory.record_sent", |c, a: SentArgs| async move {
-        record_sent(&c, a).await?;
+        record_sent(&live_env(&c)?, a).await?;
+        c.events.changed_with("memory", json!({"count": 1}));
         Ok(json!({"ok": true}))
     });
+    mailbox::rpc(&ctx, &mut r);
     r
 }
 

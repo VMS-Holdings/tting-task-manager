@@ -1,4 +1,4 @@
-//! 메일: IMAP 받은편지함 읽기, 보낼 원문 만들기([`compose`]), SMTP([`smtp`]).
+//! 메일: IMAP 받은편지함 읽기와 고치기, 보낼 원문 만들기([`compose`]), SMTP([`smtp`]).
 //! IMAP 은 993 암시적 TLS 만 쓰고, 개발용 루프백만 평문을 허락한다.
 //! 메일 원문은 크기 상한 안에서만 받아 머리와 글 부분만 꺼낸다.
 
@@ -6,9 +6,9 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use async_imap::Client;
+use async_imap::imap_proto::AttributeValue;
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, Utc};
-use futures::TryStreamExt;
 use mail_parser::{AddressList, MessageParser};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -20,7 +20,12 @@ use tting_task_manager_base::{AppError, AppResult};
 pub mod compose;
 #[cfg(any(test, feature = "fake"))]
 pub mod fake;
+mod full;
+mod mailbox;
 pub mod smtp;
+
+pub use full::{Full, Part, full, part};
+pub use mailbox::{Change, Changed, Key, Known, Mark, Marks, Place, Uids};
 
 const IMAPS_PORT: u16 = 993;
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -103,6 +108,11 @@ pub struct Mail {
     pub list_id: Option<String>,
     /// 사람이 아니라 기계가 보낸 메일(Auto-Submitted · Precedence bulk/list · List-Unsubscribe)
     pub automated: bool,
+    /// 첨부 파일 이름
+    pub files: Vec<String>,
+    /// 읽음 여부를 함께 주는 서비스에서만. IMAP 은 [`Mailbox::marks`] 로 따로 읽는다.
+    pub seen: Option<bool>,
+    pub flagged: bool,
 }
 
 /// 받은 메일과 다음에 이어 읽을 자리(UIDVALIDITY · 마지막 UID).
@@ -128,6 +138,33 @@ pub trait Mailbox: Send + Sync {
         since: NaiveDate,
         limit: usize,
     ) -> AppResult<Batch>;
+    /// 받은편지함에 지금 있는 메일들의 읽음 · 별표.
+    async fn marks(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        known: &Known,
+    ) -> AppResult<Marks>;
+    /// `at` 에 있는 메일들을 고친다. 키마다 결과를 돌려준다.
+    async fn change(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        at: Place,
+        keys: &[Key],
+        change: Change,
+    ) -> AppResult<Vec<Changed>>;
+    /// 메일 하나의 원문. 읽음 표시를 남기지 않는다. 없으면 `None`.
+    async fn source(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        at: Place,
+        key: &Key,
+    ) -> AppResult<Option<Vec<u8>>>;
 }
 
 #[derive(Debug, Default)]
@@ -153,6 +190,39 @@ impl Mailbox for LiveMailbox {
         limit: usize,
     ) -> AppResult<Batch> {
         fetch_inbox(srv, user, password, after, since, limit).await
+    }
+
+    async fn marks(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        known: &Known,
+    ) -> AppResult<Marks> {
+        mailbox::marks(srv, user, password, known).await
+    }
+
+    async fn change(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        at: Place,
+        keys: &[Key],
+        change: Change,
+    ) -> AppResult<Vec<Changed>> {
+        mailbox::change(srv, user, password, at, keys, change).await
+    }
+
+    async fn source(
+        &self,
+        srv: &Server,
+        user: &str,
+        password: &str,
+        at: Place,
+        key: &Key,
+    ) -> AppResult<Option<Vec<u8>>> {
+        mailbox::source(srv, user, password, at, key).await
     }
 }
 
@@ -229,10 +299,8 @@ async fn fetch_inbox(
         _ => format!("SINCE {}", since.format("%d-%b-%Y")),
     };
     let floor = after.filter(|(v, _)| *v == validity).map_or(0, |(_, u)| u);
-    let mut uids: Vec<u32> = s
-        .uid_search(&query)
-        .await
-        .map_err(|e| unavailable("search", e))?
+    let mut uids: Vec<u32> = mailbox::search(&mut s, &query)
+        .await?
         .into_iter()
         .filter(|u| *u > floor)
         .collect();
@@ -245,52 +313,28 @@ async fn fetch_inbox(
             .map(u32::to_string)
             .collect::<Vec<_>>()
             .join(",");
-        let sizes: Vec<(u32, u32)> = s
-            .uid_fetch(&set, "(UID RFC822.SIZE)")
-            .await
-            .map_err(|e| unavailable("fetch", e))?
-            .try_filter_map(|f| async move { Ok(f.uid.map(|u| (u, f.size.unwrap_or(0)))) })
-            .try_collect()
-            .await
-            .map_err(|e| unavailable("fetch", e))?;
+        let sizes = mailbox::fetch(&mut s, &set, "(UID RFC822.SIZE)", |attrs| {
+            attrs.iter().find_map(|a| match a {
+                AttributeValue::Rfc822Size(n) => Some(*n),
+                _ => None,
+            })
+        })
+        .await?;
         let (small, big): (Vec<_>, Vec<_>) =
             sizes.into_iter().partition(|(_, n)| *n <= BODY_MAX_BYTES);
-        for (set, item, whole) in [
-            (
-                small
-                    .iter()
-                    .map(|(u, _)| u.to_string())
-                    .collect::<Vec<_>>()
-                    .join(","),
-                "(UID INTERNALDATE BODY.PEEK[])",
-                true,
-            ),
-            (
-                big.iter()
-                    .map(|(u, _)| u.to_string())
-                    .collect::<Vec<_>>()
-                    .join(","),
-                "(UID INTERNALDATE BODY.PEEK[HEADER])",
-                false,
-            ),
+        for (some, item) in [
+            (small, "(UID INTERNALDATE BODY.PEEK[])"),
+            (big, "(UID INTERNALDATE BODY.PEEK[HEADER])"),
         ] {
-            if set.is_empty() {
+            if some.is_empty() {
                 continue;
             }
-            let fetched: Vec<_> = s
-                .uid_fetch(&set, item)
-                .await
-                .map_err(|e| unavailable("fetch", e))?
-                .try_collect()
-                .await
-                .map_err(|e| unavailable("fetch", e))?;
-            for f in fetched {
-                let Some(uid) = f.uid else { continue };
-                let raw = if whole { f.body() } else { f.header() };
-                if let Some(raw) = raw {
-                    mails.push(parse(uid, raw, f.internal_date().map(|d| d.to_utc())));
-                }
-            }
+            let set: Vec<String> = some.iter().map(|(u, _)| u.to_string()).collect();
+            let fetched = mailbox::fetch(&mut s, &set.join(","), item, |attrs| {
+                Some((mailbox::section(attrs)?, received_at(attrs)))
+            })
+            .await?;
+            mails.extend(fetched.iter().map(|(uid, (raw, at))| parse(*uid, raw, *at)));
         }
     }
     s.logout().await.map_err(|e| unavailable("logout", e))?;
@@ -300,6 +344,17 @@ async fn fetch_inbox(
         uid_validity: validity,
         last_uid,
         mails,
+    })
+}
+
+fn received_at(attrs: &[AttributeValue<'_>]) -> Option<DateTime<Utc>> {
+    attrs.iter().find_map(|a| match a {
+        AttributeValue::InternalDate(d) => {
+            DateTime::parse_from_str(d.trim(), "%d-%b-%Y %H:%M:%S %z")
+                .ok()
+                .map(|d| d.to_utc())
+        }
+        _ => None,
     })
 }
 
@@ -369,6 +424,9 @@ pub fn parse(uid: u32, raw: &[u8], internal: Option<DateTime<Utc>>) -> Mail {
             text: None,
             list_id: None,
             automated: false,
+            files: vec![],
+            seen: None,
+            flagged: false,
         };
     };
     let lower = |s: Option<String>| s.map(|v| v.trim().to_ascii_lowercase());
@@ -398,6 +456,9 @@ pub fn parse(uid: u32, raw: &[u8], internal: Option<DateTime<Utc>>) -> Mail {
         text: text.filter(|t| !t.is_empty()),
         list_id: header_raw(&m, "List-Id"),
         automated: auto,
+        files: full::file_names(&m),
+        seen: None,
+        flagged: false,
     }
 }
 
@@ -437,6 +498,31 @@ mod tests {
         let raw =
             format!("From: n@x.com\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{filler}소식");
         assert_eq!(parse(1, raw.as_bytes(), None).text.as_deref(), Some("소식"));
+    }
+
+    #[test]
+    fn reads_mail_that_is_not_utf8() {
+        for (charset, subject, body, want) in [
+            (
+                "ks_c_5601-1987",
+                "sN/A+7ytIL/kw7s=",
+                "vsiz58fPvLy/5C4gjGO55rCix88=",
+                ("견적서 요청", "안녕하세요. 똠방각하"),
+            ),
+            (
+                "iso-2022-jp",
+                "GyRCJCpDTiRpJDsbKEI=",
+                "GyRCJCpDTiRpJDsbKEI=",
+                ("お知らせ", "お知らせ"),
+            ),
+        ] {
+            let raw = format!(
+                "From: a@x.com\r\nSubject: =?{charset}?B?{subject}?=\r\nContent-Type: text/plain; charset=\"{charset}\"\r\nContent-Transfer-Encoding: base64\r\n\r\n{body}\r\n"
+            );
+            let m = parse(1, raw.as_bytes(), None);
+            assert_eq!(m.subject.as_deref(), Some(want.0));
+            assert_eq!(m.text.as_deref(), Some(want.1));
+        }
     }
 
     #[test]

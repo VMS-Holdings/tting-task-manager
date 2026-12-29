@@ -2,47 +2,9 @@
 
 use std::path::Component;
 
-use super::drops::safe_name;
+use tting_task_manager_platform::{safe_name, save_new};
+
 use super::*;
-
-/// `report.xlsx` → `report (2).xlsx`.
-fn numbered(name: &str, n: usize) -> String {
-    let p = Path::new(name);
-    let stem = p.file_stem().unwrap_or_default().to_string_lossy();
-    match p.extension() {
-        Some(ext) => format!("{stem} ({n}).{}", ext.to_string_lossy()),
-        None => format!("{stem} ({n})"),
-    }
-}
-
-/// 이미 있는 파일은 덮지 않고 번호를 붙인다.
-fn copy_new(from: &Path, dir: &Path, name: &str) -> std::io::Result<PathBuf> {
-    std::fs::create_dir_all(dir)?;
-    let mut src = std::fs::File::open(from)?;
-    let mut n = 1;
-    let (to, mut out) = loop {
-        let to = dir.join(if n == 1 {
-            name.to_string()
-        } else {
-            numbered(name, n)
-        });
-        let new = std::fs::File::options()
-            .write(true)
-            .create_new(true)
-            .open(&to);
-        match new {
-            Ok(f) => break (to, f),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => n += 1,
-            Err(e) => return Err(e),
-        }
-    };
-    if let Err(e) = std::io::copy(&mut src, &mut out) {
-        drop(out);
-        let _ = std::fs::remove_file(&to);
-        return Err(e);
-    }
-    Ok(to)
-}
 
 /// 데이터 폴더 안의 보통 파일. 링크로 밖을 가리키면 `None`.
 fn inside(root: &Path, file: &str) -> Option<PathBuf> {
@@ -97,10 +59,11 @@ impl PluginService {
                 .with_key("server.error.plugin_save_missing", vars(&[("id", id)]))
         })?;
         let name = safe_name(file);
-        let to = tokio::task::spawn_blocking(move || copy_new(&from, &dir, &name))
-            .await
-            .map_err(AppError::internal)?
-            .map_err(AppError::internal)?;
+        let to =
+            tokio::task::spawn_blocking(move || save_new(std::fs::File::open(from)?, &dir, &name))
+                .await
+                .map_err(AppError::internal)?
+                .map_err(AppError::internal)?;
         let name = to.file_name().map(|n| n.to_string_lossy().to_string());
         Ok(json!({ "path": to, "name": name }))
     }
@@ -109,30 +72,6 @@ impl PluginService {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn numbers_go_before_the_extension() {
-        assert_eq!(
-            numbered("발주서_20261226.xlsx", 2),
-            "발주서_20261226 (2).xlsx"
-        );
-        assert_eq!(numbered("README", 3), "README (3)");
-    }
-
-    #[test]
-    fn never_overwrites_and_keeps_counting() {
-        let d = tempfile::tempdir().unwrap();
-        let from = d.path().join("from");
-        let dir = d.path().join("Downloads");
-        for body in ["one", "two", "three"] {
-            std::fs::write(&from, body).unwrap();
-            copy_new(&from, &dir, "a.csv").unwrap();
-        }
-        let read = |n: &str| std::fs::read_to_string(dir.join(n)).unwrap();
-        assert_eq!(read("a.csv"), "one");
-        assert_eq!(read("a (2).csv"), "two");
-        assert_eq!(read("a (3).csv"), "three");
-    }
 
     #[test]
     fn only_plain_files_inside_the_folder() {

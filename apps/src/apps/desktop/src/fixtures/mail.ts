@@ -1,7 +1,8 @@
 // 고정 자료: 메일. 보내기는 잠깐 뒤 보낸 것으로 바뀐다.
-import type { MailAddr, MailRow, ReceivedMail } from '../api-types'
+import type { MailAddr, MailRow } from '../api-types'
 import { mailSenders } from './accounts'
 import { EMPTY } from './data'
+import { recordSent } from './mailbox'
 import { isMessage, sendMessage, takeMessage } from './messenger'
 import { FixtureError, type Handlers } from './types'
 import { changed } from './changed'
@@ -9,10 +10,12 @@ import { changed } from './changed'
 const SEND_MS = 600
 const iso = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString()
 
-const addr = (s: string): MailAddr => {
+const addr = (s: string, unfinished = false): MailAddr => {
   const m = /^(.*)<([^>]+)>$/.exec(s.trim())
   const email = (m?.[2] ?? s).trim().toLowerCase()
-  if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new FixtureError('invalid', `not an email address: ${s}`)
+  const ok = /^[^\s@]+@[^\s@]+$/.test(email)
+  if (!ok && unfinished) return { email: s.trim(), name: null }
+  if (!ok) throw new FixtureError('invalid', `not an email address: ${s}`)
   return { email, name: m?.[1]?.trim().replaceAll('"', '') || null }
 }
 
@@ -69,33 +72,6 @@ if (EMPTY) STATE.rows.length = 0
 /** 사람이 봐야 하는 메일 (사이드바 배지 · 오늘 화면 「내 차례」가 같은 것을 센다) */
 export const waitingMails = (): MailRow[] => STATE.rows.filter((r) => r.state === 'held' || r.state === 'failed')
 
-const RECEIVED: ReceivedMail[] = [
-  {
-    id: 'rm-1',
-    title: 'Quote for the Q1 rollout',
-    body: 'Hi Alex,\n\nCould you send the quote for 40 seats by Wednesday?\n\nMina',
-    account: 'Personal',
-    created_at: iso(3),
-    url: 'https://mail.example.com/m/rm-1',
-    meta: { from: { email: 'mina@partner.test', name: 'Mina Park' }, to: [{ email: 'alex@naver.test', name: 'Alex' }], cc: [] },
-  },
-  {
-    id: 'rm-2',
-    title: 'Photos from the weekend',
-    body: 'The album link is ready. Tell me which ones you want printed.',
-    account: 'Personal',
-    created_at: iso(26),
-    meta: { from: { email: 'jo@friends.test', name: 'Jo' }, to: [{ email: 'alex@naver.test', name: null }] },
-  },
-]
-
-/** 받은 메일 하나 (「할 일로」 · 원문 열기) */
-export function receivedMail(id: string): ReceivedMail {
-  const m = RECEIVED.find((x) => x.id === id)
-  if (!m) throw new FixtureError('not_found', `mail ${id}`)
-  return m
-}
-
 const find = (id: string) => {
   const r = STATE.rows.find((x) => x.id === id)
   if (!r) throw new FixtureError('not_found', `mail ${id}`)
@@ -110,13 +86,12 @@ const touch = (r: MailRow) => {
 export default {
   'mail.accounts': () => ({ items: mailSenders() }),
   'mail.list': () => ({ items: STATE.rows, waiting: waitingMails().length }),
-  'mail.received': ({ q }) => ({ items: RECEIVED.filter((m) => !q || `${m.title} ${m.body} ${m.meta.from?.name}`.toLowerCase().includes(q.toLowerCase())) }),
-  'mail.read': ({ id }) => receivedMail(id),
-  'mail.save': ({ id, reply_to, account, to, cc = [], bcc = [], subject, body }) => {
+  'mail.save': ({ id, reply_to, account, to, cc = [], bcc = [], subject, body, unfinished }) => {
+    const all = (list: string[]) => list.map((a) => addr(a, unfinished))
     const sender = mailSenders().find((a) => a.account === account)
     if (!sender?.write) throw new FixtureError('forbidden', 'sending mail is off')
     const r = id ? find(id) : row(`mail-${STATE.next++}`, { reply_to: reply_to ?? null, created_at: iso(0) })
-    Object.assign(r, { account: sender.account, connection: sender.name, from: sender.from, to: to.map(addr), cc: cc.map(addr), bcc: bcc.map(addr), subject, body, error: null })
+    Object.assign(r, { account: sender.account, connection: sender.name, from: sender.from, to: all(to), cc: all(cc), bcc: all(bcc), subject, body, error: null })
     if (!id) STATE.rows.unshift(r)
     return touch(r)
   },
@@ -151,12 +126,14 @@ export default {
       return { ok: true }
     }
     const r = find(id)
+    for (const a of [...r.to, ...r.cc, ...r.bcc]) addr(a.email)
     if (revision !== r.revision) throw new FixtureError('conflict', 'the draft changed after it was shown')
     r.state = 'sending'
     changed('outputs')
     setTimeout(() => {
       Object.assign(r, { state: 'sent', uncertain: false, error: null, sent_at: iso(0) })
       changed('outputs')
+      recordSent(r.id, r.reply_to, r.account.replace('smtp', 'imap'), r.from, r.to, r.cc, r.subject, r.body)
     }, SEND_MS)
     return { ok: true }
   },

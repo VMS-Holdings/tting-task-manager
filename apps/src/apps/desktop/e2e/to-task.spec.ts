@@ -6,8 +6,8 @@ const fields = (page: Page) => page.locator('[data-screen="rooms"] [data-task-fi
 
 test('a received mail becomes a task that leads back to the mail', async ({ page }) => {
   await page.goto(`${APP}/#/mail`)
-  await page.getByRole('tab', { name: 'Received' }).click()
-  await page.getByTestId('mail-to-task').first().click()
+  await page.getByRole('option', { name: /Quote for the Q1 rollout/ }).click()
+  await page.getByTestId('mail-to-task').click()
   const dialog = page.getByTestId('to-task-dialog')
   await expect(dialog.getByTestId('to-task-about')).toHaveText('From Mina Park · Quote for the Q1 rollout')
   const title = dialog.getByTestId('composer-title')
@@ -24,22 +24,20 @@ test('a received mail becomes a task that leads back to the mail', async ({ page
   await expect(origin).toHaveText('Quote for the Q1 rollout')
   await origin.click()
   await expect(page).toHaveURL(/#\/mail\?key=rm-1&tab=received/)
-  const sheet = page.getByRole('dialog', { name: 'Quote for the Q1 rollout' })
-  await expect(sheet.getByText('Could you send the quote for 40 seats by Wednesday?')).toBeVisible()
-  await sheet.getByTestId('made-tasks').getByRole('button', { name: 'Send Mina the Q1 quote' }).click()
+  const reader = page.getByTestId('mail-reader')
+  await expect(reader.getByText('Could you send the quote for 40 seats by Wednesday?')).toBeVisible()
+  await reader.getByTestId('made-tasks').getByRole('button', { name: 'Send Mina the Q1 quote' }).click()
   await expect(page).toHaveURL(/#\/rooms\?task=/)
-  await expect(sheet).toBeHidden()
 })
 
-test('the open mail has the same button', async ({ page }) => {
+test('a task made with Enter shows up under the mail', async ({ page }) => {
   await page.goto(`${APP}/#/mail?tab=received`)
-  await page.getByRole('button', { name: /Photos from the weekend/ }).click()
-  const sheet = page.getByRole('dialog', { name: 'Photos from the weekend' })
-  await sheet.getByTestId('mail-to-task').click()
+  await page.getByRole('option', { name: /Photos from the weekend/ }).click()
+  await page.getByTestId('mail-to-task').click()
   await expect(page.getByTestId('to-task-dialog').getByTestId('composer-title')).toHaveValue('Photos from the weekend')
   await page.getByTestId('to-task-dialog').getByTestId('composer-title').press('Enter')
   await expect(page.getByText('Task created: Photos from the weekend')).toBeVisible()
-  await expect(sheet.getByTestId('made-tasks')).toContainText('Photos from the weekend')
+  await expect(page.getByTestId('mail-reader').getByTestId('made-tasks')).toContainText('Photos from the weekend')
 })
 
 test('a note page: unchecked lines become one task each, and the page lists them', async ({ page }) => {

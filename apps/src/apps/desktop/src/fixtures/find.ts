@@ -3,7 +3,7 @@ import type { FoundHit } from '../api-types'
 import app from './app'
 import folders from './folders'
 import jobs from './jobs'
-import mail from './mail'
+import mailbox from './mailbox'
 import trigger from './trigger'
 import type { Handlers } from './types'
 
@@ -31,7 +31,7 @@ export default {
       people: app['app.people']()
         .people.filter((p) => has(q, p.name, p.handle, p.group, p.ids.email, p.ids.github))
         .map((p): FoundHit => ({ ref: p.handle, title: p.name, snippet: [`@${p.handle}`, p.group].filter(Boolean).join(' · '), route: { screen: 'people', key: p.handle } })),
-      mails: mail['mail.received']({})
+      mails: mailbox['mail.received']({})
         .items.filter((m) => has(q, m.title, m.meta.from?.name, m.meta.from?.email))
         .map((m): FoundHit => ({
           ref: m.id,

@@ -1,7 +1,7 @@
 // 단축키 단일 소스. Help 화면과 키 처리 둘 다 여기서 읽는다.
 import type { MsgKey } from '../i18n'
 
-type ShortcutGroup = 'everywhere' | 'lists' | 'cards' | 'folders' | 'float' | 'fields'
+type ShortcutGroup = 'everywhere' | 'lists' | 'cards' | 'folders' | 'mail' | 'float' | 'fields'
 
 interface Shortcut {
   group: ShortcutGroup
@@ -15,6 +15,7 @@ export const SHORTCUT_GROUPS: { id: ShortcutGroup; label: MsgKey }[] = [
   { id: 'lists', label: 'shell.sc_group_lists' },
   { id: 'cards', label: 'shell.sc_group_cards' },
   { id: 'folders', label: 'shell.sc_group_folders' },
+  { id: 'mail', label: 'shell.sc_group_mail' },
   { id: 'float', label: 'shell.sc_group_float' },
   { id: 'fields', label: 'shell.sc_group_fields' },
 ]
@@ -42,6 +43,17 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'folders', keys: ['⌘', '↑'], label: 'shell.sc_folder_up' },
   { group: 'folders', keys: ['F2'], label: 'shell.sc_folder_rename' },
   { group: 'folders', keys: ['⌘', '⌫'], label: 'shell.sc_folder_archive' },
+  { group: 'mail', keys: ['↑', '↓'], label: 'shell.sc_mail_move' },
+  { group: 'mail', keys: ['⇧', '↓'], label: 'shell.sc_mail_extend' },
+  { group: 'mail', keys: ['E'], label: 'shell.sc_mail_archive' },
+  { group: 'mail', keys: ['#'], label: 'shell.sc_mail_trash' },
+  { group: 'mail', keys: ['S'], label: 'shell.sc_mail_star' },
+  { group: 'mail', keys: ['U'], label: 'shell.sc_mail_read' },
+  { group: 'mail', keys: ['R'], label: 'shell.sc_mail_reply' },
+  { group: 'mail', keys: ['A'], label: 'shell.sc_mail_reply_all' },
+  { group: 'mail', keys: ['F'], label: 'shell.sc_mail_forward' },
+  { group: 'mail', keys: ['C'], label: 'shell.sc_mail_new' },
+  { group: 'mail', keys: ['/'], label: 'shell.sc_mail_search' },
   { group: 'float', keys: ['Enter'], label: 'shell.sc_float_send' },
   { group: 'float', keys: ['⌘', 'Enter'], label: 'shell.sc_float_open' },
   { group: 'float', keys: ['⇧', 'Enter'], label: 'shell.sc_field_newline' },

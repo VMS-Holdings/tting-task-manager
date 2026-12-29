@@ -477,6 +477,11 @@ async fn mail(c: &Connect, a: &Value) -> AppResult<ToolOutput> {
             c.rpc.call("mail.received", args).await?
         }
         "written" => c.rpc.call("mail.list", json!({})).await?,
+        mailbox @ ("inbox" | "starred" | "all" | "trash") => {
+            let args = json!({"box": mailbox, "q": a["q"], "unread": a["unread"].as_bool().unwrap_or(false),
+                "limit": list_limit(a)});
+            c.rpc.call("mail.threads", args).await?
+        }
         x => return Err(AppError::invalid(format!("unknown box: {x}"))),
     };
     Ok(ToolOutput::new(format!("{} mails", count(&v)), v))
@@ -663,7 +668,11 @@ pub fn shared_tools(ctx: Arc<Ctx>, rpc: Arc<Rpc>, reg: &mut ToolRegistry) -> App
         &skills,
         "list_mail",
         vec![
-            arg("box", enumeration(&["received", "written"])),
+            arg(
+                "box",
+                enumeration(&["received", "written", "inbox", "starred", "all", "trash"]),
+            ),
+            arg("unread", boolean()),
             arg("q", string()),
             arg("id", string()),
             limit_arg(),
