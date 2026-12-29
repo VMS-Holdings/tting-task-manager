@@ -17,6 +17,8 @@ mod machine;
 #[cfg(feature = "mic")]
 mod mic;
 mod process;
+#[cfg(feature = "processes")]
+pub mod processes;
 #[cfg(feature = "pty")]
 pub mod pty;
 pub mod sandbox;

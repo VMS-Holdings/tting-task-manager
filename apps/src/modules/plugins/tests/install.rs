@@ -1405,6 +1405,38 @@ async fn call_tool(f: &Fixture, session: &str, tool: &str, args: Value) -> Resul
     out.map(|o| o.result).map_err(|e| e.to_string())
 }
 
+/// 카드 한 번에 동작 한 번. 카드가 없는 호출은 하지 못한다.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_approved_tool_call_can_end_a_process_once() {
+    let mut m = manifest("0.1.0", &[]);
+    m["permissions"]["app"] = json!(["process.end"]);
+    let f = installed_as(m).await;
+    let tools: Arc<dyn PluginTools> = f.svc.clone();
+    f.ctx.set_plugin_tools(&tools);
+    let mut rpc = tting_task_manager_server_kit::Rpc::new();
+    rpc.on("process.end", |_| async {
+        Ok(json!({"called": "process.end"}))
+    });
+    let rpc = Arc::new(rpc);
+    f.svc.bind_app_rpc(&rpc);
+
+    let edit = "edit_fixture_order";
+    let note = call_tool(&f, "S1", edit, json!({"action": "note", "id": "act"})).await;
+    assert_eq!(note.unwrap(), json!([null, null]));
+
+    let send = json!({"action": "send", "id": "act"});
+    let card = tools.card(ID, edit, &send).await.unwrap();
+    tools.approve(Approved {
+        session: "S1".into(),
+        plugin: ID.into(),
+        tool: edit.into(),
+        args: send.clone(),
+        stamp: card.stamp,
+    });
+    let done = call_tool(&f, "S1", edit, send).await.unwrap();
+    assert_eq!(done, json!(["process.end", null]));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_plugin_offers_tools_and_risky_ones_wait_for_the_person() {
     let f = installed(&[]).await;

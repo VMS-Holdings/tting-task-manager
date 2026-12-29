@@ -116,6 +116,14 @@ fn main() {
                 config = v["params"]["host"]["config"].clone();
                 json!({"methods": ["greet", "secret", "set_secret", "account", "run", "env", "host", "probe"], "tick": false, "page": true, "host": v["params"]["host"], "tools": tools()})
             }
+            // 끝낼 것을 허용받은 것보다 많이 끝내려 한다
+            "tool" if v["params"]["args"]["id"] == "act" => {
+                let mut end = || {
+                    let p = json!({"method": "process.end", "args": {}});
+                    ask(&mut out, &mut lines, "host.call", p)["result"]["called"].clone()
+                };
+                json!({"summary": "done", "result": [end(), end()]})
+            }
             "tool" => json!({"summary": "done", "result": v["params"]}),
             "tool_card" if v["params"]["args"]["id"] == "gone" => {
                 send(

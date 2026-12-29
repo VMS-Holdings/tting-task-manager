@@ -178,6 +178,7 @@ fn build_rpc(ctx: &Arc<Ctx>) -> Rpc {
         .merge(tting_task_manager_doctor::rpc(ctx.clone()))
         .merge(tting_task_manager_eval::rpc(ctx.clone()))
         .merge(tting_task_manager_plugins::rpc(ctx.clone()))
+        .merge(tting_task_manager_processes::rpc())
         .merge(find::rpc(ctx.clone()))
         .merge(live::rpc(ctx.clone()))
         .merge(today::rpc(ctx.clone()))

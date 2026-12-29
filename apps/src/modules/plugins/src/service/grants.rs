@@ -52,6 +52,12 @@ impl PluginService {
     ) -> AppResult<Value> {
         let inst = self.instance(id).await.ok_or_else(|| not_running(id))?;
         let m = &inst.manifest;
+        let origin = match origin {
+            Origin::Process if access::on_approval(method) && self.tools.act(id) => {
+                Origin::Approved
+            }
+            o => o,
+        };
         loop {
             let waiter = self.grants_changed.notified();
             match access::decide(&m.permissions.app, &self.grants(id), method, origin) {
@@ -85,6 +91,7 @@ impl PluginService {
             let origin = match origin {
                 Origin::Screen => "screen",
                 Origin::Process => "process",
+                Origin::Approved => "approved",
             };
             o.insert("_via".into(), json!({"plugin": id, "origin": origin}));
             if method == "app.capture" {

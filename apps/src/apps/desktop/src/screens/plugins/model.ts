@@ -102,6 +102,7 @@ export const SCOPE_METHODS: Record<string, readonly string[]> = {
   'models:read': ['agents.overview', 'agents.work'],
   'automations:read': ['schedules.list', 'watch.list', 'jobs.list', 'jobs.history', 'settings.loops'],
   'automations:write': ['schedules.delete', 'watch.add', 'watch.set', 'watch.check_now', 'jobs.delete'],
+  'process:read': ['process.list', 'process.detail', 'process.ports', 'process.holders'],
 }
 
 /** 사람이 누르는 동작: 범위 이름이 곧 RPC (서버 access::ACTIONS) */
@@ -118,6 +119,8 @@ export const ACTION_SCOPES: readonly string[] = [
   'jobs.run_now',
   'runs.start_many',
   'settings.set_loop',
+  'process.end',
+  'process.slow',
 ]
 
 /** 선언한 범위로 부를 수 있는 RPC */
