@@ -163,7 +163,7 @@ fn mail_turn(m: WaitingMail) -> Turn {
             TurnKind::Mail,
             format!("mail:{}", m.id),
             Some(m.subject).filter(|s| !s.trim().is_empty()),
-            json!({"screen": "mail"}),
+            json!({"screen": "mail", "tab": "drafts"}),
         )
     }
 }
@@ -591,7 +591,7 @@ mod tests {
         assert_eq!(v["detail"], "Mina, sam@acme.example");
         assert_eq!(v["author"], "agent");
         assert!(v.get("uncertain").is_none());
-        assert_eq!(v["route"], json!({"screen": "mail"}));
+        assert_eq!(v["route"], json!({"screen": "mail", "tab": "drafts"}));
     }
 
     #[test]

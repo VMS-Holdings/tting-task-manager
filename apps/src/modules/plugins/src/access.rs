@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 /// 범위 → 그 범위로 부를 수 있는 앱 RPC. 여기에 없는 RPC(설정 · 비밀 · 계정 · 플러그인)는 열지 않는다.
-const SCOPES: [(&str, &[&str]); 15] = [
+const SCOPES: [(&str, &[&str]); 16] = [
     (
         "tasks:read",
         &[
@@ -127,10 +127,19 @@ const SCOPES: [(&str, &[&str]); 15] = [
             "jobs.delete",
         ],
     ),
+    (
+        "process:read",
+        &[
+            "process.list",
+            "process.detail",
+            "process.ports",
+            "process.holders",
+        ],
+    ),
 ];
 
 /// 사람이 눌러야 하는 동작. 화면(iframe)에서 시작된 요청만 통과한다 (b01 §1-2).
-pub const ACTIONS: [&str; 12] = [
+pub const ACTIONS: [&str; 14] = [
     "app.finish",
     "app.delete",
     "runs.start",
@@ -143,10 +152,15 @@ pub const ACTIONS: [&str; 12] = [
     "jobs.run_now",
     "runs.start_many",
     "settings.set_loop",
+    "process.end",
+    "process.slow",
 ];
 
 /// 설치만으로는 열리지 않고 처음 쓸 때 사용자가 승인하는 범위.
 const ASK_FIRST: [&str; 2] = ["memory:read", "memory:write"];
+
+/// 사람이 플러그인 도구의 승인 카드를 허용했을 때 그 도구가 한 번 할 수 있는 동작.
+const ON_APPROVAL: [&str; 2] = ["process.end", "process.slow"];
 
 pub const NETWORK: &str = "network";
 
@@ -176,6 +190,8 @@ impl Grant {
 pub enum Origin {
     Screen,
     Process,
+    /// 사람이 카드에서 허용한 도구 호출이 도는 동안의 플러그인 프로세스.
+    Approved,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -183,6 +199,10 @@ pub enum Decision {
     Allow,
     Ask(&'static str),
     Deny(String),
+}
+
+pub fn on_approval(method: &str) -> bool {
+    ON_APPROVAL.contains(&method)
 }
 
 pub fn is_known(name: &str) -> bool {
@@ -242,6 +262,9 @@ pub fn decide(
         (Grant::Deny, _) => Decision::Deny(format!("{scope} is turned off")),
         (Grant::Ask, _) => Decision::Ask(scope),
         (Grant::Screen, Origin::Process) => {
+            Decision::Deny(format!("{scope} needs a person on the screen"))
+        }
+        (Grant::Screen, Origin::Approved) if !on_approval(method) => {
             Decision::Deny(format!("{scope} needs a person on the screen"))
         }
         (Grant::Screen | Grant::Allow, _) => Decision::Allow,
@@ -304,6 +327,26 @@ mod tests {
             d("knowledge.search", Origin::Process),
             Decision::Ask("memory:read")
         );
+    }
+
+    #[test]
+    fn an_approval_opens_only_process_actions() {
+        let all: Vec<String> = ACTIONS.map(String::from).to_vec();
+        let d = |m: &str, g: &BTreeMap<_, _>, o| decide(&all, g, m, o);
+        let none = BTreeMap::new();
+        for m in ACTIONS {
+            let open = d(m, &none, Origin::Approved) == Decision::Allow;
+            assert_eq!(open, m.starts_with("process."), "{m}");
+            assert!(
+                matches!(d(m, &none, Origin::Process), Decision::Deny(_)),
+                "{m}"
+            );
+        }
+        let off = BTreeMap::from([("process.end".to_string(), "deny".to_string())]);
+        assert!(matches!(
+            d("process.end", &off, Origin::Approved),
+            Decision::Deny(_)
+        ));
     }
 
     /// 할 일 · 대화에 붙인 파일을 읽는 길은 어느 범위로도 열지 않는다

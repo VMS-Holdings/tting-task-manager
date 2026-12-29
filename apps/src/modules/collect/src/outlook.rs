@@ -18,7 +18,7 @@ pub(crate) const CALENDAR: &str = graph::SOURCE;
 pub(crate) const MAIL: &str = "outlook";
 const BACK: Duration = Duration::days(14);
 const AHEAD: Duration = Duration::days(93);
-const MAIL_SELECT: &str = "id,internetMessageId,subject,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,conversationId,webLink";
+const MAIL_SELECT: &str = "id,internetMessageId,subject,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,conversationId,webLink,isRead,flag";
 const MAIL_PAGE: u32 = 50;
 
 pub struct OutlookCalendar;
@@ -91,6 +91,8 @@ pub(crate) fn mail(v: &Value) -> Mail {
             .and_then(|d| DateTime::parse_from_rfc3339(&d).ok())
             .map(|d| d.to_utc()),
         text: text(v, "/bodyPreview"),
+        seen: v["isRead"].as_bool(),
+        flagged: v.pointer("/flag/flagStatus").and_then(Value::as_str) == Some("flagged"),
         ..Default::default()
     }
 }

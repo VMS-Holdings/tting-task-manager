@@ -276,11 +276,25 @@ interface Methods {
   'mail.list': [{}, { items: T.MailRow[]; waiting: number }]
   'mail.received': [{ q?: string; limit?: number }, { items: T.ReceivedMail[] }]
   'mail.read': [{ id: string }, T.ReceivedMail]
-  'mail.save': [{ id?: string; reply_to?: string; account?: string; to: string[]; cc?: string[]; bcc?: string[]; subject: string; body: string; task?: string }, T.MailRow]
+  /** `unfinished` 면 틀린 주소도 쓴 그대로 저장한다 */
+  'mail.save': [{ id?: string; reply_to?: string; account?: string; to: string[]; cc?: string[]; bcc?: string[]; subject: string; body: string; task?: string; unfinished?: boolean }, T.MailRow]
   'mail.attach': [{ id: string; name: string; mime: string; data: string }, T.MailRow]
   'mail.detach': [{ id: string; file: string }, T.MailRow]
   'mail.discard': [{ id: string }, Ok]
   'mail.mark_sent': [{ id: string }, Ok]
+  'mail.boxes': [{}, { items: T.MailInbox[]; unread: T.MailUnread[] }]
+  'mail.threads': [T.MailThreadQuery, { items: T.MailThread[]; more: boolean }]
+  /** 그 메일이 든 대화, 오래된 것부터 */
+  'mail.thread': [{ id: string }, { items: T.MailMessage[] }]
+  /** 메일 서버에 있는 원문. `full` 이 거짓이면 받을 수 없어 모아 둔 글만 있다 */
+  'mail.open': [{ id: string }, T.MailOpened]
+  'mail.file': [{ id: string; index: number }, { name: string; mime: string; data: string }]
+  'mail.save_file': [{ id: string; index: number }, { path: string; name: string }]
+  /** 본문의 그림 주소 → `data:` 주소. 받지 못한 것은 빠진다 */
+  'mail.images': [{ urls: string[] }, { items: Record<string, string> }]
+  'mail.mark': [T.MailMark, { was: T.MailWas[] }]
+  /** 지금 메일을 받는다. 받지 못한 연결의 이름이 온다 */
+  'mail.refresh': [{}, { failed: string[] }]
   'outputs.cancel': [{ id: string }, unknown]
   'outputs.release': [{ id: string; revision?: string; again?: boolean }, Ok]
   'tting.status': [{}, T.TtingStatus]

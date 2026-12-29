@@ -1,0 +1,46 @@
+{
+  "width": 1280,
+  "height": 800,
+  "marks": [
+    {
+      "box": [
+        216,
+        96,
+        188,
+        296
+      ],
+      "kind": "look",
+      "label": "Mailboxes"
+    },
+    {
+      "box": [
+        405,
+        136,
+        340,
+        664
+      ],
+      "kind": "look",
+      "label": "Conversations"
+    },
+    {
+      "box": [
+        746,
+        136,
+        534,
+        559
+      ],
+      "kind": "look",
+      "label": "Open mail"
+    },
+    {
+      "box": [
+        862,
+        103,
+        25,
+        25
+      ],
+      "kind": "press",
+      "label": "Make a task"
+    }
+  ]
+}

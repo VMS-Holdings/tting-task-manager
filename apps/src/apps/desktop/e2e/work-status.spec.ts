@@ -42,7 +42,7 @@ test('my turn holds everything Today asks, and each row is settled in its own wa
   const unclear = mine.filter({ has: page.getByRole('button', { name: 'Not a task' }) }).first()
   await unclear.getByRole('button', { name: 'Not a task' }).click()
   await mine.filter({ hasText: 'Mail draft' }).first().getByRole('button', { name: 'Open' }).click()
-  await expect(page).toHaveURL(/#\/mail/)
+  await expect(page).toHaveURL(/#\/mail\?tab=drafts$/)
 })
 
 test('a finished job leaves the unseen group once it is checked', async ({ page }) => {

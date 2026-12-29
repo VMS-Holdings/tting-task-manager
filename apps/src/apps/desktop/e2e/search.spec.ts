@@ -57,7 +57,7 @@ test('a person is picked on the People screen, and picking another still works',
 test('a mail is found by its sender and opens', async ({ page }) => {
   await pick(page, 'mina park', 'Mail', 'Quote for the Q1 rollout')
   await expect(page).toHaveURL(/#\/mail\?key=rm-1&tab=received$/)
-  await expect(page.getByRole('dialog', { name: 'Quote for the Q1 rollout' })).toContainText('Could you send the quote')
+  await expect(page.getByTestId('mail-reader')).toContainText('Could you send the quote')
 })
 
 test('a watch, a schedule and a scheduled prompt land on their own row', async ({ page }) => {

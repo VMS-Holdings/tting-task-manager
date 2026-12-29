@@ -7,11 +7,11 @@ use serde_json::json;
 use tting_task_manager_base::AppResult;
 use tting_task_manager_mail::Mail;
 use tting_task_manager_store::items::{self, NewItem};
-use tting_task_manager_store::ops;
+use tting_task_manager_store::{mails, ops};
 
-use crate::Collector;
 use crate::common::{save, seen_person, taken};
 use crate::env::{Account, CollectEnv, Report};
+use crate::{Collector, mailbox};
 
 pub(crate) const SOURCE: &str = "imap";
 /// 처음 읽을 때 거슬러 올라가는 날수.
@@ -33,14 +33,8 @@ impl Collector for Imap {
     }
 
     async fn collect(&self, env: &CollectEnv, acc: &Account, rep: &mut Report) -> AppResult<()> {
-        let password = env.tokens.secret(&acc.name).await?;
-        let (Some(user), Some(server)) = (acc.extra_str("username"), acc.extra_str("server"))
-        else {
-            return Err(tting_task_manager_accounts::client::not_connected(
-                &acc.name,
-            ));
-        };
-        let srv = tting_task_manager_mail::server(&server)?;
+        let at = mailbox::login(env, acc).await?;
+        let (srv, user, password) = &at;
         let sub =
             ops::ensure_subscription(&env.store, &acc.name, SOURCE, "account", &acc.name, None)
                 .await?;
@@ -48,9 +42,15 @@ impl Collector for Imap {
         let since = tting_task_manager_base::time::today_kst() - Duration::days(FIRST_DAYS);
         let batch = env
             .mailbox
-            .inbox(&srv, &user, password.expose(), after, since, PER_RUN)
+            .inbox(srv, user, password.expose(), after, since, PER_RUN)
             .await?;
         for m in &batch.mails {
+            // Message-ID 가 없으면 번호가 이름이다.
+            if m.message_id.is_none()
+                && mails::has_number(&env.store, &acc.name, batch.uid_validity, m.uid).await?
+            {
+                continue;
+            }
             let source_id = match &m.message_id {
                 Some(id) => id.clone(),
                 None => format!("{}/{}/{}/{}", srv.host, acc.name, batch.uid_validity, m.uid),
@@ -58,7 +58,8 @@ impl Collector for Imap {
             save_mail(env, acc, SOURCE, source_id, m, json!({"uid": m.uid}), rep).await?;
         }
         let next = format!("{}:{}", batch.uid_validity, batch.last_uid);
-        ops::set_sync(&env.store, &sub.id, Some(&next), "ok", None).await
+        ops::set_sync(&env.store, &sub.id, Some(&next), "ok", None).await?;
+        mailbox::sync(env, acc, &at, rep).await
     }
 }
 
@@ -82,16 +83,22 @@ pub(crate) async fn save_mail(
         None => None,
     };
     let at = m.date.unwrap_or_else(chrono::Utc::now);
+    // References 를 쓰지 않는 메일 앱의 답장도 같은 스레드로 묶이게 한다.
+    let references = match (&m.references[..], &m.in_reply_to) {
+        ([], Some(id)) => vec![id.clone()],
+        (all, _) => all.to_vec(),
+    };
     let body = m.text.as_deref().map(tting_task_manager_scrub::scrub);
     let mut meta = json!({
         "from": m.from,
         "to": m.to,
         "cc": m.cc,
         "message_id": m.message_id,
-        "references": m.references,
+        "references": references,
         "list_id": m.list_id,
         "automated": m.automated,
         "account": acc.name,
+        "files": m.files,
     });
     if let (Some(meta), serde_json::Value::Object(more)) = (meta.as_object_mut(), extra) {
         meta.extend(more);
@@ -119,7 +126,10 @@ pub(crate) async fn save_mail(
         Some(_) => "sent",
         None => "received",
     };
-    save(&env.store, acc, rep, item, from.as_deref(), verb, at).await?;
+    let item = save(&env.store, acc, rep, item, from.as_deref(), verb, at).await?;
+    if let Some(seen) = m.seen {
+        mails::start(&env.store, &item.id, seen, m.flagged).await?;
+    }
     if m.automated {
         rep.bump("automated");
     }

@@ -182,7 +182,8 @@ export function RunBench({
       />
 
       <div className="flex shrink-0 flex-col gap-2 border-b border-line px-4 py-3">
-        <div className="flex items-start gap-3">
+        {/* 칸에서 가장 눈에 띄는 이름 줄도 잡아 끈다 (목표 글은 고르고 고칠 수 있게 두었다) */}
+        <div {...pane?.grip({ title: name })} className="-mx-4 -mt-3 flex items-start gap-3 px-4 pt-3" data-testid="run-title-row">
           <div className="min-w-0 flex-1">
             <div className="flex min-h-7 items-center gap-2">
               <span data-testid="run-name" className="min-w-0 truncate text-sub font-semibold text-ink">{name}</span>

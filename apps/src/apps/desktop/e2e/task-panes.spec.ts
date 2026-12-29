@@ -200,6 +200,29 @@ test('a Run that is open alone splits when its own tab or title bar is dropped o
   await expect(panes(page)).toHaveCount(2)
 })
 
+test('the row with the Run name can be grabbed too, also while only one pane is shown', async ({ page }) => {
+  await page.goto(`${APP}/#/rooms?task=%23T1001&run=R4001`)
+  const run = pane(page, 'run:R4001')
+  await expect(run).toBeVisible()
+  await expect(run.getByTestId('run-title-row')).toHaveCSS('cursor', 'grab')
+  await dragTo(page, run.getByTestId('run-name'), 'run:R4001', 0.92, 0.5)
+  await expect(panes(page)).toHaveCount(2)
+  expect((await box(page, 'list')).x).toBeLessThan((await box(page, 'run:R4001')).x)
+
+  // 칸이 하나뿐이면 「하나만 보기」를 켜 두었어도 나뉘고, 나뉜 두 칸이 다 보인다
+  await pane(page, 'list').getByTestId('pane-close').click()
+  await expect(panes(page)).toHaveCount(1)
+  await page.getByTestId('pane-solo').click()
+  await expect(page.locator('[data-tour="rooms-list"]')).toBeHidden()
+  await dragTo(page, run.getByTestId('run-name'), 'run:R4001', 0.08, 0.5)
+  await expect(page.locator('[data-pane]:visible')).toHaveCount(2)
+  expect((await box(page, 'run:R4001')).x).toBeLessThan((await box(page, 'list')).x)
+
+  // 이름 줄의 단추는 그대로 눌린다
+  await run.getByTestId('run-title-row').getByRole('button').last().click()
+  await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toBeVisible()
+})
+
 test('a task with a single Run splits the same way, top and bottom too', async ({ page }) => {
   await page.goto(`${APP}/#/rooms?task=%23T1002&run=R4003`)
   await expect(pane(page, 'run:R4003')).toBeVisible()

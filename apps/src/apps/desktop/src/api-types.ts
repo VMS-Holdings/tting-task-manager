@@ -1509,6 +1509,109 @@ export interface ReceivedMail {
   meta: { from?: MailAddr | null; to?: MailAddr[]; cc?: MailAddr[] }
 }
 
+/** 메일이 있는 곳. `gone` 은 다른 메일 앱이 옮긴 것이라 어디 있는지 모른다 */
+export type MailPlace = 'inbox' | 'archive' | 'trash' | 'gone'
+/** 받은편지함의 나눔: 사람이 보낸 메일 · 구독 소식 · 자동 알림 */
+export type MailCategory = 'people' | 'news' | 'notices'
+export type MailBoxId = 'inbox' | 'starred' | 'all' | 'trash'
+
+/** 메일을 받는 연결 하나 */
+export interface MailInbox {
+  /** 계정 키. 메일의 `account` 와 같다 */
+  key: string
+  name: string
+  email: string | null
+  provider: string | null
+  /** 보관 · 휴지통을 쓸 수 있다 */
+  can_move: boolean
+}
+
+export interface MailUnread {
+  account: string
+  category: MailCategory
+  threads: number
+}
+
+export interface MailThreadQuery {
+  box?: MailBoxId
+  account?: string
+  category?: MailCategory
+  q?: string
+  unread?: boolean
+  starred?: boolean
+  /** 이 메일이 든 대화는 `unread` · `starred` 에 걸리지 않아도 남긴다 */
+  keep?: string[]
+  limit?: number
+}
+
+/** 목록의 한 줄: 주고받은 메일 묶음 */
+export interface MailThread {
+  /** 가장 최근 메일 */
+  id: string
+  /** 오래된 것부터 */
+  ids: string[]
+  account: string
+  title: string | null
+  snippet: string | null
+  at: string
+  people: { name: string | null; email: string; me: boolean; unread: boolean }[]
+  files: string[]
+  /** 가장 최근에 받은 메일 */
+  last: string
+  /** 안 읽은 메일 */
+  unread: string[]
+  flagged: boolean
+  place: MailPlace
+  category: MailCategory
+}
+
+export interface MailMessage {
+  id: string
+  account: string
+  title: string | null
+  body: string | null
+  url: string | null
+  source: string
+  at: string
+  from: MailAddr | null
+  to: MailAddr[]
+  cc: MailAddr[]
+  files: string[]
+  automated: boolean
+  /** 이 앱에서 보냈다 */
+  sent: boolean
+  seen: boolean
+  flagged: boolean
+  place: MailPlace
+}
+
+export interface MailFile {
+  index: number
+  name: string
+  mime: string
+  size: number
+}
+
+export interface MailOpened {
+  full: boolean
+  html: string | null
+  text: string | null
+  files: MailFile[]
+}
+
+export interface MailMark {
+  ids: string[]
+  seen?: boolean
+  flagged?: boolean
+  place?: Exclude<MailPlace, 'gone'>
+}
+
+/** 옮긴 메일들이 있던 곳. 되돌릴 때 이것만 되돌린다 */
+export interface MailWas {
+  place: Exclude<MailPlace, 'gone'>
+  ids: string[]
+}
+
 export interface SetupStep {
   text_key: string
   url: string | null

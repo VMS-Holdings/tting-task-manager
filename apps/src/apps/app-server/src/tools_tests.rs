@@ -186,6 +186,7 @@ const COVERED: &[(&str, &[&str])] = &[
             "mail.list",
             "mail.read",
             "mail.received",
+            "mail.threads",
             "memory.mail",
             "memory.mails",
         ],
@@ -213,7 +214,7 @@ const COVERED: &[(&str, &[&str])] = &[
         &["memory.status", "memory.collecting"],
     ),
     ("list_subscriptions", &["memory.subscriptions"]),
-    ("collect_now", &["memory.collect_now"]),
+    ("collect_now", &["memory.collect_now", "mail.refresh"]),
     ("list_notices", &["notices.list"]),
     ("mark_notices_read", &["notices.read"]),
     ("list_workspaces", &["workspaces.list", "projects.list"]),
@@ -274,6 +275,10 @@ const LEFT_OUT: &[(&str, &[&str])] = &[
         &["plugins.*"],
     ),
     (
+        "이 컴퓨터의 프로세스는 권한을 받은 플러그인이 `/mcp/plugins/<id>` 로 낸다",
+        &["process.*"],
+    ),
+    (
         "CLI 의 스킬 · MCP 관리와 시험은 화면에서만 한다",
         &[
             "eval.*",
@@ -296,6 +301,24 @@ const LEFT_OUT: &[(&str, &[&str])] = &[
             "skillhub.skill",
             "skillhub.uninstall",
         ],
+    ),
+    (
+        "메일 화면이 본문을 그리려고 부른다. 메일의 글은 `list_mail` 이 준다",
+        &[
+            "mail.boxes",
+            "mail.file",
+            "mail.images",
+            "mail.open",
+            "mail.thread",
+        ],
+    ),
+    (
+        "읽음 · 별표 · 보관 · 휴지통은 실제 메일함을 바꾼다. 사람이 화면에서 한다",
+        &["mail.mark"],
+    ),
+    (
+        "첨부 파일은 사람이 화면에서 다운로드 폴더에 저장한다",
+        &["mail.save_file"],
     ),
     (
         "보내기는 사람이 내용을 보고 화면에서 누른다",
@@ -617,6 +640,7 @@ async fn reading_tools_answer_on_an_empty_app() {
         ("list_folders", json!({})),
         ("list_mail", json!({})),
         ("list_mail", json!({"box": "written"})),
+        ("list_mail", json!({"box": "inbox", "unread": true})),
         ("list_automations", json!({})),
         ("list_task_intake", json!({})),
         ("list_notices", json!({})),
