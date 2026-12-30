@@ -20,6 +20,10 @@ const SETTING_TYPES: [&str; 8] = [
     "select", "toggle", "text", "time", "number", "vault", "model", "secret",
 ];
 const KNOWN_SLOTS: [&str; 1] = ["today"];
+/// `modules/ui/src/lib/tokens.ts` 의 `TILE_COLORS` 와 같아야 한다.
+const APP_TILES: [&str; 8] = [
+    "amber", "coral", "green", "blue", "teal", "rose", "slate", "ink",
+];
 const CATEGORIES: [&str; 4] = ["productivity", "communication", "developer", "other"];
 const FILESYSTEM: [&str; 3] = ["data", "vault:read", "vault:write"];
 const VIEW_SLOTS: [&str; 6] = [
@@ -120,6 +124,7 @@ pub struct Manifest {
     pub server: Option<Server>,
     pub ui: Option<String>,
     pub menu: Option<Menu>,
+    pub tile: Option<String>,
     pub slots: Vec<String>,
     /// 검증된 설정. 원래 JSON 모양 그대로 화면이 그린다.
     pub settings: Vec<Value>,
@@ -355,6 +360,11 @@ fn validate(v: &Value) -> Result<Manifest, String> {
         }),
         _ => return Err("menu must be an object".into()),
     };
+    let tile = m
+        .get("app")
+        .and_then(|a| a["tile"].as_str())
+        .filter(|t| APP_TILES.contains(t))
+        .map(str::to_string);
     let slots: Vec<String> = str_list(m.get("slots"), "slots")?
         .into_iter()
         .filter(|x| KNOWN_SLOTS.contains(&x.as_str()))
@@ -444,6 +454,7 @@ fn validate(v: &Value) -> Result<Manifest, String> {
         server,
         ui,
         menu,
+        tile,
         slots,
         settings,
         mcp,
@@ -730,6 +741,28 @@ mod tests {
             ("0.1.0", "", false),
         ] {
             assert_eq!(in_range(version, range), fits, "{version} {range}");
+        }
+    }
+
+    #[test]
+    fn a_plugin_picks_a_known_icon_color() {
+        let tile = |app: Value| {
+            let mut v = base();
+            v["app"] = app;
+            validate(&v).unwrap().tile
+        };
+        assert_eq!(
+            tile(json!({"icon": "hand", "tile": "amber"})).as_deref(),
+            Some("amber")
+        );
+        for none in [
+            json!({"icon": "hand"}),
+            json!({"tile": "neon"}),
+            json!({"tile": 3}),
+            json!("amber"),
+            Value::Null,
+        ] {
+            assert_eq!(tile(none), None);
         }
     }
 

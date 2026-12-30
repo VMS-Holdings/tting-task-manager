@@ -1,4 +1,5 @@
 // 데스크톱 ↔ 서버 RPC 자료 모양
+import type { TileColor } from '@tting-task-manager/ui'
 
 export type Meta = Record<string, unknown>
 
@@ -1919,6 +1920,7 @@ export interface PluginItem {
   error?: string | null
   delisted?: string | null
   menu?: { section: string; label: string } | null
+  tile?: TileColor | null
   slots?: string[]
   ui?: string | null
   settings?: PluginSetting[]

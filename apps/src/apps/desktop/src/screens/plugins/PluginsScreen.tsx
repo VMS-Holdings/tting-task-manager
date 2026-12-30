@@ -18,6 +18,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
+  type TileColor,
   cn,
 } from '@tting-task-manager/ui'
 import { BookOpen, ChartCandlestick, Hand, Headset, type LucideIcon, Newspaper, Plus, Puzzle, RefreshCw, Search, Store } from 'lucide-react'
@@ -27,6 +28,7 @@ import { Screen } from '../../parts/screen'
 import type { McpClient, PluginItem } from '../../api-types'
 import { tKey, useT } from '../../i18n'
 import { copyText } from '../../shell/clipboard'
+import { AppTile } from '../../shell/AppTile'
 import { act, useLatest } from '../../shell/data'
 import { go, type ScreenProps } from '../../shell/nav'
 import { Installing, usePluginActions } from './actions'
@@ -149,18 +151,12 @@ const ICONS: Record<string, LucideIcon> = { headset: Headset, newspaper: Newspap
 /** 소개 꾸러미는 처음 볼 때 서버가 받는다. 소개가 없는 플러그인은 부르지 않는다 */
 export const usePluginAbout = (entry: Entry) => useLatest('plugins.about', { id: entry.id }, { skip: !entry.catalog?.about })
 
-export function PluginIcon({ name, large }: { name: string | undefined; large?: boolean }) {
+export function PluginIcon({ name, color, large }: { name: string | undefined; color?: TileColor | null; large?: boolean }) {
   const Icon = ICONS[name ?? ''] ?? Puzzle
   return (
-    <div
-      aria-hidden
-      className={cn(
-        'flex shrink-0 items-center justify-center border border-line bg-muted [&_svg]:stroke-ink',
-        large ? 'size-14 rounded-xl [&_svg]:size-6' : 'size-10 rounded-lg [&_svg]:size-5',
-      )}
-    >
+    <AppTile color={color} size={large ? 'lg' : 'md'}>
       <Icon />
-    </div>
+    </AppTile>
   )
 }
 
@@ -192,7 +188,7 @@ function PluginCard({ entry, actions }: { entry: Entry; actions: ReturnType<type
       onOpen={() => go({ screen: 'plugins', key: entry.key })}
     >
       <div className="flex flex-1 items-start gap-3 p-4">
-        <PluginIcon name={about.data?.icon} />
+        <PluginIcon name={about.data?.icon} color={p?.tile} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <span className="truncate text-heading font-semibold text-ink">{entry.name}</span>

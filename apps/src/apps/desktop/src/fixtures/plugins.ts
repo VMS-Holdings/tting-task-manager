@@ -35,6 +35,7 @@ const hello = (): PluginItem => ({
   error: null,
   delisted: null,
   menu: { section: 'tools', label: 'Hello' },
+  tile: 'amber',
   slots: [],
   ui: 'ui/index.html',
   settings: [

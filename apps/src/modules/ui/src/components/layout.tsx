@@ -300,7 +300,7 @@ export function SidebarItem({
           type="button"
           aria-current={active ? 'page' : undefined}
           className={cn(
-            'relative flex size-8 cursor-default items-center justify-center self-center rounded-md transition-colors no-drag [&_svg]:size-4',
+            'relative flex size-8 cursor-default items-center justify-center self-center rounded-md transition-colors no-drag [&>svg]:size-4',
             active ? 'bg-selected text-ink' : 'text-ink2 hover:bg-hover hover:text-ink',
             className,
           )}
@@ -308,7 +308,7 @@ export function SidebarItem({
         >
           {icon}
           <span className="sr-only">{children}</span>
-          {count || tone || busy ? <Dot tone={tone ?? (quiet ? 'idle' : 'accent')} pulse={!!busy} className="absolute top-1 right-1" /> : null}
+          {count || tone || busy ? <Dot tone={tone ?? (quiet ? 'idle' : 'accent')} pulse={!!busy} className="absolute top-0.5 right-0.5 ring-2 ring-panel" /> : null}
         </button>
       </Tooltip>
     )
@@ -318,8 +318,8 @@ export function SidebarItem({
       aria-current={active ? 'page' : undefined}
       className={cn(
         'group flex h-8 w-full cursor-default items-center gap-2.5 rounded-md px-2.5 text-left text-sub transition-colors no-drag',
-        '[&_svg]:size-4 [&_svg]:shrink-0',
-        active ? 'bg-selected font-medium text-ink [&_svg]:text-ink' : 'text-ink2 hover:bg-hover hover:text-ink',
+        '[&>svg]:size-4 [&>svg]:shrink-0',
+        active ? 'bg-selected font-medium text-ink' : 'text-ink2 hover:bg-hover hover:text-ink',
         className,
       )}
       {...p}

@@ -49,6 +49,7 @@ import { UsageRings } from './UsageRings'
 import { answerScreen, useTellScreen } from './screen-ask'
 import { goPlace, PLACES, remember } from './views'
 import { useTheme } from './theme'
+import { Wallpaper } from './Wallpaper'
 import { WorkspaceDialog } from './WorkspaceDialog'
 import { undoLast } from './undo'
 
@@ -245,7 +246,7 @@ function Shell() {
           <CliSetup platform={settings?.platform ?? 'macos'} />
         </div>
       ) : null}
-      <div data-shell-main={settingUp ? undefined : ''} hidden={!!settingUp} className="flex h-screen w-screen overflow-hidden bg-bg text-ink">
+      <div data-shell-main={settingUp ? undefined : ''} hidden={!!settingUp} className="relative isolate flex h-screen w-screen overflow-hidden bg-wall-0 text-ink">
         <Sidebar route={route} counts={{ note: memoCount, mail: mailCount }} live={sideLive} windowButtons={windowButtons} hidden={inSettings} />
         {inSettings ? <SettingsNav menu={menu} onBack={leaveSettings} windowButtons={windowButtons} /> : null}
         <div className="flex min-w-0 flex-1 flex-col">
@@ -296,7 +297,7 @@ function Shell() {
               {t('shell.doctor_failed', { n: failed.length })} — {failed.map((c) => c.name).join(' · ')}
             </TopStrip>
           ) : null}
-          <main className="relative min-h-0 flex-1">
+          <main className="relative min-h-0 flex-1 bg-bg">
             {[...frames.entries()].map(([key, r]) => {
               const Screen = SCREENS[r.screen as FrameScreen]
               const active = key === route.screen
@@ -325,6 +326,7 @@ function Shell() {
             </Boundary>
           </main>
         </div>
+        <Wallpaper />
       </div>
       <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
       <MergeDialog open={mergeOpen} onOpenChange={setMergeOpen} />
