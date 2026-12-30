@@ -93,6 +93,18 @@ describe('FrameLink', () => {
     for (const s of sent) s.ports[0]!.close()
   })
 
+  it('takes a key from the frame window while the port is live, and nothing else', async () => {
+    const { sent, shell, frame, got, link } = setup()
+    link.fromWindow(ev({ kind: 'ready', port: true, nonce: 'a' }, shell))
+    sent[0]!.ports[0]!.postMessage({ kind: 'ready' })
+    await tick()
+    link.fromWindow(ev({ kind: 'key', key: '[' }, frame))
+    link.fromWindow(ev({ kind: 'key', key: ']' }, {}))
+    link.fromWindow(ev({ kind: 'call', seq: 1 }, frame))
+    expect(got).toEqual([{ kind: 'ready' }, { kind: 'key', key: '[' }])
+    sent[0]!.ports[0]!.close()
+  })
+
   it('serves a frame that does not know ports only when the source is its iframe', () => {
     const { frame, got, link } = setup()
     link.fromWindow(ev({ kind: 'ready' }, frame))

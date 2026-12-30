@@ -46,8 +46,18 @@ async fn serve(api: &Api, uri: &Uri) -> Response<Vec<u8>> {
     }
 }
 
-/// 문서의 첫 스크립트보다 먼저 돌게 넣는다. doctype 앞에 두면 옛 방식으로 그려진다.
 fn sealed(html: &str) -> String {
+    put_first(&with_keys(html), NO_WEBRTC)
+}
+
+/// 문서 안에서 누른 셸 단축키를 셸로 넘기는 스크립트를 넣는다 (b02 §6-2 `key`).
+pub(crate) fn with_keys(html: &str) -> String {
+    let script = include_str!("../../src/parts/send-keys.js").trim();
+    put_first(html, &format!("<script>{script}</script>"))
+}
+
+/// 문서의 첫 스크립트보다 먼저 돌게 넣는다. doctype 앞에 두면 옛 방식으로 그려진다.
+fn put_first(html: &str, tag: &str) -> String {
     let start = html.len()
         - html
             .trim_start_matches(['\u{feff}', ' ', '\t', '\r', '\n'])
@@ -59,7 +69,7 @@ fn sealed(html: &str) -> String {
         Some(end) if doctype => start + end + 1,
         _ => start,
     };
-    format!("{}{NO_WEBRTC}{}", &html[..at], &html[at..])
+    format!("{}{tag}{}", &html[..at], &html[at..])
 }
 
 fn reply(status: StatusCode, body: Vec<u8>) -> Response<Vec<u8>> {
@@ -95,13 +105,16 @@ mod tests {
 
     #[test]
     fn the_guard_runs_first_and_keeps_the_doctype_in_front() {
+        let keys = with_keys("");
+        assert!(keys.starts_with("<script>addEventListener('keydown'"));
         let page = "\n<!DOCTYPE html><html><script>x</script>";
         assert_eq!(
             sealed(page),
-            format!("\n<!DOCTYPE html>{NO_WEBRTC}<html><script>x</script>")
+            format!("\n<!DOCTYPE html>{NO_WEBRTC}{keys}<html><script>x</script>")
         );
-        assert_eq!(sealed("<p>한글</p>"), format!("{NO_WEBRTC}<p>한글</p>"));
-        assert_eq!(sealed("한"), format!("{NO_WEBRTC}한"));
+        for body in ["<p>한글</p>", "한"] {
+            assert_eq!(sealed(body), format!("{NO_WEBRTC}{keys}{body}"));
+        }
     }
 
     #[test]

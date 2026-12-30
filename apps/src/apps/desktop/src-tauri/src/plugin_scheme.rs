@@ -6,6 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{Manager, UriSchemeContext, UriSchemeResponder};
 
+use crate::page_scheme::with_keys;
 use crate::rpc::Api;
 
 pub(crate) const SCHEME: &str = "tting-task-manager-plugin";
@@ -103,9 +104,18 @@ async fn serve(api: &Api, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
         return not_found();
     };
     match tokio::fs::read(&file).await {
-        Ok(b) => reply(StatusCode::OK, content_type(&file), b),
+        Ok(b) => page(content_type(&file), b),
         Err(_) => not_found(),
     }
+}
+
+fn page(ct: &str, body: Vec<u8>) -> Response<Vec<u8>> {
+    let body = if ct.starts_with("text/html") {
+        with_keys(&String::from_utf8_lossy(&body)).into_bytes()
+    } else {
+        body
+    };
+    reply(StatusCode::OK, ct, body)
 }
 
 #[cfg(test)]
@@ -144,6 +154,14 @@ mod tests {
                 assert!(!hosts.contains(&open), "{open} in {csp}");
             }
         }
+    }
+
+    #[test]
+    fn only_documents_pass_app_shortcuts_up() {
+        let body = b"<!doctype html><p>x".to_vec();
+        let html = page("text/html; charset=utf-8", body.clone());
+        assert_eq!(html.body(), with_keys("<!doctype html><p>x").as_bytes());
+        assert_eq!(page("text/css; charset=utf-8", body.clone()).body(), &body);
     }
 
     #[test]

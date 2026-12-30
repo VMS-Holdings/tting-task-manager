@@ -9,10 +9,11 @@ import { pushUndo } from '../shell/undo'
 import { holdFromFrame } from '../shell/hold'
 import { closeTurn } from './closed-turns'
 import { deletedWith } from './delete'
+import { pressInShell } from './frame-keys'
 import { PLUGIN_TASK, setPluginDrag, useFileDrag } from './plugin-drag'
 import type { SlotViewsApi } from './slot-views'
 import { FrameLink } from './post-message'
-import { eventScope, frameSrc, isShellKey } from '../screens/plugins/model'
+import { eventScope, frameSrc } from '../screens/plugins/model'
 import { useSettings } from '../screens/settings/useSettings'
 import { isShellAction, onCommand, retryCommand, type ScreenCommand, shellAction } from '../shell/actions'
 import { useServerEvent } from '../shell/data'
@@ -279,10 +280,7 @@ export function PluginFrame({
           if (info.builtin && typeof m.text === 'string') void openErrorHelp({ text: m.text, failures: failuresOf(m.text) })
           break
         case 'key':
-          if (isShellKey(m))
-            window.dispatchEvent(
-              new KeyboardEvent('keydown', { key: String(m.key), code: String(m.code ?? ''), metaKey: !!m.metaKey, ctrlKey: !!m.ctrlKey, shiftKey: !!m.shiftKey, altKey: !!m.altKey }),
-            )
+          pressInShell(m)
           break
         case 'hold':
           holdFromFrame(m.on, m.key)
