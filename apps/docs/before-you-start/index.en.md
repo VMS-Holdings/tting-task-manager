@@ -5,20 +5,20 @@ group: start
 order: 1
 ---
 
-tting-task-manager works through an AI CLI installed on this computer. **Without Claude Code or Antigravity, it does not work.** You only need the one you use.
+tting-task-manager works through an AI CLI installed on this computer. **Without Claude Code or the Antigravity CLI, it does not work.** You only need the one you use. If you have only the Claude or Antigravity desktop app, install the CLI as well.
 
 | CLI | Sign-in |
 |---|---|
 | Claude Code | A Claude subscription (Pro, Max, Team or Enterprise) or a Claude Console account |
 | Antigravity | A Google account |
 
-Codex and Grok are used only to show usage and switch accounts. With just those, you cannot hand over any work.
+You cannot hand over work with only Codex or Grok. The app shows usage and switches accounts for Codex, and for both CLIs it can run updates and manage skills and MCP servers.
 
 ## Install
 
 ![Set up an AI CLI: Install and the command to run yourself](shots/setup.en.png)
 
-The first time you open the app, you see **Set up an AI CLI**. Press **Install** and the app runs the official install command. You can also install it yourself from a terminal.
+If there is no CLI the app can use, you see **Set up an AI CLI** when you open the app. Press **Install** and the app runs the official install command. You can also install it yourself from a terminal.
 
 macOS:
 
@@ -44,4 +44,4 @@ Claude Code also works as it is with an API key or a cloud account (Amazon Bedro
 
 Press **Look around first** to see the screens. Chats, runs and task checks stay paused. Press **Set up** at the top of any screen to come back.
 
-If you set up only one of the two, the app works with that CLI's models. Choose the model for each kind of work in Settings → **Models**.
+If you set up only one of the two, the app works with that CLI's models. Choose the models for chats and Runs in Settings → **Models**.
