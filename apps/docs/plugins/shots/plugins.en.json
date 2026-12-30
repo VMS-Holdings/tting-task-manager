@@ -1,0 +1,26 @@
+{
+  "width": 1280,
+  "height": 800,
+  "marks": [
+    {
+      "box": [
+        379,
+        331,
+        523,
+        141
+      ],
+      "kind": "look",
+      "label": "What the plugin asks for"
+    },
+    {
+      "box": [
+        780,
+        497,
+        121,
+        28
+      ],
+      "kind": "press",
+      "label": "Allow and install"
+    }
+  ]
+}

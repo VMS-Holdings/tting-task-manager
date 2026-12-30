@@ -10,9 +10,9 @@ const SIZE = { width: 1280, height: 800 }
 const MAX_BYTES = 500_000
 
 const LABELS = {
-  en: { side: 'Side navigation', tabs: 'Tabs', status: 'Work · AI usage · notifications', actions: 'Search · Combine tasks', input: 'Task and chat input', attach: 'Attach files', model: 'Model · effort', send: 'Send', filters: 'Count and filters', views: 'Views', add: 'Add a task here', badge: 'Waiting for you', composer: 'Write a task', turn: 'My turn', todo: "Today's tasks", agenda: 'Schedule', path: 'Path', view: 'Icons or list', project: 'New project', folder: 'Project folder', archive: 'Archive', place: 'Where the work happens', run: 'New run', fields: 'Assignee · due date · project', approval: 'Approval card', toTask: 'Make a task', made: 'Tasks made from this page', install: 'Install', command: 'Command to run yourself', connect: 'Connect', rules: 'What becomes a task', autoTabs: 'Three tabs', schedule: 'New schedule', boxes: 'Mailboxes', mails: 'Conversations', reader: 'Open mail' },
-  ko: { side: 'side navigation', tabs: '탭', status: '작업 · AI 사용량 · 알림', actions: '검색 · 할 일 합치기', input: '할 일 · 대화 입력', attach: '파일 붙이기', model: '모델 · 노력', send: '보내기', filters: '개수와 거르기', views: '보기 전환', add: '이 칸에 할 일 적기', badge: '내 답을 기다림', composer: '할 일 적기', turn: '내 차례', todo: '오늘 할 일', agenda: '일정', path: '경로', view: '아이콘 | 목록', project: '새 프로젝트', folder: '프로젝트 폴더', archive: '보관함', place: '일할 곳', run: '새 Run', fields: '담당자 · 기한 · 프로젝트', approval: '승인 카드', toTask: '할 일로', made: '이 페이지에서 만든 할 일', install: '설치하기', command: '직접 돌릴 명령', connect: '연결', rules: '할 일이 되는 것', autoTabs: '탭 셋', schedule: '새 반복 실행', boxes: '메일함', mails: '메일 목록', reader: '연 메일' },
-  ja: { side: 'サイドナビゲーション', tabs: 'タブ', status: '作業 · AI 使用量 · 通知', actions: '検索 · タスクを統合', input: 'タスクと会話の入力', attach: 'ファイルを添付', model: 'モデル · 推論の強さ', send: '送信', filters: '件数とフィルター', views: 'ビュー切り替え', add: 'この列にタスクを追加', badge: '回答待ち', composer: 'タスクを書く', turn: '自分の番', todo: '今日のタスク', agenda: '予定', path: 'パス', view: 'アイコン | リスト', project: '新規プロジェクト', folder: 'プロジェクトのフォルダ', archive: 'アーカイブ', place: '作業場所', run: '新しい Run', fields: '担当者 · 期限 · プロジェクト', approval: '承認カード', toTask: 'タスクにする', made: 'このページから作ったタスク', install: 'インストールする', command: '自分で実行するコマンド', connect: '接続', rules: 'タスクになるもの', autoTabs: '3 つのタブ', schedule: '新しい定期実行', boxes: 'メールボックス', mails: 'メール一覧', reader: '開いたメール' },
+  en: { side: 'Side navigation', tabs: 'Tabs', status: 'Work · AI usage · notifications', actions: 'Search · Combine tasks', input: 'Task and chat input', attach: 'Attach files', model: 'Model · effort', send: 'Send', filters: 'Count and filters', views: 'Views', add: 'Add a task here', badge: 'Waiting for you', composer: 'Write a task', turn: 'My turn', todo: "Today's tasks", agenda: 'Schedule', path: 'Path', view: 'Icons or list', project: 'New project', folder: 'Project folder', archive: 'Archive', place: 'Where the work happens', run: 'New run', fields: 'Assignee · due date · project', approval: 'Approval card', toTask: 'Make a task', made: 'Tasks made from this page', install: 'Install', command: 'Command to run yourself', connect: 'Connect', rules: 'What becomes a task', autoTabs: 'Three tabs', schedule: 'New schedule', boxes: 'Mailboxes', mails: 'Conversations', reader: 'Open mail', ask: 'Tell it what to do', mic: 'Voice mode', look: 'AI assistant', computers: 'Computers', onTurn: 'Its My turn', away: 'Send a message to that computer', access: 'What the plugin asks for', allow: 'Allow and install', types: 'Types and entities', inspector: 'The one you picked', refresh: 'Refresh relations' },
+  ko: { side: 'side navigation', tabs: '탭', status: '작업 · AI 사용량 · 알림', actions: '검색 · 할 일 합치기', input: '할 일 · 대화 입력', attach: '파일 붙이기', model: '모델 · 노력', send: '보내기', filters: '개수와 거르기', views: '보기 전환', add: '이 칸에 할 일 적기', badge: '내 답을 기다림', composer: '할 일 적기', turn: '내 차례', todo: '오늘 할 일', agenda: '일정', path: '경로', view: '아이콘 | 목록', project: '새 프로젝트', folder: '프로젝트 폴더', archive: '보관함', place: '일할 곳', run: '새 Run', fields: '담당자 · 기한 · 프로젝트', approval: '승인 카드', toTask: '할 일로', made: '이 페이지에서 만든 할 일', install: '설치하기', command: '직접 돌릴 명령', connect: '연결', rules: '할 일이 되는 것', autoTabs: '탭 셋', schedule: '새 반복 실행', boxes: '메일함', mails: '메일 목록', reader: '연 메일', ask: '시킬 일 적기', mic: '보이스 모드', look: 'AI 비서', computers: '컴퓨터 목록', onTurn: '그 컴퓨터의 내 차례', away: '그 컴퓨터에 말 걸기', access: '플러그인이 요청하는 것', allow: '허용하고 설치', types: '종류와 엔티티', inspector: '고른 지식', refresh: '관계 갱신' },
+  ja: { side: 'サイドナビゲーション', tabs: 'タブ', status: '作業 · AI 使用量 · 通知', actions: '検索 · タスクを統合', input: 'タスクと会話の入力', attach: 'ファイルを添付', model: 'モデル · 推論の強さ', send: '送信', filters: '件数とフィルター', views: 'ビュー切り替え', add: 'この列にタスクを追加', badge: '回答待ち', composer: 'タスクを書く', turn: '自分の番', todo: '今日のタスク', agenda: '予定', path: 'パス', view: 'アイコン | リスト', project: '新規プロジェクト', folder: 'プロジェクトのフォルダ', archive: 'アーカイブ', place: '作業場所', run: '新しい Run', fields: '担当者 · 期限 · プロジェクト', approval: '承認カード', toTask: 'タスクにする', made: 'このページから作ったタスク', install: 'インストールする', command: '自分で実行するコマンド', connect: '接続', rules: 'タスクになるもの', autoTabs: '3 つのタブ', schedule: '新しい定期実行', boxes: 'メールボックス', mails: 'メール一覧', reader: '開いたメール', ask: '頼むことを書く', mic: 'ボイスモード', look: 'AI アシスタント', computers: 'コンピューターの一覧', onTurn: 'そのコンピューターの自分の番', away: 'そのコンピューターに送る', access: 'プラグインが求めるもの', allow: '許可してインストール', types: '種類とエンティティ', inspector: '選んだ知識', refresh: '関係を更新' },
 } as const
 type Lang = keyof typeof LABELS
 type Label = keyof (typeof LABELS)['en']
@@ -32,6 +32,10 @@ const auto = (page: Page) => page.frameLocator('[data-screen="trigger"] iframe')
 const guide = (page: Page) => page.getByTestId('tasks-guide')
 const note = (page: Page) => page.frameLocator('[data-screen="note"] iframe')
 const mail = (page: Page) => page.locator('[data-screen="mail"]')
+const graph = (page: Page) => page.frameLocator('[data-screen="graph"] iframe')
+const computers = (page: Page) => page.locator('[data-screen="computers"]')
+const assistant = (page: Page) => page.getByTestId('assistant')
+const STUDIO = '0190b000-0000-7000-8000-000000000001'
 
 /** `docs` 는 이 그림을 쓰는 문서. `loaded` 는 자료가 다 그려졌을 때 보이는 것 (자리표가 남은 채 찍지 않는다) */
 const SHOTS: { name: string; docs: string[]; seed?: string; hash: string; before?: (page: Page) => Promise<void>; loaded: (page: Page) => Locator[]; marks: Mark[] }[] = [
@@ -179,16 +183,75 @@ const SHOTS: { name: string; docs: string[]; seed?: string; hash: string; before
       { at: (p) => mail(p).getByTestId('mail-to-task'), kind: 'press', label: 'toTask' },
     ],
   },
+  {
+    name: 'assistant',
+    docs: ['assistant'],
+    hash: 'today',
+    // 두 누름 사이가 400ms 를 넘으면 세지 않으므로 나올 때까지 다시 누른다
+    before: (p) =>
+      expect(async () => {
+        await p.keyboard.press('Control')
+        await p.keyboard.press('Control')
+        await expect(assistant(p)).toBeVisible({ timeout: 1500 })
+      }).toPass({ timeout: 40_000 }),
+    loaded: (p) => [assistant(p).locator('svg[data-mood]'), today(p).locator('[data-turn]').first(), p.getByTestId('usage-rings'), p.getByTestId('notices-unread')],
+    marks: [
+      { at: (p) => p.getByTestId('assistant-look'), kind: 'look', label: 'look' },
+      { at: (p) => assistant(p).locator('[data-rich-input]'), kind: 'press', label: 'ask' },
+      { at: (p) => p.getByTestId('assistant-to-voice'), kind: 'look', label: 'mic' },
+    ],
+  },
+  {
+    name: 'computers',
+    docs: ['computers'],
+    seed: 'computers',
+    hash: `computers?key=${STUDIO}`,
+    before: (p) => computers(p).locator('section').nth(1).getByRole('button').first().click(),
+    loaded: (p) => [p.getByTestId('away-where'), p.getByTestId('away-composer').locator('[data-rich-input]'), p.getByTestId('usage-rings'), p.getByTestId('notices-unread')],
+    marks: [
+      { at: (p) => computers(p).locator('section').first(), kind: 'look', label: 'computers' },
+      { at: (p) => computers(p).locator('section').nth(1), kind: 'look', label: 'onTurn' },
+      { at: (p) => p.getByTestId('away-composer'), kind: 'press', label: 'away' },
+    ],
+  },
+  {
+    name: 'plugins',
+    docs: ['plugins'],
+    hash: 'plugins',
+    before: async (p) => {
+      await p.locator('[data-screen="plugins"] input').first().fill('Daily')
+      await p.locator('[data-screen="plugins"] [data-plugin="daily_article"]').getByRole('button').last().click()
+    },
+    loaded: (p) => [p.getByTestId('plugin-consent-accept'), p.getByTestId('usage-rings'), p.getByTestId('notices-unread')],
+    marks: [
+      { at: (p) => p.getByRole('dialog').locator('dl, ul').first(), kind: 'look', label: 'access' },
+      { at: (p) => p.getByTestId('plugin-consent-accept'), kind: 'press', label: 'allow' },
+    ],
+  },
+  {
+    name: 'graph',
+    docs: ['knowledge'],
+    hash: 'graph?key=settlement%3A0',
+    loaded: (p) => [graph(p).getByTestId('knowledge-now'), graph(p).getByTestId('knowledge-changes'), p.getByTestId('usage-rings'), p.getByTestId('notices-unread')],
+    marks: [
+      { at: (p) => graph(p).locator('aside').first(), kind: 'look', label: 'types' },
+      { at: (p) => graph(p).getByTestId('inspector'), kind: 'look', label: 'inspector' },
+      { at: (p) => graph(p).getByTestId('kg-refresh'), kind: 'press', label: 'refresh' },
+    ],
+  },
 ]
 
 for (const lang of Object.keys(LABELS) as Lang[])
   for (const shot of SHOTS)
     test(`guide picture: ${shot.name} (${lang})`, async ({ page }) => {
       await page.setViewportSize(SIZE)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto(`${APP}/?lang=${lang}&theme=light${shot.seed ? `&seed=${shot.seed}` : ''}#/${shot.hash}`)
       await expect(page.locator('html')).toHaveAttribute('lang', lang)
       await shot.before?.(page)
       for (const el of shot.loaded(page)) await expect(el).toBeVisible()
+      // 나타나는 도중에 찍으면 뒤가 비치고 표시 자리도 어긋난다
+      await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)))
       const marks = []
       for (const m of shot.marks) {
         const el = m.at(page)

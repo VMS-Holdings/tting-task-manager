@@ -1,14 +1,20 @@
 # tting-task-manager
 
-tting-task-manager is a local-first AI work desktop app for **Windows, macOS and Linux**.
-It runs tasks, chats, delegated runs, memory and a knowledge graph on your own computer, and adds:
+tting-task-manager is a desktop app for **Windows, macOS and Linux** where AI works on your tasks.
+Tasks, chats, Runs, knowledge and its graph are kept on your own computer.
 
-- **Marketplace** — agents, skills and workflows served by the tting service (`api.tting.ai`), installed locally or run in tting.
-- **Plugins** — tting-task-manager-only plugins from signed GitHub releases of [`VMS-Holdings/tting-task-manager-plugin`](https://github.com/VMS-Holdings/tting-task-manager-plugin). You can also register other GitHub repositories, public or private, or install from a zip or tar.gz file or a folder.
-- **Browser sign-in for connections** — third-party MCP servers are connected by signing in with your browser (OAuth 2.1 with CIMD / DCR / PKCE / resource indicators; GitHub through `gh`). There are no API keys to paste and no OAuth apps to register.
-- **7 UI languages** — English, 日本語, 简体中文, 한국어, Español, Français, Português (Brasil).
+- **Tasks from your tools**: Notion, Linear, GitHub, Slack, mail, calendars, KakaoTalk, Teams and more. Work assigned to you comes in as tasks.
+- **Chats and Runs**: AI plans in the task's chat and does the work in Runs. It asks before it sends or deletes anything.
+- **Mail and calendar**: read, answer and send mail in the app, and see your schedule on Today.
+- **My other computers**: see the tasks on another computer of yours and give it work.
+- **Marketplace**: agents, skills and workflows from tting (`api.tting.ai`), run with your tting account.
+- **Plugins**: installed from signed GitHub releases of [`VMS-Holdings/tting-task-manager-plugin`](https://github.com/VMS-Holdings/tting-task-manager-plugin). You can also add other GitHub repositories, public or private, or install from a zip or tar.gz file or a folder.
+- **Browser sign-in**: Notion, Linear, Atlassian, Trello and GitHub are connected by signing in with your browser. Slack needs a Slack app in your workspace, Figma a personal access token, and most mail services an app password.
+- **7 UI languages**: English, 日本語, 简体中文, 한국어, Español, Français, Português (Brasil).
 
 > Status: closed testing. It may not work properly, and builds are not signed or notarized yet.
+
+How to use the app is written in its own Help (`⌘/`). The source of those pages is [`apps/docs`](apps/docs).
 
 ## Requirements
 
@@ -39,7 +45,7 @@ After that, the app updates itself.
 
 ## Develop
 
-Requirements: Rust (stable), Node.js 22, pnpm 10, and CMake (`brew install cmake` on macOS) — CMake builds whisper.cpp,
+Requirements: Rust (stable), Node.js 22, pnpm 10, and CMake (`brew install cmake` on macOS). CMake builds whisper.cpp,
 which voice mode uses to turn speech into text on your computer. On Linux, the Tauri system packages listed in `.github/workflows/ci.yml`.
 
 ```bash
@@ -72,4 +78,4 @@ No credential of any kind belongs in this repository. Every setting is configure
 secret values are stored only in the secret store (an encrypted file on macOS, Windows Credential Manager, Linux Secret Service).
 Every push is scanned with gitleaks (`.github/workflows/secret-scan.yml`). Please enable GitHub secret scanning push protection on forks as well.
 
-If you find a leaked secret, do not open a public issue — contact the maintainers privately.
+If you find a leaked secret, do not open a public issue. Contact the maintainers privately.

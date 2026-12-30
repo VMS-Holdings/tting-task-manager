@@ -1,0 +1,36 @@
+{
+  "width": 1280,
+  "height": 800,
+  "marks": [
+    {
+      "box": [
+        216,
+        96,
+        280,
+        704
+      ],
+      "kind": "look",
+      "label": "Types and entities"
+    },
+    {
+      "box": [
+        955,
+        168,
+        301,
+        632
+      ],
+      "kind": "look",
+      "label": "The one you picked"
+    },
+    {
+      "box": [
+        701,
+        761,
+        135,
+        25
+      ],
+      "kind": "press",
+      "label": "Refresh relations"
+    }
+  ]
+}

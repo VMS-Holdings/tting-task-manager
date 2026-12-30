@@ -2,7 +2,7 @@
 title: When something goes wrong
 summary: When the app does not open, a CLI is not found, or tasks do not come in.
 group: settings
-order: 4
+order: 6
 ---
 
 ## The app does not open the first time
@@ -13,13 +13,15 @@ order: 4
 ## You installed a CLI, but the app does not find it
 
 - Run `claude --version` or `agy --version` in a terminal. If no version appears, the install did not finish.
+- The Claude and Antigravity desktop apps are not the CLI. If the setup screen says **CLI not installed**, install the CLI.
 - If a version appears but the app does not find it, quit the app and open it again.
 - The Windows app cannot use a CLI installed inside WSL. Install it from PowerShell.
 
 ## AI does not answer
 
 - If you see **Set up** at the top of the screen, there is no CLI or it is signed out. Press it and finish the setup.
-- Point at the **AI usage** rings at the top to see whether a limit is used up. If it is, wait until it resets or switch to another account in Settings → **Models**.
+- If you see that your sign-in expired, press **Sign in again**. Chats and Runs that stopped in the last 7 days then continue.
+- Point at the AI usage rings at the top to see whether a limit is used up. If it is, wait until it resets or switch to another account in Settings → **Models**.
 
 ## A service does not connect
 
@@ -35,4 +37,6 @@ order: 4
 
 ## If it still does not work
 
-Settings → **Diagnostics** shows what is blocked. Tell AI “this is broken” and it passes your report to the team. Attach a screenshot if it helps: before it goes out, you cover or remove pictures in **Today** and send it yourself.
+- Press **Try to fix this** next to an error. A new free chat opens with the error and related logs in its input, and once you send it, AI looks for the cause. Secrets and mail addresses are hidden.
+- Settings → **Diagnostics** shows what is blocked.
+- Say “this is broken” in a chat. If the problem is already known, AI tells you where it stands. If it is new, AI reports it to the tting team, with the names of companies, people and files replaced by made-up ones. If you attach a screenshot, it is not sent right away. The report waits under **My turn** in **Today**, where you cover or remove pictures and send it yourself.
