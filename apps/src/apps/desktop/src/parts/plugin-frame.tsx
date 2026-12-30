@@ -13,10 +13,11 @@ import { pressInShell } from './frame-keys'
 import { PLUGIN_TASK, setPluginDrag, useFileDrag } from './plugin-drag'
 import type { SlotViewsApi } from './slot-views'
 import { FrameLink } from './post-message'
-import { eventScope, frameSrc } from '../screens/plugins/model'
+import { ACTION_SCOPES, asksPerson, eventScope, frameSrc } from '../screens/plugins/model'
 import { useSettings } from '../screens/settings/useSettings'
 import { isShellAction, onCommand, retryCommand, type ScreenCommand, shellAction } from '../shell/actions'
 import { useServerEvent } from '../shell/data'
+import { keepPane, openPane } from '../shell/screen-pane'
 import { openErrorHelp } from '../shell/error-help'
 import { fromTarget, go, taskRoute } from '../shell/nav'
 import { useTheme } from '../shell/theme'
@@ -90,7 +91,10 @@ export function PluginFrame({
   const { data: settings } = useSettings()
   const t = useT()
   const [menu, setMenu] = React.useState<MenuAsk | null>(null)
-  const [confirm, setConfirm] = React.useState<ConfirmAsk | null>(null)
+  /** 사람에게 물을 것. 앞의 것에 답하면 다음 것을 묻는다 */
+  const [confirms, setConfirms] = React.useState<ConfirmAsk[]>([])
+  const confirm = confirms[0]
+  const setConfirm = React.useCallback((c: ConfirmAsk) => setConfirms((all) => [...all, c]), [])
   const [drag, setDrag] = React.useState<{ label: string; x: number; y: number } | null>(null)
   /** 칸이 자리를 알려 주는 끌기 (`drag_move`). 브라우저의 끌어 놓기를 쓰는 칸은 보내지 않는다 */
   const moving = React.useRef<PaneDrag | null>(null)
@@ -102,6 +106,8 @@ export function PluginFrame({
   activeRef.current = active
   const slotRef = React.useRef(slotViews)
   slotRef.current = slotViews
+  const pane = React.useMemo(() => openPane(() => ref.current), [])
+  React.useEffect(() => (info.builtin ? undefined : keepPane(pane)), [pane, info.builtin])
   const ready = React.useRef(false)
   const [covered, setCovered] = React.useState(true)
   const lifting = React.useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -170,6 +176,22 @@ export function PluginFrame({
     [info.id, t],
   )
 
+  /** 비서가 눌러서 나온 동작이면 사람에게 먼저 묻는다. 사람이 칸을 직접 만지면 다시 바로 한다 */
+  const afterAsking = React.useCallback(
+    (asks: boolean, m: Record<string, unknown>, method: string, run: () => void) => {
+      if (info.builtin || !asks || pane.driven === null) return run()
+      setConfirm({
+        seq: m.seq,
+        title: t('plugins.view.assistant_title'),
+        body: t('plugins.view.assistant_body', { name: info.name, label: pane.driven || method, method }),
+        confirm: t('plugins.grant.allow'),
+        danger: true,
+        then: run,
+      })
+    },
+    [info.builtin, info.name, pane, setConfirm, t],
+  )
+
   const onFileDrop = (e: React.DragEvent) => {
     e.preventDefault()
     setFileOver(false)
@@ -210,13 +232,17 @@ export function PluginFrame({
         case 'slot_choose':
           if (info.builtin) slotRef.current?.choose(String(m.view), String(m.use))
           break
-        case 'call':
-          // 플러그인이 다른 id 를 넣어도 자기 id 로만 보낸다.
-          call('plugins.call', { id: info.id, method: String(m.method ?? ''), args: m.args ?? {} }).then(
-            (value) => post({ kind: 'result', seq: m.seq, ok: true, value }),
-            (e: unknown) => post({ kind: 'result', seq: m.seq, ok: false, error: { code: 'error', message: pluginErrorText(e) } }),
-          )
+        case 'call': {
+          const method = String(m.method ?? '')
+          afterAsking(asksPerson(info.asks, method), m, method, () => {
+            // 플러그인이 다른 id 를 넣어도 자기 id 로만 보낸다.
+            call('plugins.call', { id: info.id, method, args: m.args ?? {} }).then(
+              (value) => post({ kind: 'result', seq: m.seq, ok: true, value }),
+              (e: unknown) => post({ kind: 'result', seq: m.seq, ok: false, error: { code: 'error', message: pluginErrorText(e) } }),
+            )
+          })
           break
+        }
         case 'host': {
           const method = String(m.method ?? '')
           // 내장 window 화면은 앱 화면이라 자기 확인 창을 쓴다. 외부 플러그인의 지우기만 셸이 묻는다
@@ -234,7 +260,7 @@ export function PluginFrame({
           const target = (m.args as { ref?: unknown } | undefined)?.ref
           if (ask && method === 'app.delete' && typeof target === 'string') void deletedWith(target).then((body) => show(body || undefined))
           else if (ask) show()
-          else void hostCall(m.seq, method, m.args ?? {})
+          else afterAsking(ACTION_SCOPES.includes(method), m, method, () => void hostCall(m.seq, method, m.args ?? {}))
           break
         }
         case 'menu': {
@@ -324,7 +350,7 @@ export function PluginFrame({
     const onMessage = (ev: MessageEvent) => link.fromWindow(ev)
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [link, info.id, info.builtin, init, post, hostCall, hostCallOnce, importFiles, saveFile, t])
+  }, [link, info.id, info.builtin, info.asks, init, post, hostCall, hostCallOnce, afterAsking, setConfirm, importFiles, saveFile, t])
 
   // 끌기가 칸 밖으로 나가면 셸이 미리보기를 그린다.
   React.useEffect(() => {
@@ -392,8 +418,10 @@ export function PluginFrame({
   }, [target, post])
 
   useServerEvent((e) => {
-    const scope = eventScope(e.kind, (e.data as { scope?: string } | undefined)?.scope)
-    if (scope && info.scopes?.includes(scope)) post({ kind: 'event', event: e })
+    const changed = (e.data as { scope?: string } | undefined)?.scope
+    const scope = eventScope(e.kind, changed)
+    // `plugin:<id>` 는 이 플러그인의 도구가 제 자료를 바꿨다는 소식이라 범위가 없어도 준다
+    if ((scope && info.scopes?.includes(scope)) || (e.kind === 'changed' && changed === `plugin:${info.id}`)) post({ kind: 'event', event: e })
   })
 
   // 고르기와 닫기가 한 번씩 불려도 답은 한 번만 보낸다.
@@ -411,9 +439,15 @@ export function PluginFrame({
     if (confirm.then) {
       if (ok) confirm.then()
       else post({ kind: 'result', seq: confirm.seq, ok: false, error: { code: 'canceled', message: t('common.cancel') } })
-    } else post({ kind: 'confirm_result', seq: confirm.seq, ok })
-    setConfirm(null)
+    } else {
+      // 플러그인이 스스로 물은 것에 사람이 답했다. 이어지는 동작은 그 사람이 시킨 것이라 다시 묻지 않는다
+      pane.driven = null
+      post({ kind: 'confirm_result', seq: confirm.seq, ok })
+    }
+    setConfirms((all) => all.filter((c) => c !== confirm))
+    pane.answered(ok)
   }
+  React.useEffect(() => pane.confirming(confirm ? () => answerConfirm(false) : null))
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">

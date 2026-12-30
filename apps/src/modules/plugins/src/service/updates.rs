@@ -32,7 +32,7 @@ impl PluginService {
         id: &str,
         st: &PluginState,
     ) -> Option<String> {
-        if state::dev_dir(id).is_some() || crate::superseded(id) {
+        if state::dev_dir(&self.ctx.paths, id).is_some() || crate::superseded(id) {
             return None;
         }
         let (v, _) = self.pick(self.find(reg, id).ok()?, None).ok()?;

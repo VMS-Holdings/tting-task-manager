@@ -11,13 +11,14 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tting_task_manager_base::text::{clip, clip_line};
 use tting_task_manager_base::{AppError, AppResult, hash::sha256_hex, ids::new_id};
+use tting_task_manager_config::PluginSettings;
 use tting_task_manager_db::rusqlite::{Transaction, params};
 use tting_task_manager_db::{Json, Ms, RowExt, Store, exec, first};
 use tting_task_manager_mcp::{
     ToolOutput, ToolRegistry, arg, array_of, enumeration, integer, req, require_str, str_arg,
     string,
 };
-use tting_task_manager_runtime::Ctx;
+use tting_task_manager_runtime::{Ctx, PluginAbout};
 use tting_task_manager_scrub::scrub;
 
 use crate::pictures::{self, files_of};
@@ -89,6 +90,52 @@ async fn github_get(path: &str, query: &[(&str, &str)], token: Option<&str>) -> 
 
 type Version = [u64; 3];
 
+/// 고치는 곳: 앱이면 앱 저장소, 플러그인이면 그것을 받아 온 저장소.
+struct Place {
+    repo: String,
+    /// 릴리스 태그에서 버전 앞에 붙는 글
+    tag: String,
+    installed: Option<Version>,
+}
+
+impl Place {
+    fn of(plugin: Option<&PluginAbout>) -> AppResult<Self> {
+        let Some(p) = plugin else {
+            return Ok(Self {
+                repo: REPO.into(),
+                tag: RELEASE_TAG.into(),
+                installed: installed(),
+            });
+        };
+        Ok(Self {
+            repo: came_from(p)?.into(),
+            tag: format!("{}-v", p.id),
+            installed: version(&p.version),
+        })
+    }
+}
+
+fn came_from(p: &PluginAbout) -> AppResult<&str> {
+    p.repo.as_deref().ok_or_else(|| {
+        AppError::invalid(format!(
+            "`{}` was put in from a folder or a file on this computer, not from a repository: fix it where it is made",
+            p.id
+        ))
+    })
+}
+
+fn plugin_of(ctx: &Ctx, a: &Value) -> AppResult<Option<PluginAbout>> {
+    let Some(id) = str_arg(a, "plugin").filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    let known = ctx.plugin_tools().and_then(|t| t.about(id));
+    known.map(Some).ok_or_else(|| {
+        AppError::invalid(format!(
+            "no plugin `{id}` here; leave `plugin` out when the problem is in the app itself"
+        ))
+    })
+}
+
 fn version(s: &str) -> Option<Version> {
     let mut it = s.trim().split('.').map(|p| p.parse::<u64>().ok());
     let v = [it.next()??, it.next()??, it.next()??];
@@ -113,8 +160,7 @@ struct Release {
     at: DateTime<Utc>,
 }
 
-/// 앱 릴리스(`app-v*`, 초안 제외)를 오래된 것부터.
-fn releases(list: &Value) -> Vec<Release> {
+fn releases(list: &Value, prefix: &str) -> Vec<Release> {
     let mut v: Vec<Release> = list
         .as_array()
         .into_iter()
@@ -124,7 +170,7 @@ fn releases(list: &Value) -> Vec<Release> {
             let tag = n["tag_name"].as_str()?;
             Some(Release {
                 tag: tag.to_string(),
-                version: version(tag.strip_prefix(RELEASE_TAG)?)?,
+                version: version(tag.strip_prefix(prefix)?)?,
                 at: time(&n["published_at"])?,
             })
         })
@@ -175,10 +221,10 @@ fn is_open_issue(n: &Value) -> bool {
 }
 
 /// 이슈를 닫는 PR: 타임라인의 교차 참조 중 본문에 닫는 낱말(`Closes #N` 등)이 있는 이 저장소의 PR. 그냥 언급한 PR 은 뺀다.
-fn closing_prs(number: i64, timeline: &Value) -> Vec<Pr> {
+fn closing_prs(repo: &str, number: i64, timeline: &Value) -> Vec<Pr> {
     let re = Regex::new(&format!(
         r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:{repo}#|https://github\.com/{repo}/issues/|#){number}\b",
-        repo = regex::escape(REPO)
+        repo = regex::escape(repo)
     ))
     .expect("closing keyword pattern");
     timeline
@@ -188,7 +234,7 @@ fn closing_prs(number: i64, timeline: &Value) -> Vec<Pr> {
         .filter(|e| e["event"] == "cross-referenced")
         .map(|e| &e["source"]["issue"])
         .filter(|s| s.get("pull_request").is_some())
-        .filter(|s| s["repository"]["full_name"] == REPO)
+        .filter(|s| s["repository"]["full_name"] == repo)
         .filter(|s| re.is_match(s["body"].as_str().unwrap_or_default()))
         .map(|s| Pr {
             number: s["number"].as_i64().unwrap_or_default(),
@@ -278,8 +324,13 @@ fn merged_items<'a>(all: &'a Value, any: &'a Value) -> Vec<&'a Value> {
         .collect()
 }
 
-async fn lookup(ctx: &Ctx, query: &str) -> AppResult<ToolOutput> {
-    let words = keywords(query);
+async fn lookup(ctx: &Ctx, a: &Value) -> AppResult<ToolOutput> {
+    let words = keywords(require_str(a, "query")?);
+    let Place {
+        repo,
+        tag,
+        installed,
+    } = Place::of(plugin_of(ctx, a)?.as_ref())?;
     if words.is_empty() {
         return Err(AppError::invalid("query needs keywords"));
     }
@@ -289,9 +340,9 @@ async fn lookup(ctx: &Ctx, query: &str) -> AppResult<ToolOutput> {
         .flatten();
     let tok = token.as_deref();
     let per_page = SEARCH_FIRST.to_string();
-    let q_all = format!("repo:{REPO} {}", words.join(" "));
-    let q_any = format!("repo:{REPO} {}", words.join(" OR "));
-    let releases_path = format!("repos/{REPO}/releases");
+    let q_all = format!("repo:{repo} {}", words.join(" "));
+    let q_any = format!("repo:{repo} {}", words.join(" OR "));
+    let releases_path = format!("repos/{repo}/releases");
     let all_q = [("q", q_all.as_str()), ("per_page", per_page.as_str())];
     let any_q = [("q", q_any.as_str()), ("per_page", per_page.as_str())];
     // 로그인 없이 읽는 한도는 검색과 나머지가 따로라, 나머지를 다 써도 찾은 것은 알려 준다
@@ -315,17 +366,16 @@ async fn lookup(ctx: &Ctx, query: &str) -> AppResult<ToolOutput> {
         .take(LINK_LOOKUPS)
     {
         let num = n["number"].as_i64().unwrap_or_default();
-        let path = format!("repos/{REPO}/issues/{num}/timeline");
+        let path = format!("repos/{repo}/issues/{num}/timeline");
         match github_get(&path, &[("per_page", "100")], tok).await {
-            Ok(t) => linked[i] = closing_prs(num, &t),
+            Ok(t) => linked[i] = closing_prs(&repo, num, &t),
             Err(e) => {
                 unread = true;
                 tracing::debug!(issue = num, error = %e, "timeline not read");
             }
         }
     }
-    let releases = releases(&rels.unwrap_or_default());
-    let installed = installed();
+    let releases = releases(&rels.unwrap_or_default(), &tag);
     let hits: Vec<Hit> = items
         .iter()
         .zip(&linked)
@@ -340,15 +390,15 @@ async fn lookup(ctx: &Ctx, query: &str) -> AppResult<ToolOutput> {
         .collect();
     let words = words.join(" ");
     let summary = if hits.is_empty() {
-        format!("nothing in {REPO} matches \"{words}\"")
+        format!("nothing in {repo} matches \"{words}\"")
     } else {
-        let list = format!("{} matches in {REPO}: {}", hits.len(), listed.join(", "));
+        let list = format!("{} matches in {repo}: {}", hits.len(), listed.join(", "));
         format!("{list}{}", if unread { UNREAD } else { "" })
     };
     Ok(ToolOutput::new(
         summary,
         json!({
-            "repo": REPO,
+            "repo": repo,
             "installed": installed.map(|v| format!("{}.{}.{}", v[0], v[1], v[2])),
             "latest_release": releases.last().map(|r| r.tag.clone()),
             "matches": hits,
@@ -451,8 +501,24 @@ fn build() -> String {
     }
 }
 
+/// tting 이 올린 플러그인만 tting 에 알린다. 이 컴퓨터의 폴더 · 파일에서 넣은 것과 다른 저장소의 것은 고칠 사람이 따로 있다.
+fn from_tting(p: &PluginAbout, official: &str) -> AppResult<()> {
+    let repo = came_from(p)?;
+    if repo != official {
+        return Err(AppError::invalid(format!(
+            "`{}` comes from {repo}, not from tting: offer to open an issue at https://github.com/{repo}/issues",
+            p.id
+        )));
+    }
+    Ok(())
+}
+
 /// tting.ai 에 보낼 본문과, 같은 것을 한 번만 보내는 키. 비밀을 가리고 앱이 아는 실제 이름을 바꾼 뒤의 글로 만든다.
-fn prepare(a: &Value, names: &StandIns) -> AppResult<(Value, String)> {
+fn prepare(
+    a: &Value,
+    names: &StandIns,
+    plugin: Option<&PluginAbout>,
+) -> AppResult<(Value, String)> {
     let safe = |s: &str| names.apply(&scrub(s.trim()));
     let body = clip(&safe(require_str(a, "body")?), BODY_CHARS);
     let title = clip_line(&safe(str_arg(a, "title").unwrap_or_default()), TITLE_CHARS);
@@ -472,9 +538,14 @@ fn prepare(a: &Value, names: &StandIns) -> AppResult<(Value, String)> {
         .collect();
     related.dedup();
     related.truncate(RELATED_MAX);
+    let place = plugin.map_or(String::new(), |p| format!("{}:", p.id));
     let key = match issue {
-        Some(n) => format!("{KIND}:{n}:{}", &sha256_hex(&body)[..24]),
-        None => format!("{KIND}:{}", &sha256_hex(title.to_lowercase())[..24]),
+        Some(n) => format!("{KIND}:{place}{n}:{}", &sha256_hex(&body)[..24]),
+        None => format!("{KIND}:{place}{}", &sha256_hex(title.to_lowercase())[..24]),
+    };
+    let body = match plugin {
+        Some(p) => format!("Plugin: {} {}\n\n{body}", p.id, p.version),
+        None => body,
     };
     let mut payload = json!({
         "kind": kind,
@@ -504,7 +575,11 @@ pub(crate) async fn deliver(ctx: &Ctx, id: &str, mut payload: Value) -> AppResul
 
 async fn report(ctx: &Ctx, a: &Value, session: Option<&str>) -> AppResult<ToolOutput> {
     let names = StandIns::of(&ctx.config(), &KEPT_NAMES);
-    let (mut payload, key) = prepare(a, &names)?;
+    let plugin = plugin_of(ctx, a)?;
+    if let Some(p) = &plugin {
+        from_tting(p, &PluginSettings::default().repo)?;
+    }
+    let (mut payload, key) = prepare(a, &names, plugin.as_ref())?;
     let db = ctx.app_sqlite()?;
     let given: Vec<&str> = a["images"]
         .as_array()
@@ -557,8 +632,8 @@ pub(crate) fn tools(ctx: &Arc<Ctx>, reg: &mut ToolRegistry) -> AppResult<()> {
         ctx,
         &skills,
         "feedback_lookup",
-        vec![req("query", string())],
-        |c, a, _| async move { lookup(&c, require_str(&a, "query")?).await },
+        vec![req("query", string()), arg("plugin", string())],
+        |c, a, _| async move { lookup(&c, &a).await },
     )?;
     reg.define_with(
         ctx,
@@ -568,6 +643,7 @@ pub(crate) fn tools(ctx: &Arc<Ctx>, reg: &mut ToolRegistry) -> AppResult<()> {
             req("title", string()),
             req("body", string()),
             req("kind", enumeration(&LABELS)),
+            arg("plugin", string()),
             arg("issue", integer()),
             arg("related", array_of(integer())),
             arg("images", array_of(string())),
@@ -585,13 +661,17 @@ mod tests {
         json!({"tag_name": tag, "published_at": at, "draft": false})
     }
 
-    fn list() -> Vec<Release> {
-        releases(&json!([
+    fn all() -> Value {
+        json!([
             rel("app-v0.1.67", "2026-12-18T20:00:00Z"),
             rel("app-v0.1.66", "2026-12-18T19:00:00Z"),
             {"tag_name": "app-v0.1.68", "published_at": "2026-12-19T00:00:00Z", "draft": true},
             rel("hello-v0.2.1", "2026-12-18T21:00:00Z"),
-        ]))
+        ])
+    }
+
+    fn list() -> Vec<Release> {
+        releases(&all(), RELEASE_TAG)
     }
 
     fn status(n: Value, linked: &[Pr], installed: Option<Version>) -> Hit {
@@ -611,6 +691,8 @@ mod tests {
     fn releases_keep_app_tags_oldest_first() {
         let tags: Vec<String> = list().into_iter().map(|r| r.tag).collect();
         assert_eq!(tags, ["app-v0.1.66", "app-v0.1.67"]);
+        let hello = releases(&all(), "hello-v");
+        assert_eq!(hello[0].tag, "hello-v0.2.1");
     }
 
     #[test]
@@ -686,7 +768,10 @@ mod tests {
             ev(232, "Closes #187", "someone/fork"),
             {"event": "closed"},
         ]);
-        let got: Vec<i64> = closing_prs(187, &t).iter().map(|p| p.number).collect();
+        let got: Vec<i64> = closing_prs(REPO, 187, &t)
+            .iter()
+            .map(|p| p.number)
+            .collect();
         assert_eq!(got, [219, 231]);
     }
 
@@ -738,6 +823,7 @@ mod tests {
                 "related": [187, 173, -1],
             }),
             &names(),
+            None,
         )
         .unwrap();
         assert_eq!(p["title"], "Cancel is missing in workspace-1");
@@ -751,8 +837,36 @@ mod tests {
     }
 
     #[test]
+    fn a_plugin_report_says_which_plugin_and_goes_apart_from_the_app() {
+        let a = json!({"title": "Export is empty", "kind": "bug", "body": "Pressed Export."});
+        let shop = |repo: Option<&str>| PluginAbout {
+            id: "shop".into(),
+            version: "0.3.0".into(),
+            repo: repo.map(String::from),
+        };
+        let store = shop(Some("acme/plugins"));
+        let (p, key) = prepare(&a, &names(), Some(&store)).unwrap();
+        assert_eq!(p["body"], "Plugin: shop 0.3.0\n\nPressed Export.");
+        assert_ne!(key, prepare(&a, &names(), None).unwrap().1);
+        let at = Place::of(Some(&store)).unwrap();
+        assert_eq!(
+            (at.repo.as_str(), at.tag.as_str()),
+            ("acme/plugins", "shop-v")
+        );
+        assert_eq!(at.installed, Some([0, 3, 0]));
+
+        assert!(from_tting(&store, "acme/plugins").is_ok());
+        let other = from_tting(&store, "tting/plugins").unwrap_err().to_string();
+        assert!(other.contains("https://github.com/acme/plugins/issues"));
+        let mine = shop(None);
+        let fix = from_tting(&mine, "acme/plugins").unwrap_err().to_string();
+        assert!(fix.contains("fix it where it is made"));
+        assert!(Place::of(Some(&mine)).is_err());
+    }
+
+    #[test]
     fn report_needs_title_body_and_kind() {
-        let refused = |a: Value| prepare(&a, &names()).is_err();
+        let refused = |a: Value| prepare(&a, &names(), None).is_err();
         assert!(refused(json!({"body": "x", "kind": "bug"})));
         assert!(refused(
             json!({"body": "x", "title": "t", "kind": "question"})

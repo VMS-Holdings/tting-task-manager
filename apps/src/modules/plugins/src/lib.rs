@@ -40,6 +40,7 @@ pub const BUILTIN_ID: &str = "window";
 /// 앱의 기본 기능이 된 옛 플러그인 (`folders` → Explorer 폴더 화면). 목록에 내지 않고 설치본은 기동 때 지운다.
 pub const SUPERSEDED: [&str; 1] = ["folders"];
 const TICK_EVERY: Duration = Duration::from_secs(60);
+const DEV_EVERY: Duration = Duration::from_secs(1);
 const UPDATES_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 /// 받아 둔 새 버전은 플러그인이 이만큼 쉬었을 때 바꾼다.
 const QUIET: Duration = Duration::from_secs(5 * 60);
@@ -346,6 +347,14 @@ pub fn spawn_loops(ctx: Arc<Ctx>) {
     let boot = s.clone();
     tokio::spawn(async move {
         boot.load_all().await;
+        let dev = boot.clone();
+        tting_task_manager_runtime::every("plugins.dev", DEV_EVERY, move || {
+            let s = dev.clone();
+            async move {
+                s.watch_dev().await;
+                Ok(())
+            }
+        });
         spawn_updates(boot);
     });
     let on_change = s.clone();

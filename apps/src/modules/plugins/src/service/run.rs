@@ -72,6 +72,8 @@ impl PluginService {
     }
 
     pub(super) async fn activate(&self, dir: &Path, dev: bool) -> AppResult<Arc<Instance>> {
+        // 파일보다 먼저 본다: 띄우는 사이 바뀌면 다음에 다시 띄운다
+        let mark = if dev { state::mark(dir) } else { 0 };
         let m = state::read_manifest(dir)?;
         crate::storage::prepare(&self.ctx.paths, &m.id, dir)?;
         if let Err(e) =
@@ -91,6 +93,8 @@ impl PluginService {
                 page: false,
                 events: false,
                 tools: vec![],
+                asks: None,
+                mark,
                 builtin: false,
             }));
         };
@@ -149,6 +153,11 @@ impl PluginService {
             page: r["page"].as_bool().unwrap_or(false),
             events: r["events"].as_bool().unwrap_or(false),
             tools: r["tools"].as_array().cloned().unwrap_or_default(),
+            asks: r["asks"].as_array().map(|a| {
+                let names = a.iter().filter_map(Value::as_str);
+                names.map(str::to_string).collect()
+            }),
+            mark,
             builtin: false,
         }))
     }
@@ -181,14 +190,14 @@ impl PluginService {
     pub async fn load_all(&self) {
         let _ = std::fs::remove_dir_all(self.ctx.paths.plugins_dir().join(".staging"));
         let mut dev_ids = Vec::new();
-        for d in state::dev_dirs() {
+        for d in state::dev_dirs(&self.ctx.paths) {
             match self.start(&d, true).await {
                 Ok(()) => {
                     if let Ok(m) = state::read_manifest(&d) {
                         dev_ids.push(m.id);
                     }
                 }
-                Err(e) => tracing::warn!(dir = %d.display(), error = %e, "dev plugin failed"),
+                Err(e) => self.dev_failed(&d, state::mark(&d), &e),
             }
         }
         for (id, st) in self.read_state() {
@@ -472,6 +481,9 @@ impl PluginService {
             "lang": lang, "dir": "ltr",
             "locale_messages": if inst.builtin { json!({}) } else { msgs.raw().clone() },
             "scopes": self.open_scopes(&inst.manifest, inst.builtin),
+            "asks": inst.asks,
+            // 개발 중에는 버전이 그대로여도 파일이 바뀌면 화면을 다시 읽는다
+            "mark": inst.dev.then(|| format!("{:x}", inst.mark)),
         }))
     }
 

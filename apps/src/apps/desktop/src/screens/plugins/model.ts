@@ -7,8 +7,8 @@ export const LIVE_BASE = '/__plugin-ui/'
 /** 내장 `window` 의 보기는 앱과 함께 묶여 나가 앱 출처에서 연다 (vite.config.ts 의 plugin-ui 입력) */
 export const BUILTIN_BASE = '/plugin-ui/'
 /** 정적 UI 주소. 플러그인마다 출처가 갈린다. Windows WebView2 는 커스텀 프로토콜을 `http://<scheme>.` 으로 시작하는 이름으로만 연다 */
-export function frameSrc(f: Pick<PluginFrameInfo, 'id' | 'entry' | 'version' | 'builtin'>, platform: string | undefined, live = false): string {
-  const path = `${f.entry.split('/').map(encodeURIComponent).join('/')}?v=${encodeURIComponent(f.version)}`
+export function frameSrc(f: Pick<PluginFrameInfo, 'id' | 'entry' | 'version' | 'builtin' | 'mark'>, platform: string | undefined, live = false): string {
+  const path = `${f.entry.split('/').map(encodeURIComponent).join('/')}?v=${encodeURIComponent(f.version)}${f.mark ? `&m=${f.mark}` : ''}`
   if (f.builtin || live) return `${f.builtin ? BUILTIN_BASE : LIVE_BASE}${f.id}/${path}`
   return platform?.startsWith('windows') ? `http://${SCHEME}.${f.id}.localhost/${path}` : `${SCHEME}://${f.id}/${path}`
 }
@@ -141,6 +141,12 @@ export const ACTION_SCOPES: readonly string[] = [
   'process.end',
   'process.slow',
 ]
+
+/** 되돌릴 수 없거나 밖으로 나가는 동작의 이름. 플러그인이 `asks` 를 정하지 않았을 때만 본다 */
+const RISKY = /(^|[._-])(delete|remove|send|approve|publish|pay|submit|purge|clear|reset|empty|cancel|discard|transfer|refund)($|[._-])/
+
+export const asksPerson = (asks: readonly string[] | null | undefined, method: string): boolean =>
+  asks ? asks.includes(method) : RISKY.test(method.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase())
 
 /** 선언한 범위로 부를 수 있는 RPC */
 export function openMethods(scopes: readonly string[]): Set<string> {

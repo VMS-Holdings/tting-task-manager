@@ -1366,7 +1366,30 @@ export type ServerEvent =
   | { kind: 'plugin_ask'; data: PluginAsk }
   /** 대화가 `open_screen` 도구로 화면을 열었다 */
   | { kind: 'open_screen'; data: { route: RouteTarget } }
+  /** AI 비서가 지금 화면을 묻거나 대신 누른다. `client` 가 가리키는 창만 답한다 */
+  | { kind: 'screen_ask'; data: ScreenAsk }
   | { kind: 'remote_event'; data: RemoteEvent }
+
+export interface ScreenAsk {
+  id: string
+  client: string
+  op: 'read' | 'use'
+  ms: number
+  max?: number
+  find?: string | null
+  ref?: string
+  action?: 'press' | 'fill' | 'enter' | 'scroll'
+  value?: string | null
+}
+
+export interface ScreenView {
+  title: string
+  text: string
+  hidden?: boolean
+  label?: string
+  /** 되돌릴 수 없는 동작이라 사람에게 물었으면 그 답 */
+  asked?: 'allowed' | 'refused' | null
+}
 
 type NoticeLevel = 'info' | 'warn' | 'error' | 'ok'
 export const NOTICE_KINDS = ['approval', 'question', 'result', 'reminder', 'mail', 'account', 'work', 'tting', 'system'] as const
@@ -2014,6 +2037,10 @@ export interface PluginFrameInfo {
   builtin?: boolean
   /** Finder 에서 끈 파일을 받는다 (`permissions.filesystem` 에 `data`) */
   files?: boolean
+  /** 개발 중인 폴더의 파일이 바뀌면 달라지는 값 */
+  mark?: string | null
+  /** 비서가 눌러서 불릴 때마다 사람에게 묻는 메서드. 플러그인이 정하지 않았으면 없다 */
+  asks?: string[] | null
   /** 메뉴 화면의 제목 줄을 그리는 쪽. `own` 이면 플러그인이 화면 자리를 다 쓴다 */
   header?: 'app' | 'own'
 }

@@ -7,7 +7,7 @@ impl PluginService {
         let lang = self.lang();
         let st = self.read_state();
         let mut ids: Vec<String> = st.keys().cloned().collect();
-        for d in state::dev_dirs() {
+        for d in state::dev_dirs(&self.ctx.paths) {
             if let Ok(m) = state::read_manifest(&d)
                 && !ids.contains(&m.id)
             {
@@ -26,7 +26,7 @@ impl PluginService {
         let auto = self.ctx.config().plugins.auto_update;
         let mut items = Vec::new();
         for id in ids {
-            if crate::superseded(&id) && state::dev_dir(&id).is_none() {
+            if crate::superseded(&id) && state::dev_dir(&self.ctx.paths, &id).is_none() {
                 continue;
             }
             let s = st.get(&id).cloned().unwrap_or_default();
@@ -77,7 +77,7 @@ impl PluginService {
                 "update_plan": update.as_ref().and_then(|v| updates::plan(auto, &s, v)),
                 "update": update,
                 "update_error": s.update_error,
-                "error": s.error,
+                "error": if dev { self.dev_error(&id) } else { s.error },
                 "delisted": s.delisted,
                 "menu": m.menu.as_ref().map(|x| json!({"section": x.section, "label": msgs.text(&x.label)})),
                 "slots": m.slots,
@@ -93,6 +93,6 @@ impl PluginService {
                 "platforms": m.platforms,
             }));
         }
-        Ok(json!({"items": items, "dev": !state::dev_dirs().is_empty()}))
+        Ok(json!({"items": items, "dev": !state::dev_dirs(&self.ctx.paths).is_empty()}))
     }
 }

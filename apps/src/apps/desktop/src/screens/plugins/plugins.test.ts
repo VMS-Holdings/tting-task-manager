@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import WINDOW from '../../../../../plugins/window/plugin.json'
 import type { PluginFrom } from '../../api-types'
-import { ACTION_SCOPES, type Entry, eventScope, frameSrc, installState, isShellKey, mergeEntries, openMethods, placeOf, SCOPE_METHODS, slotTabs } from './model'
+import { ACTION_SCOPES, asksPerson, type Entry, eventScope, frameSrc, installState, isShellKey, mergeEntries, openMethods, placeOf, SCOPE_METHODS, slotTabs } from './model'
 
 describe('plugins', () => {
   it('builds the per-plugin origin for each OS', () => {
@@ -13,6 +13,15 @@ describe('plugins', () => {
     expect(origins).toEqual(['http://tting-task-manager-plugin.hello.localhost', 'http://tting-task-manager-plugin.customer_service.localhost'])
     expect(frameSrc({ ...f, entry: 'views/folder.html' }, 'macos-arm64', true)).toBe('/__plugin-ui/hello/views/folder.html?v=0.1.1')
     expect(frameSrc({ ...f, id: 'window', builtin: true }, 'windows-x64')).toBe('/plugin-ui/window/index.html?v=0.1.1')
+    expect(frameSrc({ ...f, mark: '7' }, 'macos-arm64')).toBe('tting-task-manager-plugin://hello/index.html?v=0.1.1&m=7')
+  })
+
+  it('asks the person before what the assistant pressed goes out, by what the plugin marked', () => {
+    expect(asksPerson(['orders.place'], 'orders.place')).toBe(true)
+    expect(asksPerson(['orders.place'], 'orders.delete')).toBe(false)
+    expect(asksPerson([], 'orders.delete')).toBe(false)
+    for (const m of ['orders.delete', 'send', 'draftSend', 'bulk_remove', 'page.publish']) expect(asksPerson(null, m)).toBe(true)
+    for (const m of ['orders.list', 'sender.get', 'draft.save', 'cleared_items']) expect(asksPerson(undefined, m)).toBe(false)
   })
 
   it('adds views and swaps a replaced view only when chosen', () => {

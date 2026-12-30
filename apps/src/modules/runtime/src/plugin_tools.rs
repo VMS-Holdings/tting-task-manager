@@ -102,6 +102,14 @@ pub struct Approved {
 
 pub type CardFuture = Pin<Box<dyn Future<Output = AppResult<Card>> + Send>>;
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct PluginAbout {
+    pub id: String,
+    pub version: String,
+    /// 받아 온 저장소 `owner/name`. 이 컴퓨터의 폴더나 파일에서 넣은 것은 없다
+    pub repo: Option<String>,
+}
+
 pub trait PluginTools: Send + Sync {
     /// 도구를 낸 켜진 플러그인 (id 순).
     fn servers(&self) -> Vec<PluginServer>;
@@ -109,6 +117,7 @@ pub trait PluginTools: Send + Sync {
     fn card(&self, plugin: &str, tool: &str, args: &Value) -> CardFuture;
     /// 이 호출을 한 번 통과시킨다.
     fn approve(&self, call: Approved);
+    fn about(&self, plugin: &str) -> Option<PluginAbout>;
 }
 
 #[cfg(test)]
