@@ -10,6 +10,8 @@ Press `Ctrl` twice quickly on its own and the AI assistant comes out. This works
 ![AI assistant: the assistant and its input](shots/assistant.en.png)
 
 - Ask for anything in the app, such as making a task, checking your schedule or finding a mail.
+- The assistant knows the screen you are looking at, so you can say “Move this to tomorrow”. What is on the screen goes to the assistant with your message and is not kept in the chat. Password fields are not read.
+- On a plugin's screen, the assistant can press buttons and fill in fields for you. It asks before something that is hard to undo, such as deleting or sending.
 - What you say to the assistant is kept in [Free chats](../chats/index.md).
 - On Linux with Wayland, you cannot call it while you are in another app. Call it from the tting-task-manager window.
 
