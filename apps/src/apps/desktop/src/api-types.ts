@@ -1851,8 +1851,12 @@ export interface PluginChange {
   /** 먼저 올려야 하는 앱 버전 */
   needs_app?: string | null
 }
+/** 공식 저장소 밖에서 온 곳: 등록한 GitHub 저장소(`owner/name`)나 고른 파일 · 폴더의 이름 */
+export type PluginFrom = { repo: string; file?: undefined } | { file: string; repo?: undefined }
 export interface PluginItem {
   id: string
+  /** 없으면 공식 저장소에서 왔다 */
+  from?: PluginFrom | null
   name: string
   description?: string | null
   category?: string
@@ -1906,6 +1910,8 @@ export interface PluginAbout {
 }
 export interface PluginCatalogItem {
   id: string
+  /** 없으면 공식 저장소의 것 */
+  from?: PluginFrom | null
   /** 소개가 있다 (`plugins.about` 로 받는다) */
   about?: boolean
   name: string
@@ -1916,13 +1922,26 @@ export interface PluginCatalogItem {
   latest: string | null
   size: number | null
   available: boolean
-  unavailable?: 'app_version' | 'platform' | null
+  /** `no_build`: 저장소에 받을 묶음을 아직 올리지 않았다 */
+  unavailable?: 'app_version' | 'platform' | 'no_build' | null
   min_app_version?: string | null
   platforms: string[]
   installed: string | null
 }
+/** 등록한 GitHub 저장소 하나 */
+export interface PluginSource {
+  repo: string
+  branch: string | null
+  private: boolean
+  read_at: string | null
+  /** 읽지 못한 plugin.json 들 */
+  problems: { path: string; reason: string }[]
+  /** 새로 받지 못한 까닭. 지난 목록이 있으면 그 플러그인은 그대로 보인다 */
+  error: RpcError | null
+}
 export interface PluginCatalog {
   items: PluginCatalogItem[]
+  sources?: PluginSource[]
   delisted: { id: string; reason: string }[]
   registry: {
     repo: string
@@ -1936,8 +1955,28 @@ export interface PluginCatalog {
     stale?: string | null
   }
 }
+/** 고른 파일에 플러그인이 여럿일 때 고를 것 */
+export interface PluginChoice {
+  id: string
+  version: string
+  name: string
+  description: string | null
+  installed: string | null
+}
 export type PluginInstallResult =
-  | { status: 'consent_required'; id: string; version: string; name: string; permissions: PluginPermissions; requires: PluginRequires; consent: string }
+  | {
+      status: 'consent_required'
+      id: string
+      version: string
+      name: string
+      from?: PluginFrom | null
+      /** 지난 플러그인이 같은 id 로 남긴 자료를 이어 쓰게 된다 */
+      kept_data?: boolean
+      permissions: PluginPermissions
+      requires: PluginRequires
+      consent: string
+    }
+  | { status: 'choose'; items: PluginChoice[] }
   | { status: 'installed' | 'current'; id: string; version: string | null }
 export interface PluginFrameInfo {
   id: string

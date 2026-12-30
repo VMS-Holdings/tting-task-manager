@@ -23,7 +23,6 @@ impl PluginService {
             .into_iter()
             .map(|k| k.as_str().to_string())
             .collect();
-        let reg = self.registry.read().await.as_ref().map(|c| c.reg.clone());
         let auto = self.ctx.config().plugins.auto_update;
         let mut items = Vec::new();
         for id in ids {
@@ -37,11 +36,12 @@ impl PluginService {
                 None => state::current_dir(&self.ctx.paths, &id),
             };
             let Some((dir, m, dev)) = found else {
-                items.push(json!({"id": id, "name": id, "installed": true, "broken": true, "error": s.error, "version": s.version}));
+                items.push(json!({"id": id, "name": id, "installed": true, "broken": true, "from": s.from, "error": s.error, "version": s.version}));
                 continue;
             };
             let msgs = Messages::load(&dir, &lang);
-            let update = reg.as_ref().and_then(|r| self.newer_version(r, &id, &s));
+            let reg = self.known(s.from.as_ref()).await;
+            let update = reg.and_then(|r| self.newer_version(&r, &id, &s));
             let skills: Vec<String> = std::fs::read_dir(dir.join("skills"))
                 .map(|rd| {
                     let mut v: Vec<String> = rd
@@ -67,7 +67,8 @@ impl PluginService {
                 "name": msgs.text(&m.name),
                 "description": m.description.as_deref().map(|d| msgs.text(d)),
                 "category": m.category,
-                "publisher": m.publisher,
+                "from": s.from,
+                "publisher": m.publisher.as_ref().filter(|_| s.from.is_none()),
                 "version": m.version,
                 "installed": true,
                 "dev": dev,

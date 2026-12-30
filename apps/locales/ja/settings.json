@@ -114,6 +114,8 @@
   "group.connect": "接続",
   "menu.connections": "接続",
   "menu_desc.connections": "ブラウザーでログインしてサービスを接続します。メールはパスワードで接続します。ログイン情報はこのコンピューターにだけ暗号化して保存します。",
+  "menu.plugins": "プラグイン",
+  "menu_desc.plugins": "GitHub リポジトリを登録するか、ファイルを選んでプラグインをインストールします。",
   "connections.services": "サービス",
   "connections.services_hint": "サービスごとに複数のアカウントを接続できます。",
   "connections.connect": "接続",

@@ -114,6 +114,8 @@
   "group.connect": "连接",
   "menu.connections": "连接",
   "menu_desc.connections": "用浏览器登录来连接服务，邮箱用密码连接。登录信息只加密保存在这台电脑上。",
+  "menu.plugins": "插件",
+  "menu_desc.plugins": "添加 GitHub 仓库或选择文件来安装插件。",
   "connections.services": "服务",
   "connections.services_hint": "每个服务都可以连接多个账户。",
   "connections.connect": "连接",

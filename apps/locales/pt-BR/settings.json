@@ -114,6 +114,8 @@
   "group.connect": "Conexões",
   "menu.connections": "Conexões",
   "menu_desc.connections": "Conecte os serviços entrando pelo navegador e o e-mail com a senha. Os dados de acesso ficam criptografados somente neste computador.",
+  "menu.plugins": "Plugins",
+  "menu_desc.plugins": "Adicione um repositório do GitHub ou escolha um arquivo para instalar plugins.",
   "connections.services": "Serviços",
   "connections.services_hint": "Você pode conectar várias contas em cada serviço.",
   "connections.connect": "Conectar",

@@ -114,6 +114,8 @@
   "group.connect": "Connexions",
   "menu.connections": "Connexions",
   "menu_desc.connections": "Connectez les services en vous identifiant dans le navigateur, et la messagerie avec son mot de passe. Les identifiants restent chiffrés sur cet ordinateur uniquement.",
+  "menu.plugins": "Plugins",
+  "menu_desc.plugins": "Ajoutez un dépôt GitHub ou choisissez un fichier pour installer des plugins.",
   "connections.services": "Services",
   "connections.services_hint": "Vous pouvez connecter plusieurs comptes par service.",
   "connections.connect": "Connecter",

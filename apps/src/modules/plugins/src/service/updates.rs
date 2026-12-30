@@ -41,9 +41,9 @@ impl PluginService {
 
     /// 목록을 새로 받는다. 자동 업데이트를 껐으면 새 버전을 알린다.
     pub async fn check_updates(&self) -> AppResult<()> {
-        let reg = self.registry(true).await?;
-        self.tell_updates(&reg);
-        Ok(())
+        let (official, _) = tokio::join!(self.registry(true), self.sources(true));
+        self.tell_updates().await;
+        official.map(drop)
     }
 
     /// 새 버전을 받아 두고, 플러그인이 `quiet` 동안 쉬었으면 바꾼다. 사람이 정할 버전(`held`)은 두고 간다.
@@ -51,20 +51,20 @@ impl PluginService {
         if !self.ctx.config().plugins.auto_update {
             return;
         }
-        let Some(reg) = self.registry.read().await.as_ref().map(|c| c.reg.clone()) else {
-            return;
-        };
         for id in self.read_state().into_keys() {
             let _one = self.updating.lock().await;
             let Some(st) = self.read_state().remove(&id) else {
                 continue;
             };
+            let Some(reg) = self.known(st.from.as_ref()).await else {
+                continue;
+            };
             let Some(ver) = self.newer_version(&reg, &id, &st) else {
                 continue;
             };
-            let target = (id, ver);
+            let target = (st.from.clone(), id, ver);
             if !st.enabled
-                || st.held.as_ref() == Some(&target.1)
+                || st.held.as_ref() == Some(&target.2)
                 || self
                     .missed
                     .lock()
@@ -73,7 +73,7 @@ impl PluginService {
             {
                 continue;
             }
-            let (id, ver) = &target;
+            let (_, id, ver) = &target;
             match self.update_from(&reg, id, &st, None, Some(quiet)).await {
                 Ok(v) if v["status"] == "installed" => {
                     self.ctx.events.notice(
@@ -151,12 +151,15 @@ impl PluginService {
         json!({"name": name, "version": ver})
     }
 
-    pub(super) fn tell_updates(&self, reg: &Registry) {
+    pub(super) async fn tell_updates(&self) {
         self.missed.lock().expect("missed updates").clear();
         let auto = self.ctx.config().plugins.auto_update;
         for (id, st) in self.read_state() {
+            let Some(reg) = self.known(st.from.as_ref()).await else {
+                continue;
+            };
             let subject = update_subject(&id);
-            let Some(ver) = self.newer_version(reg, &id, &st) else {
+            let Some(ver) = self.newer_version(&reg, &id, &st) else {
                 self.ctx.events.resolved(&subject);
                 continue;
             };
@@ -168,18 +171,27 @@ impl PluginService {
                 s.update_error = None;
             });
             if wrote {
-                self.tell(reg, &id, &ver, NoticeLevel::Info, "plugins.notice_update");
+                self.tell(&reg, &id, &ver, NoticeLevel::Info, "plugins.notice_update");
             }
         }
     }
 
     /// 버전마다의 변경 사항, 새것부터. `new` 는 지금 업데이트하면 들어오는 버전이다.
     pub async fn changes(&self, id: &str) -> AppResult<Value> {
-        let reg = self.registry(false).await?;
+        let st = self.read_state().remove(id).unwrap_or_default();
+        let from = st.from.as_ref();
+        let kept = match from {
+            None => true,
+            Some(Outside::Repo(r)) => self.is_listed(r),
+            Some(Outside::File(_)) => false,
+        };
+        if !kept {
+            return Ok(json!({"items": []}));
+        }
+        let reg = self.registry_for(from, false).await?;
         let Some(p) = reg.plugins.iter().find(|p| p.id == id) else {
             return Ok(json!({"items": []}));
         };
-        let st = self.read_state().remove(id).unwrap_or_default();
         let target = self.newer_version(&reg, id, &st);
         let installed = st.version.as_deref();
         let mut versions: Vec<_> = p
@@ -206,7 +218,7 @@ impl PluginService {
                     "version": v.version,
                     "released_at": v.released_at,
                     "notes": v.notes.as_deref().map(|n| n.chars().take(NOTES_MAX_CHARS).collect::<String>()),
-                    "url": self.remote.release_page(&reg.repo, &format!("{id}-v{}", v.version)),
+                    "url": v.page.clone().unwrap_or_else(|| self.remote.release_page(&reg.repo, &format!("{id}-v{}", v.version))),
                     "installed": installed == Some(v.version.as_str()),
                     "new": coming,
                     "needs_app": needs_app,

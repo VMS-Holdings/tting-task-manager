@@ -35,7 +35,7 @@ describe('⌘K 바로 가기', () => {
   })
   it('설정에서 뺀 메뉴는 옮겨 간 화면이 나온다', () => {
     const ids = JUMPS.map((j) => j.id)
-    for (const gone of ['settings:plugins', 'settings:marketplace', 'settings:batch', 'settings:agents']) expect(ids).not.toContain(gone)
+    for (const gone of ['settings:marketplace', 'settings:batch', 'settings:agents']) expect(ids).not.toContain(gone)
     for (const q of ['batch', '배치', '예약', 'scheduler']) expect(find(q)).toContain('schedules')
     expect(JUMPS.find((j) => j.id === 'schedules')?.route).toEqual({ screen: 'trigger', tab: 'scheduler' })
   })
