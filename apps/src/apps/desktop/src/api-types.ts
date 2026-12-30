@@ -1852,6 +1852,8 @@ export interface PluginItem {
   enabled?: boolean
   /** 지금 받을 수 있는 새 버전 */
   update?: string | null
+  /** 그 버전을 앱이 알아서 올린다 · 권한 확인을 기다린다. 없으면 사람이 누른다 */
+  update_plan?: 'auto' | 'consent' | null
   /** 마지막 업데이트가 실패한 까닭 */
   update_error?: RpcError | null
   error?: string | null
@@ -2117,7 +2119,7 @@ export interface SettingsView {
   tting: { api_url: string; mcp_url: string; cloud_runs: boolean }
   autostart: boolean
   ports: { app: number }
-  plugins?: { repo: string; channel: 'stable' | 'beta' }
+  plugins?: { repo: string; channel: 'stable' | 'beta'; auto_update: boolean }
   notifications: NotificationSettings
   /** 지식을 뽑지 않을 이슈의 낱말 · 이미 저장된 지식도 엔티티에 잇기 */
   knowledge: { skip_issues: string[]; link_existing: boolean }

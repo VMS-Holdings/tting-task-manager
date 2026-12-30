@@ -52,6 +52,9 @@ impl PluginService {
     ) -> AppResult<Value> {
         let inst = self.instance(id).await.ok_or_else(|| not_running(id))?;
         let m = &inst.manifest;
+        if matches!(origin, Origin::Screen) {
+            inst.activity.touch();
+        }
         let origin = match origin {
             Origin::Process if access::on_approval(method) && self.tools.act(id) => {
                 Origin::Approved

@@ -24,6 +24,7 @@ impl PluginService {
             .map(|k| k.as_str().to_string())
             .collect();
         let reg = self.registry.read().await.as_ref().map(|c| c.reg.clone());
+        let auto = self.ctx.config().plugins.auto_update;
         let mut items = Vec::new();
         for id in ids {
             if crate::superseded(&id) && state::dev_dir(&id).is_none() {
@@ -40,6 +41,7 @@ impl PluginService {
                 continue;
             };
             let msgs = Messages::load(&dir, &lang);
+            let update = reg.as_ref().and_then(|r| self.newer_version(r, &id, &s));
             let skills: Vec<String> = std::fs::read_dir(dir.join("skills"))
                 .map(|rd| {
                     let mut v: Vec<String> = rd
@@ -71,7 +73,8 @@ impl PluginService {
                 "dev": dev,
                 "active": inst.as_ref().is_some_and(|i| i.proc.as_ref().is_none_or(|p| p.is_alive())),
                 "enabled": dev || s.enabled,
-                "update": reg.as_ref().and_then(|r| self.newer_version(r, &id, &s)),
+                "update_plan": update.as_ref().and_then(|v| updates::plan(auto, &s, v)),
+                "update": update,
                 "update_error": s.update_error,
                 "error": s.error,
                 "delisted": s.delisted,

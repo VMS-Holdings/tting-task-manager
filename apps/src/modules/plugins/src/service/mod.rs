@@ -1,6 +1,6 @@
-//! PluginService — 레지스트리 · 설치/업데이트/롤백(직렬 큐) · 권한 동의 · 활성 인스턴스 · tick · 새 버전 알림.
+//! PluginService — 레지스트리 · 설치/업데이트/롤백(직렬 큐) · 권한 동의 · 활성 인스턴스 · tick · 새 버전 알림과 자동 업데이트.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
@@ -14,6 +14,7 @@ use tting_task_manager_runtime::Ctx;
 use tting_task_manager_secrets::{SecretKey, SecretString};
 use tting_task_manager_server_kit::NoticeLevel;
 
+use crate::activity::Activity;
 use crate::host::{Proc, Reverse, SpawnSpec, USER_ERROR};
 use crate::locale::Messages;
 use crate::manifest::Manifest;
@@ -35,6 +36,7 @@ struct Instance {
     dir: PathBuf,
     dev: bool,
     proc: Option<Arc<Proc>>,
+    activity: Arc<Activity>,
     methods: Vec<String>,
     tick: bool,
     page: bool,
@@ -63,6 +65,12 @@ pub struct PluginService {
     app_version: Option<String>,
     instances: RwLock<HashMap<String, Arc<Instance>>>,
     ops: Mutex<()>,
+    /// 업데이트는 한 번에 하나. 받는 동안에도 쥐고 있어 같은 버전을 두 번 받지 않는다.
+    updating: Mutex<()>,
+    /// `tick` 이 도는 동안에는 앱이 스스로 버전을 바꾸지 않는다. `ops` 보다 먼저 잡는다.
+    ticking: Mutex<()>,
+    /// 받지 못한 새 버전 `(id, version)`. 목록을 다시 받을 때 비운다.
+    missed: std::sync::Mutex<HashSet<(String, String)>>,
     registry: RwLock<Option<CachedRegistry>>,
     registry_error: std::sync::RwLock<Option<String>>,
     staged: Mutex<HashMap<String, Staged>>,
@@ -123,6 +131,9 @@ impl PluginService {
             app_version,
             instances: RwLock::default(),
             ops: Mutex::new(()),
+            updating: Mutex::new(()),
+            ticking: Mutex::new(()),
+            missed: Default::default(),
             registry: RwLock::default(),
             registry_error: Default::default(),
             staged: Mutex::default(),
@@ -137,6 +148,7 @@ impl PluginService {
                 dir: PathBuf::new(),
                 dev: false,
                 proc: None,
+                activity: Default::default(),
                 methods: vec![],
                 tick: false,
                 page: false,

@@ -70,9 +70,10 @@ fn notices_written_before_tting_keep_the_defaults() {
 #[test]
 fn plugin_keys_it_does_not_know_are_kept_and_ignored() {
     let c = tting_task_manager_config::parse(
-        "plugins:\n  channel: beta\n  auto_update: false\n  hello: {greeting: Hi}\n",
+        "plugins:\n  channel: beta\n  not_a_key: false\n  hello: {greeting: Hi}\n",
     )
     .unwrap();
     assert_eq!(c.plugins.channel, "beta");
+    assert!(c.plugins.auto_update, "적지 않으면 늘 최신을 쓴다");
     assert_eq!(c.plugins.sections["hello"]["greeting"], "Hi");
 }

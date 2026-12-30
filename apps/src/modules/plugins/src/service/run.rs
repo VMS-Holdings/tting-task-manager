@@ -85,6 +85,7 @@ impl PluginService {
                 dir: dir.to_path_buf(),
                 dev,
                 proc: None,
+                activity: Default::default(),
                 methods: vec![],
                 tick: false,
                 page: false,
@@ -111,7 +112,8 @@ impl PluginService {
                 self.skill_dirs(&m, dir).into_values().collect(),
             ),
         };
-        let proc = Proc::spawn(&m.id, spec, self.reverse(m.clone()))?;
+        let activity: Arc<Activity> = Default::default();
+        let proc = Proc::spawn(&m.id, spec, self.reverse(m.clone()), activity.clone())?;
         let host = self.host_object(&m, dir);
         let r = match proc
             .request("activate", json!({"host": host}), ACTIVATE_TIMEOUT)
@@ -141,6 +143,7 @@ impl PluginService {
             dir: dir.to_path_buf(),
             dev,
             proc: Some(proc),
+            activity,
             methods,
             tick: r["tick"].as_bool().unwrap_or(false),
             page: r["page"].as_bool().unwrap_or(false),
@@ -441,6 +444,7 @@ impl PluginService {
     /// 플러그인 화면 `init` 에 싣는 것: 문구 · 언어 · 진입 파일 · 이벤트를 받을 범위.
     pub async fn frame(&self, id: &str, view: Option<&str>) -> AppResult<Value> {
         let inst = self.instance(id).await.ok_or_else(|| not_running(id))?;
+        inst.activity.touch();
         let (root, menu_entry) = ui_parts(&inst.manifest).ok_or_else(|| no_ui(id))?;
         let entry = match view {
             None => menu_entry.ok_or_else(|| no_ui(id))?,
@@ -472,6 +476,7 @@ impl PluginService {
     }
 
     pub async fn tick_all(&self) {
+        let _t = self.ticking.lock().await;
         self.sync_lang().await;
         let list: Vec<Arc<Instance>> = self.instances.read().await.values().cloned().collect();
         let now = Utc::now().to_rfc3339();

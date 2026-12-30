@@ -36,7 +36,7 @@ import { PluginSections } from './sections'
 const CLIENTS: McpClient[] = ['claude', 'codex', 'gemini', 'generic']
 
 function usePluginData(active: boolean) {
-  const list = useLatest('plugins.list', {}, { active, scopes: ['plugins'] })
+  const list = useLatest('plugins.list', {}, { active, scopes: ['plugins', 'settings'] })
   const catalog = useLatest('plugins.catalog', {}, { active, scopes: ['plugins'] })
   const reload = () => {
     list.reload()

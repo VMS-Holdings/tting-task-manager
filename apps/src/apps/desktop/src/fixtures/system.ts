@@ -42,7 +42,7 @@ export const SETTINGS: SettingsView = {
   tting: { api_url: 'https://api.tting.ai', mcp_url: 'https://mcp.tting.ai/mcp', cloud_runs: true },
   autostart: true,
   ports: { app: 7990 },
-  plugins: { repo: 'VMS-Holdings/tting-task-manager-plugin', channel: 'stable' },
+  plugins: { repo: 'VMS-Holdings/tting-task-manager-plugin', channel: 'stable', auto_update: !PLUGIN_UPDATE },
   notifications: {
     approval: { app: true, os: true, tting: true },
     question: { app: true, os: true, tting: false },

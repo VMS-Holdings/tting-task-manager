@@ -14,12 +14,15 @@ const openWeb = (href: string) => {
   if (/^https?:/.test(href)) void openUrl(href)
 }
 
+const waysIn = { auto: 'plugins.update_auto', consent: 'plugins.update_consent' } as const
+
 export function UpdateBanner({ p, actions, onChanges }: { p: PluginItem; actions: ReturnType<typeof usePluginActions>; onChanges?: () => void }) {
   const t = useT()
   if (!p.update) return null
   const busy = actions.busy === p.id
   const failed = !busy && p.update_error ? t('plugins.update_failed', { reason: rpcErrorText(p.update_error) }) : null
-  const facts = [t('plugins.update_now', { version: p.version ?? '' }), p.enabled ? t('plugins.update_restarts') : null].filter(Boolean)
+  const way = p.update_plan ? waysIn[p.update_plan] : p.enabled ? 'plugins.update_restarts' : null
+  const facts = [t('plugins.update_now', { version: p.version ?? '' }), way ? t(way) : null].filter(Boolean)
   return (
     <Banner
       tone={failed ? 'danger' : 'info'}

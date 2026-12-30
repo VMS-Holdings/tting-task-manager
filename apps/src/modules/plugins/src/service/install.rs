@@ -146,27 +146,33 @@ impl PluginService {
     pub async fn update(&self, id: &str, consent: Option<&str>) -> AppResult<Value> {
         self.guard_installable(id)?;
         self.guard_live(id)?;
+        let _one = self.updating.lock().await;
         let st = self
             .read_state()
             .get(id)
             .cloned()
             .ok_or_else(|| not_installed(id))?;
-        let out = self.update_from(id, &st, consent).await;
-        self.update_state(id, |s| {
+        let out = match self.registry(true).await {
+            Ok(reg) => self.update_from(&reg, id, &st, consent, None).await,
+            Err(e) => Err(e),
+        };
+        self.write_state(id, |s| {
             s.update_error = out.as_ref().err().map(|e| json!(e));
-        })?;
+        });
         self.changed();
         out
     }
 
-    async fn update_from(
+    /// `quiet` 이 있으면 받아만 두고, 플러그인이 그동안 쉬었을 때 바꾼다 (`waiting`).
+    pub(super) async fn update_from(
         &self,
+        reg: &Registry,
         id: &str,
         st: &PluginState,
         consent: Option<&str>,
+        quiet: Option<Duration>,
     ) -> AppResult<Value> {
-        let reg = self.registry(true).await?;
-        let p = self.find(&reg, id)?;
+        let p = self.find(reg, id)?;
         let (v, asset) = self.pick(p, None)?;
         if st
             .version
@@ -180,14 +186,34 @@ impl PluginService {
         if st.granted.as_deref() != Some(digest.as_str()) && consent != Some(digest.as_str()) {
             return Ok(self.consent_payload(&m, &digest));
         }
+        let _t = match quiet {
+            Some(_) => Some(self.ticking.lock().await),
+            None => None,
+        };
         let _g = self.ops.lock().await;
+        // 받는 동안 끄거나 지웠을 수 있다
+        let now = self
+            .read_state()
+            .remove(id)
+            .ok_or_else(|| not_installed(id))?;
+        if let Some(d) = quiet
+            && !(now.enabled && self.rested(id, d).await)
+        {
+            return Ok(json!({"status": "waiting", "id": id, "version": v.version}));
+        }
         self.commit_staged(id, &v.version).await?;
         let out = self.switch_to(id, &v.version, &digest).await?;
-        if !st.enabled {
+        if !now.enabled {
             self.deactivate(id).await;
             self.update_state(id, |s| s.enabled = false)?;
         }
         Ok(out)
+    }
+
+    async fn rested(&self, id: &str, d: Duration) -> bool {
+        self.instance(id)
+            .await
+            .is_none_or(|i| i.activity.quiet_for(d))
     }
 
     /// 새 버전을 켠다. 활성화가 실패하면 직전 버전으로 되돌린다.
@@ -207,6 +233,8 @@ impl PluginService {
                     s.version = Some(ver.to_string());
                     s.enabled = true;
                     s.error = None;
+                    s.update_error = None;
+                    s.held = None;
                     s.granted = Some(granted.to_string());
                 })?;
                 self.ctx.events.resolved(&update_subject(id));
@@ -234,6 +262,7 @@ impl PluginService {
                     }
                 }
                 if prev.is_some() {
+                    self.update_state(id, |s| s.held = Some(ver.to_string()))?;
                     self.notice(
                         NoticeLevel::Error,
                         "plugins.notice_activate_failed",

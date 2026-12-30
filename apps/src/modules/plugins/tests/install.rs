@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use axum::Router;
 use axum::extract::{Path, State};
@@ -276,6 +277,12 @@ impl Fixture {
             self.put(&path, body);
         }
         *self.about.lock().unwrap() = Some(Value::Object(packs));
+    }
+
+    fn ask_before_updating(&self) {
+        let text = "plugins:\n  auto_update: false\n";
+        std::fs::write(self.paths.config_file(), text).unwrap();
+        self.ctx.reload_config().unwrap();
     }
 
     fn clear_registries(&self) {
@@ -1263,6 +1270,26 @@ fn told(
         .collect()
 }
 
+fn bundle_that_does_not_start(version: &str) -> Vec<u8> {
+    let exe = std::fs::read(env!("CARGO_BIN_EXE_tting-task-manager-plugin-fixture")).unwrap();
+    let bin = format!("bin/fixture{}", std::env::consts::EXE_SUFFIX);
+    tgz(&[
+        (
+            "plugin.json",
+            manifest(version, &[]).to_string().into_bytes(),
+            0o644,
+        ),
+        (&bin, exe, 0o755),
+        ("ui/index.html", b"<!doctype html>".to_vec(), 0o644),
+        (
+            "migrations/0001_init.sql",
+            b"CREATE TABLE notes (body TEXT NOT NULL) STRICT;".to_vec(),
+            0o644,
+        ),
+        ("migrations/0002_bad.sql", b"NOT SQL;".to_vec(), 0o644),
+    ])
+}
+
 fn item(list: &Value) -> Value {
     list["items"]
         .as_array()
@@ -1276,6 +1303,7 @@ fn item(list: &Value) -> Value {
 #[tokio::test]
 async fn a_new_version_is_told_once_and_waits_for_the_person() {
     let f = installed(&[]).await;
+    f.ask_before_updating();
     let mut rx = f.ctx.events.subscribe();
     let all: Vec<_> = ["0.1.0", "0.2.0", "0.3.0"]
         .iter()
@@ -1294,12 +1322,14 @@ async fn a_new_version_is_told_once_and_waits_for_the_person() {
     );
     f.svc.check_updates().await.unwrap();
     f.svc.catalog(true).await.unwrap();
+    f.svc.auto_update(Duration::ZERO).await;
     assert!(told(&mut rx).is_empty(), "같은 버전은 한 번만 알린다");
     let it = item(&f.svc.list().await.unwrap());
     assert_eq!(
         (&it["version"], &it["update"]),
         (&json!("0.1.0"), &json!("0.3.0"))
     );
+    assert_eq!(it["update_plan"], Value::Null);
 
     let c = f.svc.changes(ID).await.unwrap();
     let rows: Vec<_> = c["items"]
@@ -1394,24 +1424,12 @@ async fn a_failed_update_keeps_the_old_version_running_and_says_why() {
         "server.error.plugin_hash_mismatch"
     );
 
-    let exe = std::fs::read(env!("CARGO_BIN_EXE_tting-task-manager-plugin-fixture")).unwrap();
-    let bin = format!("bin/fixture{}", std::env::consts::EXE_SUFFIX);
-    let body = tgz(&[
-        (
-            "plugin.json",
-            manifest("0.3.0", &[]).to_string().into_bytes(),
-            0o644,
-        ),
-        (&bin, exe, 0o755),
-        ("ui/index.html", b"<!doctype html>".to_vec(), 0o644),
-        (
-            "migrations/0001_init.sql",
-            b"CREATE TABLE notes (body TEXT NOT NULL) STRICT;".to_vec(),
-            0o644,
-        ),
-        ("migrations/0002_bad.sql", b"NOT SQL;".to_vec(), 0o644),
-    ]);
-    f.publish(3, &[("0.3.0", body, None)], json!([]), None);
+    f.publish(
+        3,
+        &[("0.3.0", bundle_that_does_not_start("0.3.0"), None)],
+        json!([]),
+        None,
+    );
     f.svc.update(ID, None).await.unwrap_err();
     let it = item(&f.svc.list().await.unwrap());
     assert_eq!(
@@ -1559,4 +1577,193 @@ async fn a_plugin_offers_tools_and_risky_ones_wait_for_the_person() {
     assert!(f.svc.tool_server(ID).is_none() && f.ctx.plugin_servers().is_empty());
     f.svc.toggle(ID, true).await.unwrap();
     assert!(f.svc.tool_server(ID).is_some());
+}
+
+/// 지금 도는 버전 · 앞으로의 일 · 마지막 실패의 문구 키.
+async fn now(f: &Fixture) -> (String, Value, Value) {
+    let it = item(&f.svc.list().await.unwrap());
+    assert_eq!(it["active"], true);
+    (
+        it["version"].as_str().unwrap().to_string(),
+        it["update_plan"].clone(),
+        it["update_error"]["key"].clone(),
+    )
+}
+
+const LONG: Duration = Duration::from_secs(300);
+
+#[tokio::test]
+async fn a_new_version_is_fetched_first_and_takes_over_when_the_plugin_rests() {
+    let f = installed(&[]).await;
+    let mut rx = f.ctx.events.subscribe();
+    f.publish(2, &[("0.2.0", bundle("0.2.0", &[]), None)], json!([]), None);
+    f.svc.check_updates().await.unwrap();
+    assert_eq!(now(&f).await, ("0.1.0".into(), json!("auto"), Value::Null));
+
+    f.svc.call(ID, "greet", json!({})).await.unwrap();
+    f.svc.auto_update(LONG).await;
+    assert_eq!(now(&f).await.0, "0.1.0", "방금 쓴 것은 기다린다");
+    assert!(told(&mut rx).is_empty(), "스스로 올릴 버전은 청하지 않는다");
+
+    f.files
+        .lock()
+        .unwrap()
+        .retain(|k, _| !k.contains(&format!("{ID}-v0.2.0")));
+    f.svc.auto_update(Duration::ZERO).await;
+    assert_eq!(
+        now(&f).await,
+        ("0.2.0".into(), Value::Null, Value::Null),
+        "기다리는 동안 받아 둔 것으로 바꾼다"
+    );
+    let news = told(&mut rx);
+    assert_eq!(news.len(), 1, "{news:?}");
+    assert_eq!(news[0]["key"], "plugins.notice_updated");
+    assert_eq!(
+        news[0]["vars"],
+        json!({"name": "Fixture", "version": "0.2.0"})
+    );
+    assert_eq!(
+        news[0]["route"],
+        json!({"screen": "plugins", "key": ID, "tab": "changes"})
+    );
+    f.svc.auto_update(Duration::ZERO).await;
+    assert!(told(&mut rx).is_empty());
+    f.svc.shutdown_all().await;
+}
+
+#[tokio::test]
+async fn a_running_job_is_not_cut_off() {
+    let f = installed(&[]).await;
+    f.publish(2, &[("0.2.0", bundle("0.2.0", &[]), None)], json!([]), None);
+    f.svc.check_updates().await.unwrap();
+    let mut rx = f.ctx.events.subscribe();
+    let svc = f.svc.clone();
+    // 승인을 기다리느라 끝나지 않은 일
+    let job = tokio::spawn(async move {
+        let args = json!({"method": "knowledge.search", "args": {}});
+        svc.call(ID, "host", args).await
+    });
+    while rx.recv().await.unwrap().kind != "plugin_ask" {}
+    f.svc.auto_update(Duration::ZERO).await;
+    assert_eq!(now(&f).await.0, "0.1.0");
+
+    f.svc.grant(ID, "memory:read", Some("deny")).await.unwrap();
+    job.await.unwrap().unwrap();
+    f.svc.auto_update(Duration::ZERO).await;
+    assert_eq!(now(&f).await.0, "0.2.0");
+    f.svc.shutdown_all().await;
+}
+
+#[tokio::test]
+async fn a_tick_ends_before_the_version_changes() {
+    let f = installed(&[]).await;
+    f.publish(2, &[("0.2.0", bundle("0.2.0", &[]), None)], json!([]), None);
+    f.svc.check_updates().await.unwrap();
+    let mark = f.paths.plugin_data_dir(ID).join("tick");
+    let read = || std::fs::read_to_string(&mark).unwrap_or_default();
+    let svc = f.svc.clone();
+    let tick = tokio::spawn(async move { svc.tick_all().await });
+    while read() != "began" {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    f.svc.auto_update(Duration::ZERO).await;
+    assert_eq!(
+        (read().as_str(), now(&f).await.0.as_str()),
+        ("done", "0.2.0")
+    );
+    tick.await.unwrap();
+    f.svc.shutdown_all().await;
+}
+
+#[tokio::test]
+async fn a_version_that_asks_for_more_waits_for_the_person() {
+    let f = installed(&[]).await;
+    let mut rx = f.ctx.events.subscribe();
+    let more = bundle("0.2.0", &["api.example.com"]);
+    f.publish(2, &[("0.2.0", more, None)], json!([]), None);
+    f.svc.check_updates().await.unwrap();
+    for _ in 0..2 {
+        f.svc.auto_update(Duration::ZERO).await;
+        f.svc.check_updates().await.unwrap();
+    }
+    assert_eq!(
+        now(&f).await,
+        ("0.1.0".into(), json!("consent"), Value::Null)
+    );
+    let news = told(&mut rx);
+    assert_eq!(news.len(), 1, "{news:?}");
+    assert_eq!(news[0]["key"], "plugins.notice_needs_consent");
+
+    let ask = f.svc.update(ID, None).await.unwrap();
+    assert_eq!(ask["status"], "consent_required");
+    f.svc.update(ID, ask["consent"].as_str()).await.unwrap();
+    assert_eq!(now(&f).await, ("0.2.0".into(), Value::Null, Value::Null));
+    f.svc.shutdown_all().await;
+}
+
+#[tokio::test]
+async fn a_version_that_does_not_start_is_tried_once_and_the_next_one_goes_in() {
+    let f = installed(&[]).await;
+    let mut rx = f.ctx.events.subscribe();
+    let broken = bundle_that_does_not_start("0.2.0");
+    f.publish(2, &[("0.2.0", broken, None)], json!([]), None);
+    for _ in 0..2 {
+        f.svc.check_updates().await.unwrap();
+        f.svc.auto_update(Duration::ZERO).await;
+    }
+    let (version, plan, _) = now(&f).await;
+    assert_eq!((version.as_str(), plan), ("0.1.0", Value::Null));
+    let news = told(&mut rx);
+    assert_eq!(news.len(), 1, "{news:?}");
+    assert_eq!(news[0]["key"], "plugins.notice_activate_failed");
+
+    f.publish(3, &[("0.3.0", bundle("0.3.0", &[]), None)], json!([]), None);
+    f.svc.check_updates().await.unwrap();
+    f.svc.auto_update(Duration::ZERO).await;
+    assert_eq!(now(&f).await, ("0.3.0".into(), Value::Null, Value::Null));
+    f.svc.shutdown_all().await;
+}
+
+#[tokio::test]
+async fn a_version_that_could_not_be_fetched_is_tried_again_with_the_next_list() {
+    let f = installed(&[]).await;
+    let wrong = "0".repeat(64);
+    let body = bundle("0.2.0", &[]);
+    let bad = [("0.2.0", body.clone(), Some(wrong.as_str()))];
+    f.publish(2, &bad, json!([]), None);
+    f.svc.check_updates().await.unwrap();
+    f.svc.auto_update(Duration::ZERO).await;
+    assert_eq!(
+        now(&f).await,
+        (
+            "0.1.0".into(),
+            json!("auto"),
+            json!("server.error.plugin_hash_mismatch")
+        )
+    );
+
+    f.publish(3, &[("0.2.0", body, None)], json!([]), None);
+    f.svc.check_updates().await.unwrap();
+    f.svc.auto_update(Duration::ZERO).await;
+    assert_eq!(now(&f).await, ("0.2.0".into(), Value::Null, Value::Null));
+    f.svc.shutdown_all().await;
+}
+
+#[tokio::test]
+async fn a_plugin_switched_off_is_left_as_it_is() {
+    let f = installed(&[]).await;
+    f.svc.toggle(ID, false).await.unwrap();
+    f.publish(2, &[("0.2.0", bundle("0.2.0", &[]), None)], json!([]), None);
+    f.svc.check_updates().await.unwrap();
+    f.svc.auto_update(Duration::ZERO).await;
+    let it = item(&f.svc.list().await.unwrap());
+    assert_eq!(
+        (&it["version"], &it["enabled"], &it["update_plan"]),
+        (&json!("0.1.0"), &json!(false), &Value::Null)
+    );
+
+    f.svc.toggle(ID, true).await.unwrap();
+    f.svc.auto_update(Duration::ZERO).await;
+    assert_eq!(now(&f).await.0, "0.2.0", "켜면 최신으로 바꾼다");
+    f.svc.shutdown_all().await;
 }

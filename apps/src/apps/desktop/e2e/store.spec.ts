@@ -97,7 +97,7 @@ test('an item without a picture shows its name instead', async ({ page }) => {
   await expect(at.getByRole('heading', { name: 'Meeting Notes Formatter' }).first()).toBeVisible()
 })
 
-test('a new plugin version is told, shows every change since the version in use, and updates only when pressed', async ({ page }) => {
+test('with automatic updates off, a new plugin version is told, shows every change since the version in use, and updates only when pressed', async ({ page }) => {
   await page.goto(`${APP}/?seed=plugin-update#/plugins`)
   const at = screen(page, 'plugins')
   await expect(card(page, 'daily_article').getByText('Update available')).toBeVisible()
@@ -128,6 +128,41 @@ test('a new plugin version is told, shows every change since the version in use,
   await expect(update).toHaveCount(0)
   await expect(row('0.3.2').getByText('In use')).toBeVisible()
   await expect(changes.getByText('New', { exact: true })).toHaveCount(0)
+})
+
+test('plugins update on their own by default, and the person can turn it off', async ({ page }) => {
+  await page.goto(`${APP}/#/plugins`)
+  const at = screen(page, 'plugins')
+  await at.getByTestId('plugin-source-settings').click()
+  const auto = page.getByRole('switch', { name: 'Update plugins automatically' })
+  await expect(auto).toBeChecked()
+  await auto.click()
+  await expect(auto).not.toBeChecked()
+})
+
+test('the update notice says how the new version comes in', async ({ page }) => {
+  await page.goto(`${APP}/?seed=plugin-update#/plugins?key=daily_article`)
+  const at = screen(page, 'plugins')
+  const notice = at.getByRole('status').filter({ hasText: 'Version 0.3.2 is out' })
+  await expect(notice).toContainText('The plugin stops for a moment while it updates.')
+
+  const setAuto = async (on: boolean) => {
+    await page.goto(`${APP}/?seed=plugin-update#/plugins`)
+    await at.getByTestId('plugin-source-settings').click()
+    await page.getByRole('switch', { name: 'Update plugins automatically' }).setChecked(on)
+    await page.keyboard.press('Escape')
+    await card(page, 'daily_article').click()
+  }
+  await setAuto(true)
+  await expect(notice).toContainText('It updates on its own when the plugin is not in use.')
+
+  const update = at.getByTestId('plugin-update')
+  await update.click()
+  await expect(update).toHaveText('Retry')
+  await update.click()
+  await expect(page.getByTestId('plugin-consent-accept')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(notice).toContainText('It asks for more permissions, so it was not updated automatically.')
 })
 
 test('the changes open from the update notice on the plugin page, and an installed plugin always has them', async ({ page }) => {
