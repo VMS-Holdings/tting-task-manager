@@ -113,7 +113,7 @@
   "discard": "Rejeter",
   "discarded": "Résultat rejeté",
   "discard_title": "Rejeter le résultat ?",
-  "discard_body": "Le Run passe à l’état arrêté et le brouillon n’est pas envoyé.",
+  "discard_body": "Le Run passe à l’état arrêté et le brouillon n’est pas envoyé. Un dossier de travail avec des modifications non validées est conservé.",
   "delete_run": "Supprimer le Run",
   "delete_run_title": "Supprimer ce Run ?",
   "delete_run_body": "La tâche, sa discussion et les autres Runs restent. Un dossier de travail avec des modifications non validées est conservé.",

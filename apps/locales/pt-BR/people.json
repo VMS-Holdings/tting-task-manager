@@ -13,7 +13,7 @@
   "weekly_desc": "Últimos 7 dias",
   "weekly_empty": "Nada registrado nos últimos 7 dias",
   "empty": "Ainda não há pessoas",
-  "empty_hint": "Conecte o Slack, o GitHub, o Linear ou outra ferramenta e as pessoas com quem você trabalha aparecerão aqui.",
+  "empty_hint": "Conecte um serviço e você aparecerá aqui. Para adicionar as pessoas com quem você trabalha, escreva-as em people, no arquivo de configurações em Configurações → Avançado.",
   "open_connections": "Abrir conexões",
   "group": "Grupo",
   "group_none": "Sem grupo",

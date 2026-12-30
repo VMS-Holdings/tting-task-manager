@@ -13,7 +13,7 @@
   "weekly_desc": "直近7日間",
   "weekly_empty": "直近7日間の記録はありません",
   "empty": "まだメンバーがいません",
-  "empty_hint": "Slack・GitHub・Linear などのツールを接続すると、一緒に働く人がここに表示されます。",
+  "empty_hint": "サービスを接続すると自分が表示されます。一緒に働く人は、設定 → 詳細の設定ファイルの people に書くと表示されます。",
   "open_connections": "接続を開く",
   "group": "グループ",
   "group_none": "グループなし",

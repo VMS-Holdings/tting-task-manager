@@ -113,7 +113,7 @@
   "discard": "Descartar",
   "discarded": "Resultado descartado",
   "discard_title": "Descartar o resultado?",
-  "discard_body": "A Run será parada e o rascunho não será enviado.",
+  "discard_body": "A Run será parada e o rascunho não será enviado. Uma pasta de trabalho com alterações sem commit é mantida.",
   "delete_run": "Excluir Run",
   "delete_run_title": "Excluir esta Run?",
   "delete_run_body": "A tarefa, o chat dela e as outras Runs ficam. Uma pasta de trabalho com alterações sem commit é mantida.",

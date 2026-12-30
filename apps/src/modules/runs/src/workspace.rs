@@ -180,8 +180,8 @@ pub(crate) async fn ensure_worktree(
     Ok(path)
 }
 
-/// 결과가 나간 Run 의 worktree 를 지운다 (브랜치는 남긴다).
-pub(crate) async fn remove_worktree(paths: &Paths, project: &str, run_id: &str) -> AppResult<bool> {
+/// Run 의 worktree 를 지운다 (브랜치는 남긴다). 커밋하지 않은 것도 지우므로 [`cleanup`] 을 거친다.
+async fn remove_worktree(paths: &Paths, project: &str, run_id: &str) -> AppResult<bool> {
     let Some((ws, p)) = split_project_ref(project) else {
         return Ok(false);
     };
@@ -214,10 +214,7 @@ pub(crate) async fn restore_worktree(ctx: &tting_task_manager_runtime::Ctx, run:
 }
 
 /// 끝난 Run 의 worktree 에 커밋하지 않은 것이 없으면 뒤에서 지운다 (브랜치는 남는다). 있으면 그대로 둔다.
-pub(crate) fn cleanup_if_clean(
-    ctx: &std::sync::Arc<tting_task_manager_runtime::Ctx>,
-    run: &crate::Run,
-) {
+pub(crate) fn cleanup(ctx: &std::sync::Arc<tting_task_manager_runtime::Ctx>, run: &crate::Run) {
     let (Some(project), Some(path)) = (run.project.clone(), run.worktree.clone()) else {
         return;
     };
@@ -226,20 +223,6 @@ pub(crate) fn cleanup_if_clean(
     tokio::spawn(async move {
         let clean = matches!(git(Path::new(&path), &["status", "--porcelain"]).await, Ok((true, out)) if out.is_empty());
         if clean && let Err(e) = remove_worktree(&paths, &project, &id).await {
-            tracing::warn!(run = %id, error = %e, "worktree cleanup failed");
-        }
-    });
-}
-
-/// 결과가 나간 Run 의 worktree 를 뒤에서 지운다. 실패는 기록만 한다.
-pub(crate) fn cleanup(ctx: &std::sync::Arc<tting_task_manager_runtime::Ctx>, run: &crate::Run) {
-    let (Some(project), Some(_)) = (run.project.clone(), run.worktree.as_ref()) else {
-        return;
-    };
-    let paths = ctx.paths.clone();
-    let id = run.id.clone();
-    tokio::spawn(async move {
-        if let Err(e) = remove_worktree(&paths, &project, &id).await {
             tracing::warn!(run = %id, error = %e, "worktree cleanup failed");
         }
     });

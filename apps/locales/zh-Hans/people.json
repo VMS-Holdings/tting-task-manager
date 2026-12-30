@@ -13,7 +13,7 @@
   "weekly_desc": "最近 7 天",
   "weekly_empty": "最近 7 天没有任何记录",
   "empty": "还没有成员",
-  "empty_hint": "连接 Slack、GitHub、Linear 等工具后，与你共事的人会显示在这里。",
+  "empty_hint": "连接服务后，这里会显示你自己。要显示与你共事的人，请在“设置 → 高级”的设置文件中把他们写到 people 下。",
   "open_connections": "打开连接",
   "group": "分组",
   "group_none": "未分组",

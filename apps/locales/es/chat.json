@@ -113,7 +113,7 @@
   "discard": "Descartar",
   "discarded": "Resultado descartado",
   "discard_title": "¿Descartar el resultado?",
-  "discard_body": "La ejecución pasa a detenida y el borrador no se envía.",
+  "discard_body": "La ejecución pasa a detenida y el borrador no se envía. La carpeta de trabajo se conserva si tiene cambios sin confirmar.",
   "delete_run": "Eliminar ejecución",
   "delete_run_title": "¿Eliminar esta ejecución?",
   "delete_run_body": "La tarea, su chat y las demás ejecuciones se conservan. También se conserva la carpeta de trabajo si tiene cambios sin confirmar.",

@@ -510,8 +510,13 @@ async fn cut_off_answers_delegated_work_and_made_files() {
         ],
     );
     set_env("FAKE_FIXTURE", ran.to_str().unwrap());
-    std::fs::write(&chart, "png").unwrap();
-    std::fs::write(&table, "a,b\n").unwrap();
+    // 명령이 도는 동안 쓴 것으로 둔다. 지금 시각으로 두면 명령이 늦게 시작할 때 앞서 있던 파일이 된다
+    let later = std::time::SystemTime::now() + Duration::from_secs(60);
+    for (path, text) in [(&chart, "png"), (&table, "a,b\n")] {
+        std::fs::write(path, text).unwrap();
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(later).unwrap();
+    }
     let b = room().await.unwrap();
     eng.send(&b.id, "그림으로 그려 줘", json!({}))
         .await
