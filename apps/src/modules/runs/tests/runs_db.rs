@@ -407,11 +407,17 @@ async fn a_run_stopped_by_an_expired_login_goes_on_after_signing_in() {
     fail(&closed, said).await;
     let task_with_two = task(&e.ctx, "이어받은 일").await;
     let (first, later) = two_runs(&e, &task_with_two).await;
-    let (first, later) = if first.started_at <= later.started_at {
-        (first, later)
-    } else {
-        (later, first)
-    };
+    // 같은 순간에 시작한 둘은 나중에 만든 쪽이 이어받은 것이다
+    let db = e.ctx.app_sqlite().unwrap();
+    let both = task_with_two.clone();
+    db.write(move |tx| {
+        let at =
+            "UPDATE runs SET started_at = (SELECT max(started_at) FROM runs) WHERE task_id = ?1";
+        tx.execute(at, [both]).map_err(AppError::internal)?;
+        Ok(())
+    })
+    .await
+    .unwrap();
     fail(&first, said).await;
     tting_task_manager_app::finish::move_to(e.ctx.app_sqlite().unwrap(), &finished, "done")
         .await
