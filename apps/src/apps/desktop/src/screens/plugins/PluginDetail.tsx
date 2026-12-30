@@ -6,6 +6,7 @@ import type { AboutCard, PluginAbout } from '../../api-types'
 import { tKey, useT } from '../../i18n'
 import { BackTo, Flow, Gallery, GoodCards, HowSteps, type PictureCard, StoreSection } from '../../parts/store'
 import { go, replace } from '../../shell/nav'
+import { pluginRoute } from '../../shell/views'
 import { formatBytes } from '../skills/format'
 import { PermissionList, type usePluginActions } from './actions'
 import { type Entry, placeOf } from './model'
@@ -90,7 +91,7 @@ function Head({ entry, icon, actions }: { entry: Entry; icon: string | undefined
               </Button>
             ) : null}
             {p.enabled && p.ui ? (
-              <Button variant="primary" onClick={() => go({ screen: 'plugin', key: entry.id })}>
+              <Button variant="primary" onClick={() => go(pluginRoute(entry.id))}>
                 {t('plugins.open')}
               </Button>
             ) : null}

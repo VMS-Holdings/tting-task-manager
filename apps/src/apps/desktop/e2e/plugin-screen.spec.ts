@@ -6,16 +6,18 @@ const SAVED = '/Users/ana/Downloads/발주서 (2).xlsx'
 type Fake = { calls: { method: string; args: unknown }[]; revealed: unknown[] }
 type Frame = { got: { kind: string; seq?: string }[]; save: (seq: string, extra: object) => void }
 
+const SHOP_PAGE = `<!doctype html><p>shop</p><script>
+window.got = []
+addEventListener('message', (e) => { window.got.push(e.data) })
+window.save = (seq, extra) => { parent.postMessage({ kind: 'save_file', seq, ...extra }, '*'); return null }
+</script>`
+
 /** 데스크톱 메인 대신 답한다. 칸 주소는 Windows 모양(http)이라야 시험이 플러그인 문서를 대신 줄 수 있다 */
-async function open(page: Page, header: 'app' | 'own') {
+async function open(page: Page, header: 'app' | 'own', body = SHOP_PAGE, shows = 'shop', more = '') {
   await page.route('http://tting-task-manager-plugin.shop.localhost/**', (r) =>
     r.fulfill({
       contentType: 'text/html',
-      body: `<!doctype html><p>shop</p><script>
-        window.got = []
-        addEventListener('message', (e) => { window.got.push(e.data) })
-        window.save = (seq, extra) => { parent.postMessage({ kind: 'save_file', seq, ...extra }, '*'); return null }
-      </script>`,
+      body,
     }),
   )
   await page.addInitScript(
@@ -26,6 +28,7 @@ async function open(page: Page, header: 'app' | 'own') {
       const settings = { platform: 'windows-x64', telemetry: { usage: false }, assistant: { call: false } }
       const answer = (method: string, args: { file?: string }) => {
         if (method === 'plugins.frame') return { ok: true, value: info }
+        if (method === 'plugins.list') return { ok: true, value: { items: [{ id: 'shop', name: 'Shop', enabled: true, ui: 'index.html', menu: { label: 'Shop' } }] } }
         if (method === 'settings.get') return { ok: true, value: settings }
         if (method === 'plugins.save_file' && args.file?.endsWith('.xlsx')) return { ok: true, value: { path: saved, name: saved.split('/').pop() } }
         return { ok: false, error: { code: 'not_found', message: 'offline' } }
@@ -42,9 +45,9 @@ async function open(page: Page, header: 'app' | 'own') {
     },
     { header, saved: SAVED },
   )
-  await page.goto(`${APP}/#/plugin?key=shop`)
+  await page.goto(`${APP}/#/plugin?key=shop${more}`)
   const screen = page.locator('[data-screen="plugin"]')
-  await expect(screen.frameLocator('iframe').getByText('shop')).toBeVisible()
+  await expect(screen.frameLocator('iframe').getByText(shows, { exact: true }).first()).toBeVisible()
   return screen
 }
 
@@ -86,4 +89,93 @@ test('a file the plugin made is saved, and only the person sees where', async ({
   await save('s2', { file: '../../config.yml' })
   expect(await answer('s2')).toMatchObject({ seq: 's2', ok: false, error: { code: 'not_found' } })
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Saved' })).toHaveCount(0)
+})
+
+/** 목록과 상세가 있는 플러그인. 자리를 그릴 때마다 알리고, 앱이 준 자리를 그린다 */
+const PLACES_PAGE = `<!doctype html><main></main><script>
+  let at = '', led = true, routes = []
+  const post = (m) => parent.postMessage(m, '*')
+  function draw(to, move) {
+    document.querySelector('main').innerHTML = to === 'list' ? '<h1>Orders</h1><button id="open">Open 12</button><button id="fast">Open 12 then 13</button>' : '<h1>Order ' + to.split('/')[1] + '</h1><button id="up">Back to orders</button>'
+    document.querySelector('#open')?.addEventListener('click', () => draw('list/12', 'push'))
+    document.querySelector('#fast')?.addEventListener('click', () => { draw('list/12', 'push'); setTimeout(() => draw('list/13', 'push')) })
+    document.querySelector('#up')?.addEventListener('click', () => draw('list', 'back'))
+    if (to !== at) post({ kind: 'place', at: to, move: led ? 'replace' : move })
+    at = to
+    led = false
+  }
+  addEventListener('message', (e) => {
+    const m = e.data ?? {}
+    if (m.kind !== 'init' && m.kind !== 'route') return
+    routes.push(m.kind + ' ' + (m.route.at ?? ''))
+    if (m.kind === 'init') window.places = m.places
+    const to = m.route.at ?? ''
+    if (m.kind === 'route' && to === at) return
+    led = true
+    at = to
+    draw(to || 'list')
+  })
+  post({ kind: 'ready' })
+</script>`
+
+test('the back and forward buttons of the app go through the places inside a plugin', async ({ page }) => {
+  const screen = await open(page, 'own', PLACES_PAGE, 'Orders')
+  const inside = screen.frameLocator('iframe')
+  const title = inside.getByRole('heading')
+  const heading = page.locator('[data-testid="nav-back"]')
+  const forward = page.locator('[data-testid="nav-forward"]')
+  const at = () => page.evaluate(() => new URLSearchParams(location.hash.split('?')[1]).get('at'))
+  await expect.poll(at).toBe('list')
+
+  await inside.getByRole('button', { name: 'Open 12', exact: true }).click()
+  await expect(title).toHaveText('Order 12')
+  await expect.poll(at).toBe('list/12')
+  await heading.click()
+  await expect(title).toHaveText('Orders')
+  await forward.click()
+  await expect(title).toHaveText('Order 12')
+
+  // 플러그인 안의 뒤로 단추는 기록을 되감는다: 목록 앞에 상세가 또 쌓이지 않는다
+  await inside.getByRole('button', { name: 'Back to orders' }).click()
+  await expect(title).toHaveText('Orders')
+  await expect(forward).toBeEnabled()
+  await heading.click()
+  await expect(screen).toBeHidden()
+  await forward.click()
+  await expect(title).toHaveText('Orders')
+
+  // 다른 화면에 갔다 와도 보던 자리다
+  await inside.getByRole('button', { name: 'Open 12 then 13' }).click()
+  await expect(title).toHaveText('Order 13')
+  await expect.poll(at).toBe('list/13')
+  await page.getByTestId('nav-note').click()
+  await expect(screen).toBeHidden()
+  await heading.click()
+  await expect(title).toHaveText('Order 13')
+  await heading.click()
+  await expect(title).toHaveText('Order 12')
+  await heading.click()
+  await expect(title).toHaveText('Orders')
+
+  // 메뉴: 다른 화면에서 누르면 보던 자리, 그 플러그인에서 누르면 첫 화면
+  const menu = page.locator('nav').getByRole('button', { name: 'Shop', exact: true })
+  await inside.getByRole('button', { name: 'Open 12', exact: true }).click()
+  await page.getByTestId('nav-note').click()
+  await menu.click()
+  await expect(screen).toBeVisible()
+  await expect(title).toHaveText('Order 12')
+  await menu.click()
+  await expect(title).toHaveText('Orders')
+  await expect.poll(at).toBe('list')
+
+  // 스스로 옮긴 자리는 되돌려 받지 않는다
+  const frame = page.frames().find((f) => f.url().includes('shop.localhost'))!
+  const [places, routes] = await frame.evaluate(() => { const w = window as unknown as { places: boolean }; return [w.places, (0, eval)('routes') as string[]] as const })
+  expect(places).toBe(true)
+  expect(routes).toEqual(['init ', 'route list', 'route list/12', 'route list/12', 'route list', 'route '])
+})
+
+test('a plugin opens at the place in the address', async ({ page }) => {
+  const screen = await open(page, 'own', PLACES_PAGE, 'Order 12', '&at=list%2F12')
+  await expect(screen.frameLocator('iframe').getByRole('heading')).toHaveText('Order 12')
 })

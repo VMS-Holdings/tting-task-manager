@@ -1,6 +1,6 @@
 // heading 의 탭(할 일을 보는 세 가지 보기)과 숫자 키로 가는 자리 넷. 탭마다 보일 화면을 `on` 에 적는다: 다른 메뉴에서는 나오지 않는다.
 import type { MsgKey } from '../i18n'
-import { go, type Route, type ScreenId } from './nav'
+import { back, go, peekBack, peekRoute, replace, type Route, type ScreenId } from './nav'
 
 export type ViewId = 'tasks' | 'chatting' | 'explorer'
 export type PlaceId = 'today' | ViewId
@@ -49,8 +49,13 @@ storage((s) => {
   if (session) last.set('chats', { screen: 'chats', session })
 })
 
+/** 플러그인마다 보던 자리 */
+const inPlugin = new Map<string, string>()
+const placeRoute = (id: string, at?: string): Route => ({ screen: 'plugin', key: id, ...(at ? { at } : {}) })
+
 export function remember(r: Route): void {
-  if (r.screen === 'rooms') last.set('chatting', r)
+  if (r.screen === 'plugin' && r.key) inPlugin.set(r.key, r.at ?? '')
+  else if (r.screen === 'rooms') last.set('chatting', r)
   else if (r.screen === 'explorer') last.set('explorer', r)
   else if (r.screen === 'chats') {
     last.set('chats', r)
@@ -59,6 +64,25 @@ export function remember(r: Route): void {
 }
 
 export const sideRoute = (s: ScreenId): Route => (s === 'chats' ? (last.get('chats') ?? { screen: s }) : { screen: s })
+
+/** 플러그인 메뉴: 다른 화면에서 누르면 보던 자리, 그 플러그인에서 누르면 첫 화면 */
+export const pluginRoute = (id: string, from?: Route): Route => placeRoute(id, from?.screen === 'plugin' && from.key === id ? undefined : inPlugin.get(id))
+
+export type PlaceMove = 'push' | 'replace' | 'back'
+
+/** 플러그인이 제 안에서 옮긴 자리를 앱의 기록에 쌓는다. 안 보이는 동안 옮긴 것은 기억만 한다. 앱의 자리가 바뀌었으면 true */
+export function movePlugin(id: string, at: string, move: PlaceMove): boolean {
+  const now = peekRoute()
+  if (now.screen !== 'plugin' || now.key !== id) return (inPlugin.set(id, at), false)
+  const to = placeRoute(id, at)
+  const same = (r?: Route) => JSON.stringify(r) === JSON.stringify(to)
+  if (same(now)) return false
+  // 고친 뒤 상세로 돌아오는 것처럼 바로 앞 자리로 가는 것은 되감는다: 바꿔 넣으면 같은 화면이 두 번 쌓인다
+  if (move !== 'push' && same(peekBack())) back()
+  else if (move === 'replace') replace(to)
+  else go(to)
+  return true
+}
 
 /** 고른 대화가 할 일 방으로 옮겨 갔으면 일반 대화가 그 대화를 다시 열지 않게 한다 */
 export function forgetChat(): void {

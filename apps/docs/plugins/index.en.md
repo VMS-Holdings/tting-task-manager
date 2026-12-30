@@ -17,6 +17,10 @@ Plugins add new screens and features to the app, such as Calendar, Household bud
 
 You can allow or deny access to app data and internet addresses later, one by one, in the plugin's **Settings**. **Remove** deletes the plugin and its saved secrets and keeps its data folder.
 
+## Move around inside a plugin
+
+In official plugins, the back and forward buttons in the heading (`⌘[` `⌘]`) also go through the tabs and details you open. When you come back from another screen by pressing the plugin in the side navigation, it opens where you left it. Press it once more to open its first screen.
+
 ## Install from somewhere else
 
 With **Add plugins** on the Plugins screen, or in **Settings → Plugins**, you can install plugins that are not in the official repository.

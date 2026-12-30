@@ -13,7 +13,7 @@ import { useLatest } from './data'
 import { keyText } from './hotkey'
 import { go, type Route, type ScreenId } from './nav'
 import { setRail, useRail } from './rail'
-import { EXPLORER_HOME, SIDE_EXPLORER, SIDE_EXTENSIONS, sideRoute } from './views'
+import { EXPLORER_HOME, pluginRoute, SIDE_EXPLORER, SIDE_EXTENSIONS, sideRoute } from './views'
 import { setWorkspace, setWorkspaces, useWorkspace, useWorkspaces } from './workspace'
 
 type Item = 'today' | (typeof SIDE_EXPLORER)[number] | (typeof SIDE_EXTENSIONS)[number]
@@ -196,7 +196,7 @@ function PluginMenus({ route }: { route: Route }) {
   return list
     .filter((p) => p.enabled && p.ui && p.menu)
     .map((p) => (
-      <SidebarItem key={p.id} icon={<Puzzle />} active={route.screen === 'plugin' && route.key === p.id} onClick={() => go({ screen: 'plugin', key: p.id })}>
+      <SidebarItem key={p.id} icon={<Puzzle />} active={route.screen === 'plugin' && route.key === p.id} onClick={() => go(pluginRoute(p.id, route))}>
         {p.menu?.label ?? p.name}
       </SidebarItem>
     ))
