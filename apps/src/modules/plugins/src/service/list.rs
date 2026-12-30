@@ -80,6 +80,7 @@ impl PluginService {
                 "error": if dev { self.dev_error(&id) } else { s.error },
                 "delisted": s.delisted,
                 "menu": m.menu.as_ref().map(|x| json!({"section": x.section, "label": msgs.text(&x.label)})),
+                "tile": m.tile,
                 "slots": m.slots,
                 "ui": m.ui,
                 "settings": m.settings.iter().map(|x| msgs.setting(x)).collect::<Vec<_>>(),

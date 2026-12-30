@@ -21,7 +21,7 @@ export function Heading({ route, clear, children }: { route: Route; clear?: bool
     if (el instanceof HTMLElement && tabs.current?.contains(el) && el.getAttribute('aria-checked') !== 'true') el.blur()
   }, [view, route.screen])
   return (
-    <header data-tauri-drag-region className={cn('app-drag relative flex h-heading shrink-0 items-center gap-1 border-b border-line bg-bg pr-3', clear ? 'pl-7' : 'pl-2')}>
+    <header data-tauri-drag-region className={cn('app-drag relative flex h-heading shrink-0 items-center gap-1 border-b border-line bg-panel/45 pr-3', clear ? 'pl-7' : 'pl-2')}>
       <IconButton label={t('common.action.back')} className="no-drag" disabled={!can.back} onClick={back} data-testid="nav-back">
         <ChevronLeft />
       </IconButton>

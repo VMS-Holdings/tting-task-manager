@@ -2,7 +2,6 @@
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, ErrorLine, KindDot, Kbd, Spinner } from '@tting-task-manager/ui'
 import {
   BookOpen,
-  CalendarCheck,
   CalendarClock,
   CalendarDays,
   CircleHelp,
@@ -22,6 +21,7 @@ import {
   Settings,
   StickyNote,
   Store,
+  Sun,
   Users,
   Waypoints,
   Zap,
@@ -30,6 +30,7 @@ import * as React from 'react'
 import type { FoundHit, FoundSection, KnowledgeHit, SearchSection } from '../../api-types'
 import { ago, inAllLanguages, type MsgKey, t, useT } from '../../i18n'
 import { refLabel } from '../../parts/task-source'
+import { AppTile, screenColor } from '../../shell/AppTile'
 import { useLatest } from '../../shell/data'
 import { useComputers } from '../../shell/computers'
 import { useDebounced } from '../../shell/debounce'
@@ -61,7 +62,7 @@ const GROUPS: { id: GroupId; label: MsgKey; icon: React.ReactNode }[] = [
 ]
 
 const ICONS: Record<string, React.ReactNode> = {
-  today: <CalendarCheck />,
+  today: <Sun />,
   board: <KanbanSquare />,
   chatting: <MessagesSquare />,
   chats: <MessageSquare />,
@@ -82,7 +83,7 @@ const ICONS: Record<string, React.ReactNode> = {
   settings: <Settings />,
 }
 
-const iconOf = (j: Jump) => (j.group === 'settings' ? <Settings /> : (ICONS[j.id] ?? <Puzzle />))
+const iconOf = (j: Jump) => (j.group === 'settings' ? <Settings /> : <AppTile color={j.tile ?? screenColor(j.route.screen)}>{ICONS[j.id] ?? <Puzzle />}</AppTile>)
 
 const AUTOMATION: Partial<Record<NonNullable<FoundHit['kind']>, MsgKey>> = { watch: 'trigger.watches', schedule: 'batch.schedules', job: 'batch.jobs' }
 
@@ -132,7 +133,7 @@ export default function SearchDialog({ open, onOpenChange }: { open: boolean; on
   const jumps = React.useMemo(() => {
     const own = (plugins ?? [])
       .filter((p) => p.enabled && p.ui && p.menu)
-      .map((p): Jump => ({ id: `plugin:${p.id}`, route: { screen: 'plugin', key: p.id }, text: p.menu?.label ?? p.name, group: 'screen' }))
+      .map((p): Jump => ({ id: `plugin:${p.id}`, route: { screen: 'plugin', key: p.id }, text: p.menu?.label ?? p.name, tile: p.tile, group: 'screen' }))
     return matchJumps([...JUMPS.filter((j) => others || j.id !== 'computers'), ...own], q, inAllLanguages)
   }, [plugins, others, q])
 

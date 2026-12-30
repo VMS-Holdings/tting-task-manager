@@ -39,6 +39,19 @@
   --color-scrim: var(--scrim);
   --color-spotlight: var(--spotlight);
   --color-paper: var(--paper);
+  --color-wall-0: var(--wall-0);
+  --color-wall-1: var(--wall-1);
+  --color-wall-2: var(--wall-2);
+  --color-wall-3: var(--wall-3);
+  --color-wall-4: var(--wall-4);
+  --color-app-coral: var(--app-coral);
+  --color-app-amber: var(--app-amber);
+  --color-app-green: var(--app-green);
+  --color-app-teal: var(--app-teal);
+  --color-app-blue: var(--app-blue);
+  --color-app-rose: var(--app-rose);
+  --color-app-slate: var(--app-slate);
+  --color-app-ink: var(--app-ink);
   /* 여러 갈래를 색으로 나눌 때 (메일함 · 메일 계정) */
   --color-hue-blue: var(--ansi-blue);
   --color-hue-cyan: var(--ansi-cyan);

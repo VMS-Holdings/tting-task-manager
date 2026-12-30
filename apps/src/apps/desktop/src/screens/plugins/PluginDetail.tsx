@@ -76,7 +76,7 @@ function Head({ entry, icon, actions }: { entry: Entry; icon: string | undefined
   const facts = [placeOf(entry.from) ?? p?.publisher ?? entry.catalog?.publisher, tKey(`plugins.category.${entry.category}`), p?.version ?? latest, p || !entry.catalog?.size ? null : formatBytes(entry.catalog.size)].filter(Boolean)
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <PluginIcon name={icon} large />
+      <PluginIcon name={icon} color={p?.tile} large />
       <div className="min-w-0 flex-1 basis-72">
         <h2 className="text-title font-semibold text-ink">{entry.name}</h2>
         <p className="mt-0.5 text-body text-ink2">{entry.description}</p>

@@ -1,4 +1,5 @@
 // ⌘K 「바로 가기」: 화면 · 설정 메뉴 · 플러그인 화면을 이름으로 찾는다. 이름은 화면 언어와 상관없이 모든 언어로 맞춘다.
+import type { TileColor } from '@tting-task-manager/ui'
 import type { MsgKey } from '../../i18n'
 import { keyText } from '../../shell/hotkey'
 import type { Route } from '../../shell/nav'
@@ -14,6 +15,7 @@ export interface Jump {
   /** 함께 찾을 다른 이름 */
   also?: MsgKey[]
   key?: string
+  tile?: TileColor | null
   group: 'screen' | 'settings'
 }
 

@@ -7,6 +7,7 @@ import type { SideLive } from '../parts/live'
 import { useSettings } from '../screens/settings/useSettings'
 import { shellAction } from './actions'
 import { assistantName } from './Assistant'
+import { AppTile, screenColor } from './AppTile'
 import { AssistantLook } from './AssistantLook'
 import { useComputers } from './computers'
 import { useLatest } from './data'
@@ -31,13 +32,15 @@ const ICONS: Record<Item, React.ReactNode> = {
   plugins: <Puzzle />,
 }
 
+const tile = (s: ScreenId, icon: React.ReactNode) => <AppTile color={screenColor(s)}>{icon}</AppTile>
+
 /** 할 일 항목은 세 보기에서, 플러그인 항목은 플러그인 목록과 Marketplace 에서 켜진다 */
 const SAME_ITEM: Partial<Record<ScreenId, ScreenId>> = { rooms: 'tasks', explorer: 'tasks', market: 'plugins' }
 
 /** side navigation 의 틀. 앱 메뉴와, 설정이 열려 있는 동안 그 자리를 대신하는 설정 메뉴가 같이 쓴다 */
 export function NavFrame({ label, windowButtons, rail, corner, children, ...p }: React.ComponentProps<'nav'> & { label: string; windowButtons: boolean; rail?: boolean; /** 창 단추 옆자리 */ corner?: React.ReactNode }) {
   return (
-    <nav aria-label={label} data-rail={rail || undefined} className={cn('flex h-full shrink-0 flex-col border-r border-line bg-sidebar', rail ? 'w-nav-rail' : 'w-nav')} {...p}>
+    <nav aria-label={label} data-rail={rail || undefined} className={cn('flex h-full shrink-0 flex-col border-r border-line bg-panel/75', rail ? 'w-nav-rail' : 'w-nav')} {...p}>
       <div data-tauri-drag-region data-window-buttons={windowButtons || undefined} className={cn('app-drag flex shrink-0 items-center justify-end px-2', windowButtons || corner ? 'h-heading' : 'h-2')}>
         {corner}
       </div>
@@ -68,17 +71,18 @@ export function Sidebar({ route, counts, live, windowButtons, hidden }: SidebarP
   )
   const item = (s: Item) => {
     const name = t(`shell.nav_${s}`)
+    const icon = tile(s, ICONS[s])
     const l = live[s as keyof typeof live] as SideLive | undefined
     if (!l?.n)
       return (
-        <SidebarItem key={s} icon={ICONS[s]} active={at === s} count={counts[s]} onClick={() => go(sideRoute(s))} data-testid={`nav-${s}`}>
+        <SidebarItem key={s} icon={icon} active={at === s} count={counts[s]} onClick={() => go(sideRoute(s))} data-testid={`nav-${s}`}>
           {name}
         </SidebarItem>
       )
     return (
       <SidebarItem
         key={s}
-        icon={ICONS[s]}
+        icon={icon}
         active={at === s}
         count={l.n}
         quiet={!l.mine}
@@ -119,12 +123,12 @@ export function Sidebar({ route, counts, live, windowButtons, hidden }: SidebarP
       <div className="shrink-0 border-t border-line px-2 py-1.5">
         <WorkspacePicker rail={rail} />
         <div data-tour="help" className="flex flex-col">
-          <SidebarItem icon={<CircleHelp />} active={at === 'help'} shortcut={keyText('⌘/')} onClick={() => go({ screen: 'help' })}>
+          <SidebarItem icon={tile('help', <CircleHelp />)} active={at === 'help'} shortcut={keyText('⌘/')} onClick={() => go({ screen: 'help' })}>
             {t('shell.nav_help')}
           </SidebarItem>
         </div>
         <div data-tour="settings" className="flex flex-col">
-          <SidebarItem icon={<Settings />} shortcut={keyText('⌘,')} onClick={() => go({ screen: 'settings' })}>
+          <SidebarItem icon={tile('settings', <Settings />)} shortcut={keyText('⌘,')} onClick={() => go({ screen: 'settings' })}>
             {t('shell.nav_settings')}
           </SidebarItem>
         </div>
@@ -196,7 +200,7 @@ function PluginMenus({ route }: { route: Route }) {
   return list
     .filter((p) => p.enabled && p.ui && p.menu)
     .map((p) => (
-      <SidebarItem key={p.id} icon={<Puzzle />} active={route.screen === 'plugin' && route.key === p.id} onClick={() => go(pluginRoute(p.id, route))}>
+      <SidebarItem key={p.id} icon={<AppTile color={p.tile}><Puzzle /></AppTile>} active={route.screen === 'plugin' && route.key === p.id} onClick={() => go(pluginRoute(p.id, route))}>
         {p.menu?.label ?? p.name}
       </SidebarItem>
     ))
