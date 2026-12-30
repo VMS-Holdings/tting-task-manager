@@ -46,7 +46,7 @@ Open **Outputs** and press **Add comment** where something should change. Then p
 - **Split** opens another Run or output to the right or below. You can also drag a Run tab, a Run card or an output card onto the edge of a pane.
 - Drag a pane by its title row onto the middle of another pane to swap them. The ⌄ next to a pane's name opens something else in it.
 - When only one is open, drag its tab or title row onto an edge. It moves to that side and the Runs list opens in the other half.
-- Drag a tab or a card **outside the app window**, or pick **Open in a new window** in the Split menu, to open it in a new window. What you were typing goes with it. **Return to the app window** brings it back.
+- Drag a tab or a card **outside the app window**, or pick **Open in a new window** in the Split menu, to open it in a new window. What you were typing goes with it. **Return to the app window** brings it back. On macOS and Windows you can also drag that window onto the heading of the app window.
 - **Show only one** keeps just the pane you picked. Each task remembers its arrangement.
 
 ## Work in progress

@@ -311,6 +311,7 @@
   "pane_pop": "在新窗口中打开",
   "pane_pop_drop": "松开后在新窗口中打开",
   "pop_return": "放回应用窗口",
+  "pop_drop": "松开后放回应用窗口",
   "pop_gone": "此项已不存在",
   "view_only": "仅供查看。请在原聊天中对话",
   "write_here": "在此输入",

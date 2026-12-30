@@ -367,6 +367,7 @@ pub fn run() {
         .manage(shell)
         .manage(updater::Updates::default())
         .manage(desk::Desk::default())
+        .manage(pop::Dragging::default())
         .manage(cli::Runs::default())
         .manage(term::Term::default())
         .manage(voice::engine())
@@ -374,6 +375,7 @@ pub fn run() {
         .register_asynchronous_uri_scheme_protocol(page_scheme::SCHEME, page_scheme::handle)
         .on_window_event(|w, ev| {
             desk::on_window_event(w, ev);
+            pop::on_window_event(w, ev);
             // 창을 닫아도 트레이에 남아 서버가 돈다.
             if let WindowEvent::CloseRequested { api, .. } = ev {
                 if w.label() != "main" {

@@ -19,7 +19,7 @@ serde_json = { workspace = true }
 [dependencies]
 tting-task-manager-base.workspace = true
 tting-task-manager-cli-host.workspace = true
-tting-task-manager-platform = { workspace = true, features = ["pty"] }
+tting-task-manager-platform = { workspace = true, features = ["pty", "window-drag"] }
 tting-task-manager-config.workspace = true
 tting-task-manager-i18n.workspace = true
 tting-task-manager-server-kit.workspace = true

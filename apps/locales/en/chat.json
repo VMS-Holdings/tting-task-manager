@@ -311,6 +311,7 @@
   "pane_pop": "Open in a new window",
   "pane_pop_drop": "Drop to open in a new window",
   "pop_return": "Return to the app window",
+  "pop_drop": "Drop to return it to the app window",
   "pop_gone": "This is no longer here",
   "view_only": "View only. Talk in the original chat",
   "write_here": "Write here",
