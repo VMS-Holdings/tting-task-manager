@@ -22,7 +22,7 @@ export const PLACES: { id: PlaceId; label: MsgKey; key: string }[] = [{ id: 'tod
 export const EXPLORER_HOME: Route = { screen: 'explorer' }
 
 /** 사이드바 묶음 순서. 「할 일」은 heading 의 「할 일」 탭과 같은 화면이다 */
-export const SIDE_EXPLORER = ['tasks', 'chats', 'note', 'disk', 'mail', 'people', 'trigger', 'graph', 'computers'] as const satisfies readonly ScreenId[]
+export const SIDE_EXPLORER = ['tasks', 'chats', 'note', 'mail', 'people', 'trigger', 'graph', 'computers'] as const satisfies readonly ScreenId[]
 export const SIDE_EXTENSIONS = ['plugins'] as const satisfies readonly ScreenId[]
 
 const SCREEN_OF: Record<ViewId, ScreenId> = { tasks: 'tasks', chatting: 'rooms', explorer: 'explorer' }
@@ -32,8 +32,8 @@ export function viewOf(screen: ScreenId): ViewId | null {
   return null
 }
 
-/** 마지막 자리 (대화 탭은 고른 방, Explorer 와 파일은 보던 폴더, 일반 대화는 고른 대화) */
-const last = new Map<ViewId | 'chats' | 'disk', Route>()
+/** 마지막 자리 (대화 탭은 고른 방, Explorer 는 보던 폴더, 일반 대화는 고른 대화) */
+const last = new Map<ViewId | 'chats', Route>()
 
 /** 고른 일반 대화는 앱을 다시 켜도 다시 연다 */
 const CHAT_KEY = 'tting-task-manager.last-chat'
@@ -51,14 +51,14 @@ storage((s) => {
 
 export function remember(r: Route): void {
   if (r.screen === 'rooms') last.set('chatting', r)
-  else if (r.screen === 'explorer' || r.screen === 'disk') last.set(r.screen, r)
+  else if (r.screen === 'explorer') last.set('explorer', r)
   else if (r.screen === 'chats') {
     last.set('chats', r)
     storage((s) => (r.session ? s.setItem(CHAT_KEY, r.session) : s.removeItem(CHAT_KEY)))
   }
 }
 
-export const sideRoute = (s: ScreenId): Route => (s === 'chats' || s === 'disk' ? (last.get(s) ?? { screen: s }) : { screen: s })
+export const sideRoute = (s: ScreenId): Route => (s === 'chats' ? (last.get('chats') ?? { screen: s }) : { screen: s })
 
 /** 고른 대화가 할 일 방으로 옮겨 갔으면 일반 대화가 그 대화를 다시 열지 않게 한다 */
 export function forgetChat(): void {

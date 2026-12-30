@@ -74,35 +74,7 @@ const daily = (version: string | null): PluginItem => ({
   values: {},
 })
 
-/** 앱과 함께 나오는 플러그인. 실제 매니페스트와 문구를 읽고, 이름은 목록을 낼 때의 앱 언어를 따른다 */
-type BundledManifest = { id: string; version: string; publisher: string; app: { icon: string; tile: string; dock: boolean; files?: string[] }; permissions: { app: string[] } }
-const MANIFESTS = import.meta.glob<BundledManifest>(['../../../../../bundled/{calculator,notepad,tsv}/plugin.json', '../../../bundled/*/plugin.json'], { eager: true, import: 'default' })
-const TEXTS = import.meta.glob<Record<string, string>>(['../../../../../bundled/{calculator,notepad,tsv}/locales/*.json', '../../../bundled/*/locales/*.json'], { eager: true, import: 'default' })
-const bundledText = (id: string, key: string) => {
-  const of = (lang: string) => Object.entries(TEXTS).find(([path]) => path.endsWith(`/${id}/locales/${lang}.json`))?.[1]
-  return of(getLang())?.[key] ?? of('en')?.[key] ?? key
-}
-const BUNDLED = Object.values(MANIFESTS).sort((a, b) => a.id.localeCompare(b.id))
-const named = (p: PluginItem): PluginItem => (p.bundled ? { ...p, name: bundledText(p.id, 'name'), description: bundledText(p.id, 'description'), menu: { section: 'tools', label: bundledText(p.id, 'name') } } : p)
-const bundled = (): PluginItem[] =>
-  BUNDLED.map((m) => ({
-    ...hello(),
-    id: m.id,
-    description: null,
-    category: 'other',
-    publisher: m.publisher,
-    version: m.version,
-    app: { icon: m.app.icon, tile: m.app.tile, dock: m.app.dock, width: null, height: null, files: m.app.files ?? [] },
-    bundled: true,
-    permissions: { ...NONE, app: m.permissions.app },
-    settings: [],
-    values: {},
-    methods: [],
-    skills: [],
-    mcp: null,
-  }))
-
-const installed = new Map<string, PluginItem>([['hello', hello()], ...bundled().map((p): [string, PluginItem] => [p.id, p])])
+const installed = new Map<string, PluginItem>([['hello', hello()]])
 if (PLUGIN_UPDATE) installed.set('daily_article', { ...daily('0.2.2'), update: '0.3.2' })
 
 const NOTES: Record<string, [version: string, released_at: string, notes: string | null, needs_app?: string][]> = {
@@ -254,7 +226,7 @@ const ABOUT: Record<string, PluginAbout> = {
 }
 
 export default {
-  'plugins.list': () => ({ items: [...installed.values()].map((p) => ({ ...named(p), update_plan: planOf(p) })), dev: false }),
+  'plugins.list': () => ({ items: [...installed.values()].map((p) => ({ ...p, update_plan: planOf(p) })), dev: false }),
   'plugins.catalog': () => ({
     ...CATALOG,
     items: [...CATALOG.items, ...(sources.length ? TEAM_ITEMS : [])].map((i) => ({ ...i, installed: installed.get(i.id)?.version ?? null })),

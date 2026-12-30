@@ -23,11 +23,11 @@ describe('heading 탭', () => {
   })
   it('탭은 할 일의 세 화면에서만 보이고 다른 메뉴에는 없다', () => {
     for (const s of ['tasks', 'rooms', 'explorer'] as const) expect(viewsOn(s).map((v) => v.id), s).toEqual(['tasks', 'chatting', 'explorer'])
-    const none: ScreenId[] = ['today', 'chats', 'note', 'disk', 'mail', 'people', 'trigger', 'graph', 'computers', 'plugins', 'market', 'plugin', 'settings', 'help']
+    const none: ScreenId[] = ['today', 'chats', 'note', 'mail', 'people', 'trigger', 'graph', 'computers', 'plugins', 'market', 'plugin', 'settings', 'help']
     for (const s of none) expect([viewOf(s), viewsOn(s)], s).toEqual([null, []])
   })
   it('사이드바 묶음: Explorer 는 할 일부터 내 컴퓨터까지(일반 대화는 할 일 바로 아래), Extensions 는 플러그인', () => {
-    expect(SIDE_EXPLORER).toEqual(['tasks', 'chats', 'note', 'disk', 'mail', 'people', 'trigger', 'graph', 'computers'])
+    expect(SIDE_EXPLORER).toEqual(['tasks', 'chats', 'note', 'mail', 'people', 'trigger', 'graph', 'computers'])
     expect(SIDE_EXTENSIONS).toEqual(['plugins'])
   })
   it('사이드바의 일반 대화는 고른 대화를 다시 열고, 그 대화가 할 일 방으로 옮겨 갔으면 목록을 연다', () => {
@@ -36,9 +36,6 @@ describe('heading 탭', () => {
     remember({ screen: 'note' })
     expect(sideRoute('chats')).toEqual({ screen: 'chats', session: 'S1' })
     expect(sideRoute('note')).toEqual({ screen: 'note' })
-    const folder = { screen: 'disk' as const, key: '/work', doc: 'docs' }
-    remember(folder)
-    expect(sideRoute('disk')).toEqual(folder)
     forgetChat()
     expect(sideRoute('chats')).toEqual({ screen: 'chats' })
   })

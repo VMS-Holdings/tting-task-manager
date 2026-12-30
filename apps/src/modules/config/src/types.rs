@@ -10,9 +10,6 @@ pub struct Config {
     /// `en` | `ja` | `zh-Hans` | `ko` | `es` | `fr` | `pt-BR`. 없으면 OS 언어.
     pub language: Option<String>,
     pub theme: Theme,
-    /// 파일 화면 · 플러그인 · AI 가 다뤄도 된다고 사용자가 고른 이 컴퓨터의 폴더.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub folders: Vec<DiskFolder>,
     pub tting: TtingSettings,
     pub workspaces: Vec<WorkspaceConfig>,
     pub plugins: PluginSettings,
@@ -611,13 +608,6 @@ impl Default for TtingSettings {
             cloud_runs: true,
         }
     }
-}
-
-/// 사용자가 공유한 폴더 하나. `path` 는 실제 경로(링크를 푼 것)다.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct DiskFolder {
-    pub path: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

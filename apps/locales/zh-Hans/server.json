@@ -379,12 +379,5 @@
   "error.no_claude_code": "在这台电脑上找不到 Claude Code。请先运行一次，再重新开启。",
   "error.program_not_opened": "无法打开 {name}。请在“设置 → Remote”中重新选择。",
   "error.not_a_program": "这不是程序，因此没有添加。",
-  "error.too_many_programs": "最多可以添加 {max} 个程序。",
-  "error.disk_not_allowed": "应用无权访问此文件夹：{path}",
-  "error.disk_exists": "已存在名为 {name} 的项目。",
-  "error.disk_into_itself": "不能把 {name} 移动或复制到它自己里面。",
-  "error.disk_not_text": "{name} 不是应用可以打开的文本文件。",
-  "error.disk_changed": "{name} 在你打开之后已在磁盘上被修改。请重新打开后再保存。",
-  "error.disk_name": "无法使用此名称：{name}",
-  "error.disk_too_big": "{name} 超过 1 MB，应用无法打开或保存。"
+  "error.too_many_programs": "最多可以添加 {max} 个程序。"
 }

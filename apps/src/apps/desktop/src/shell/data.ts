@@ -23,12 +23,11 @@ export interface Latest<T> {
 export function useLatest<M extends Method>(
   method: M,
   args: ArgsOf<M>,
-  opts: { active?: boolean; scopes?: string[]; skip?: boolean; pollMs?: number; /** 다른 컴퓨터일 때 다시 읽는 간격 */ awayGapMs?: number; /** 앱 밖에서도 바뀌는 자료: 화면이나 창으로 돌아오면 다시 읽는다 */ outside?: boolean; /** 인자가 바뀌면 새 답이 올 때까지 앞 인자의 자료를 보이지 않는다 */ exact?: boolean } = {},
+  opts: { active?: boolean; scopes?: string[]; skip?: boolean; pollMs?: number; /** 다른 컴퓨터일 때 다시 읽는 간격 */ awayGapMs?: number } = {},
 ): Latest<ResultOf<M>> {
-  const { active = true, scopes = [], skip = false, pollMs, awayGapMs = AWAY_GAP_MS, outside = false, exact = false } = opts
+  const { active = true, scopes = [], skip = false, pollMs, awayGapMs = AWAY_GAP_MS } = opts
   const computer = useOnComputer()
   const [data, setData] = React.useState<ResultOf<M>>()
-  const [dataKey, setDataKey] = React.useState<string>()
   const [error, setError] = React.useState<string | null>(null)
   const [loading, setLoading] = React.useState(!skip)
   const [offline, setOffline] = React.useState(false)
@@ -48,7 +47,6 @@ export function useLatest<M extends Method>(
       .then((v) => {
         if (my !== seq.current) return
         setData(v)
-        setDataKey(key)
         setError(null)
         setOffline(false)
         stale.current = false
@@ -94,16 +92,6 @@ export function useLatest<M extends Method>(
     return () => clearInterval(h)
   }, [pollMs, active, load])
 
-  React.useEffect(() => {
-    if (!outside) return
-    if (!active) {
-      stale.current = true
-      return
-    }
-    window.addEventListener('focus', load)
-    return () => window.removeEventListener('focus', load)
-  }, [outside, active, load])
-
   // 첫 실행처럼 서버가 아직 안 떴을 때 실패한 화면은 서버가 뜨면 스스로 다시 부른다
   React.useEffect(() => {
     if (!offline || !active) return
@@ -111,7 +99,7 @@ export function useLatest<M extends Method>(
     return () => clearInterval(h)
   }, [offline, active, load])
 
-  return { data: exact && dataKey !== key ? undefined : data, error, loading, reload: load, set: setData }
+  return { data, error, loading, reload: load, set: setData }
 }
 
 /** 동작 RPC(또는 셸 명령 같은 다른 약속): 실패하면 토스트, 성공 값을 돌려준다 */

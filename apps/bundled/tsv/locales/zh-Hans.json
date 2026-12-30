@@ -1,9 +1,0 @@
-{
-  "name": "TSV 查看器",
-  "description": "以表格形式打开你共享的文件夹中的制表符分隔文件。",
-  "home_desc": "请从“文件”页面打开 .tsv 文件。",
-  "empty_file": "此文件为空。",
-  "loading": "正在加载…",
-  "rows": "{n} 行",
-  "rows_of": "共 {total} 行，显示 {n} 行"
-}

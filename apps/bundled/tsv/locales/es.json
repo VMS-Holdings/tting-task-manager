@@ -1,9 +1,0 @@
-{
-  "name": "Visor de TSV",
-  "description": "Abre como tabla los archivos separados por tabulaciones de las carpetas que compartiste.",
-  "home_desc": "Abre un archivo .tsv desde Archivos.",
-  "empty_file": "Este archivo está vacío.",
-  "loading": "Cargando…",
-  "rows": "Filas: {n}",
-  "rows_of": "Filas: {n} de {total}"
-}

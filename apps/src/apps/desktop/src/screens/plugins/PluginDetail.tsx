@@ -25,13 +25,13 @@ export function PluginDetail({ entry, tab, actions, repo, onSaved }: { entry: En
   const steps = cards(entry.id, about.data?.steps)
   const waiting = about.loading && !about.data
   const openTab = (to: string) => replace({ screen: 'plugins', key: entry.key, tab: to })
-  const tabs = [steps.length ? 'onboarding' : null, 'about', entry.from?.file || p?.bundled ? null : 'changes', p && hasSettings(p) ? 'settings' : null].filter(Boolean)
+  const tabs = [steps.length ? 'onboarding' : null, 'about', entry.from?.file ? null : 'changes', p && hasSettings(p) ? 'settings' : null].filter(Boolean)
   const open = tab && tabs.includes(tab) ? tab : tabs[0]!
   return (
     <ScrollArea className="flex-1">
       <div className="mx-auto flex w-full max-w-page-wide flex-col gap-6 px-screen-x pt-4 pb-16">
         <BackTo label={t('plugins.title')} onClick={() => go({ screen: 'plugins' })} />
-        <Head entry={entry} icon={about.data?.icon ?? p?.app?.icon} actions={actions} />
+        <Head entry={entry} icon={about.data?.icon} actions={actions} />
         {p?.delisted ? <Banner tone="warn">{t(p.delisted === 'security' ? 'plugins.delisted_security' : 'plugins.delisted_note')}</Banner> : null}
         {p ? <UpdateBanner p={p} actions={actions} onChanges={open === 'changes' || p.broken ? undefined : () => openTab('changes')} /> : null}
         {p?.error ? <ErrorLine>{p.error}</ErrorLine> : null}
@@ -84,7 +84,7 @@ function Head({ entry, icon, actions }: { entry: Entry; icon: string | undefined
       <div className="flex shrink-0 items-center gap-2">
         {p ? (
           <>
-            {!p.dev && !p.bundled ? (
+            {!p.dev ? (
               <Button variant="ghost" disabled={busy} onClick={() => setConfirmRemove(true)}>
                 {t('plugins.remove')}
               </Button>
@@ -151,14 +151,10 @@ function About({ entry, about: a, steps = [], repo }: { entry: Entry; about: Plu
           rows={[
             ...(entry.from ? [] : [{ k: t('plugins.info.publisher'), v: p?.publisher ?? entry.catalog?.publisher ?? '—' }]),
             { k: t('plugins.info.version'), v: p?.version ?? entry.catalog?.latest ?? '—' },
-            ...(p?.bundled
-              ? []
-              : [
-                  { k: t('plugins.size'), v: entry.catalog?.size ? formatBytes(entry.catalog.size) : '—' },
-                  { k: t('plugins.info.platforms'), v: (p?.platforms ?? entry.catalog?.platforms ?? []).join(' · ') || '—' },
-                ]),
+            { k: t('plugins.size'), v: entry.catalog?.size ? formatBytes(entry.catalog.size) : '—' },
+            { k: t('plugins.info.platforms'), v: (p?.platforms ?? entry.catalog?.platforms ?? []).join(' · ') || '—' },
             { k: t('plugins.info.permissions'), v: p ? <PermissionList permissions={p.permissions} requires={p.requires} /> : t('plugins.info.permissions_later') },
-            ...(p?.bundled ? [] : [entry.from?.file ? { k: t('plugins.info.file'), v: entry.from.file } : { k: t('plugins.info.repository'), v: entry.from?.repo ?? repo ?? '—' }]),
+            entry.from?.file ? { k: t('plugins.info.file'), v: entry.from.file } : { k: t('plugins.info.repository'), v: entry.from?.repo ?? repo ?? '—' },
           ]}
         />
       </StoreSection>

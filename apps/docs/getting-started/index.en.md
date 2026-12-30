@@ -19,7 +19,7 @@ order: 4
 | Where | Menus |
 | --- | --- |
 | Top | Today |
-| Explorer | Task, Free chats, Note, [Files](../files/index.md), Mail, People, Automations and Graph. My computers too, if you connected [another computer](../computers/index.md) |
+| Explorer | Task, Free chats, Note, Mail, People, Automations and Graph. My computers too, if you connected [another computer](../computers/index.md) |
 | Extensions | Plugins, and the menus of the plugins you turned on |
 | Below | Workspace (when you have two or more), Help and Settings |
 | Bottom | [AI assistant](../assistant/index.md) and my profile |

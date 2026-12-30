@@ -1,9 +1,0 @@
-{
-  "name": "TSV 뷰어",
-  "description": "공유한 폴더에 있는 탭으로 나뉜 파일을 표로 열어요.",
-  "home_desc": "「파일」 화면에서 .tsv 파일을 여세요.",
-  "empty_file": "빈 파일이에요.",
-  "loading": "불러오는 중이에요…",
-  "rows": "{n}행",
-  "rows_of": "{total}행 중 {n}행"
-}
