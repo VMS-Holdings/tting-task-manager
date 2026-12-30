@@ -645,7 +645,7 @@ async fn run_pr(c: Arc<Ctx>, a: Value, tc: ToolCtx) -> AppResult<ToolOutput> {
             }
         }
         Handed::Ask(ask) => {
-            crate::workspace::cleanup_if_clean(&c, &run);
+            crate::workspace::cleanup(&c, &run);
             out.result["pull_request"] = json!("user");
             out.summary = format!(
                 "No GitHub account on this computer can open a pull request in {}, so the user got a button to open it with your title and body. {}",
@@ -683,7 +683,7 @@ async fn run_done(c: Arc<Ctx>, a: Value, tc: ToolCtx) -> AppResult<ToolOutput> {
     } else {
         svc.settle(&run.id).await?
     };
-    crate::workspace::cleanup_if_clean(&c, &run);
+    crate::workspace::cleanup(&c, &run);
     Ok(done_output(&run))
 }
 

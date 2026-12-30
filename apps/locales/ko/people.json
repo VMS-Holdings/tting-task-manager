@@ -13,7 +13,7 @@
   "weekly_desc": "최근 7일 기록",
   "weekly_empty": "최근 7일 기록이 없어요",
   "empty": "아직 사람이 없어요",
-  "empty_hint": "Slack · GitHub · Linear 같은 도구를 연결하면 함께 일하는 사람이 여기에 모여요.",
+  "empty_hint": "서비스를 연결하면 내가 나와요. 함께 일하는 사람은 설정 → 고급의 설정 파일에서 people 에 적으면 나와요.",
   "open_connections": "연결 열기",
   "group": "그룹",
   "group_none": "그룹 없음",

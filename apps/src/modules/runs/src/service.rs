@@ -351,7 +351,7 @@ impl RunService {
             ..run.clone()
         };
         let Some(run) = model::begin(&pool, &run.id, session, patch).await? else {
-            crate::workspace::cleanup_if_clean(&self.ctx, &worktree);
+            crate::workspace::cleanup(&self.ctx, &worktree);
             return Ok(());
         };
         let sid = run.session_id.clone().unwrap_or_default();
@@ -771,7 +771,7 @@ impl RunService {
         let seen = json!({"seen_at": chrono::Utc::now().to_rfc3339()});
         model::patch(pool, &run.id, &seen).await?;
         let r = self.settle(&run.id).await?;
-        crate::workspace::cleanup_if_clean(&self.ctx, &r);
+        crate::workspace::cleanup(&self.ctx, &r);
         Ok(r)
     }
 
@@ -833,7 +833,7 @@ impl RunService {
         for s in &sessions {
             self.driver().stop(s);
         }
-        crate::workspace::cleanup_if_clean(&self.ctx, &run);
+        crate::workspace::cleanup(&self.ctx, &run);
         // 끝난 지 오래된 Run 은 할 일의 지금 상태와 상관없다
         if run.is_live() || asked {
             match self.beside(&run).await? {
@@ -907,7 +907,7 @@ impl RunService {
                     .read(move |c| model::deleted_in(c, &id))
                     .await;
                 match gone {
-                    Ok((run, _)) => crate::workspace::cleanup_if_clean(&self.ctx, &run),
+                    Ok((run, _)) => crate::workspace::cleanup(&self.ctx, &run),
                     Err(AppError::NotFound(_)) => {}
                     Err(e) => return Err(e),
                 }

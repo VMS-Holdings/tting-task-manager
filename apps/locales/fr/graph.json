@@ -20,7 +20,7 @@
   "results": "Résultats",
   "no_results": "Aucun concept correspondant",
   "empty": "Aucun concept pour l’instant",
-  "empty_hint": "L’IA extrait des connaissances des discussions et de ce qui a été collecté, puis les liste dans Aujourd’hui, sous « Connaissances à vérifier ». Celles que vous y marquez comme correctes s’accumulent ici sous forme de concepts.",
+  "empty_hint": "L’IA extrait des connaissances des discussions et des nouvelles du travail et les enregistre ; elles s’accumulent ici sous forme de concepts. Elle ne vous interroge, dans Aujourd’hui, sous « Connaissances à vérifier », que si une information contredit ce qui est enregistré et qu’elle ne peut pas trancher.",
   "refresh": "Actualiser les relations",
   "refreshed": "Relations actualisées",
   "semantic_lines": "Liens sémantiques",

@@ -113,7 +113,7 @@
   "discard": "破棄",
   "discarded": "結果を破棄しました",
   "discard_title": "結果を破棄しますか?",
-  "discard_body": "Run は中断になり、下書きは送られません。",
+  "discard_body": "Run は中断になり、下書きは送られません。コミットしていない変更がある作業フォルダーは残します。",
   "delete_run": "Run を削除",
   "delete_run_title": "この Run を削除しますか？",
   "delete_run_body": "タスクとそのチャット、ほかの Run は残ります。コミットしていない変更がある作業フォルダーも残します。",

@@ -1415,7 +1415,9 @@
       "server.error.plugin_file_missing",
       "server.error.plugin_file_kind",
       "server.error.plugin_files_too_large",
-      "server.error.plugin_files_unreadable"
+      "server.error.plugin_files_unreadable",
+      "people.empty_hint",
+      "chat.discard_body"
     ],
     "zh-Hans": [
       "server.error.skillhub_exists",
@@ -2829,7 +2831,9 @@
       "server.error.plugin_file_missing",
       "server.error.plugin_file_kind",
       "server.error.plugin_files_too_large",
-      "server.error.plugin_files_unreadable"
+      "server.error.plugin_files_unreadable",
+      "people.empty_hint",
+      "chat.discard_body"
     ],
     "es": [
       "server.error.skillhub_exists",
@@ -4234,7 +4238,9 @@
       "server.error.plugin_file_missing",
       "server.error.plugin_file_kind",
       "server.error.plugin_files_too_large",
-      "server.error.plugin_files_unreadable"
+      "server.error.plugin_files_unreadable",
+      "people.empty_hint",
+      "chat.discard_body"
     ],
     "fr": [
       "server.error.skillhub_exists",
@@ -5640,7 +5646,9 @@
       "server.error.plugin_file_missing",
       "server.error.plugin_file_kind",
       "server.error.plugin_files_too_large",
-      "server.error.plugin_files_unreadable"
+      "server.error.plugin_files_unreadable",
+      "people.empty_hint",
+      "chat.discard_body"
     ],
     "pt-BR": [
       "server.error.skillhub_exists",
@@ -7046,7 +7054,9 @@
       "server.error.plugin_file_missing",
       "server.error.plugin_file_kind",
       "server.error.plugin_files_too_large",
-      "server.error.plugin_files_unreadable"
+      "server.error.plugin_files_unreadable",
+      "people.empty_hint",
+      "chat.discard_body"
     ]
   }
 }

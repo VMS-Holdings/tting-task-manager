@@ -113,7 +113,7 @@
   "discard": "丢弃",
   "discarded": "已丢弃结果",
   "discard_title": "丢弃结果？",
-  "discard_body": "Run 将变为已停止，草稿不会被发送。",
+  "discard_body": "Run 将变为已停止，草稿不会被发送。有未提交更改的工作文件夹会保留。",
   "delete_run": "删除 Run",
   "delete_run_title": "删除这个 Run？",
   "delete_run_body": "任务及其对话、其他 Run 都会保留。有未提交更改的工作文件夹也会保留。",

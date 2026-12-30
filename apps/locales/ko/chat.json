@@ -113,7 +113,7 @@
   "discard": "버리기",
   "discarded": "결과를 버렸어요",
   "discard_title": "결과를 버릴까요?",
-  "discard_body": "Run 은 중단으로 바뀌고 초안은 보내지 않아요.",
+  "discard_body": "Run 은 중단으로 바뀌고 초안은 보내지 않아요. 커밋하지 않은 변경이 있는 작업 폴더는 남겨 둬요.",
   "delete_run": "Run 삭제",
   "delete_run_title": "이 Run 을 삭제할까요?",
   "delete_run_body": "할 일과 그 대화, 다른 Run 은 남아요. 커밋하지 않은 변경이 있는 작업 폴더도 남겨 둬요.",
