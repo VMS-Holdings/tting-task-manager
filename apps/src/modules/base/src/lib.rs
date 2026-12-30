@@ -2,6 +2,7 @@
 
 pub mod chat_models;
 mod error;
+pub mod github;
 pub mod hash;
 pub mod ids;
 pub mod layout;

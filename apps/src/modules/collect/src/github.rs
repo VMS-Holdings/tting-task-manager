@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
 use regex::Regex;
 use serde_json::{Value, json};
-use tting_task_manager_base::AppResult;
+use tting_task_manager_base::{AppResult, github::github_repo};
 use tting_task_manager_db::Store;
 use tting_task_manager_store::items::{self, Item, NewItem};
 use tting_task_manager_store::ops;
@@ -54,19 +54,6 @@ async fn search(env: &CollectEnv, token: &str, path: &str, q: &str) -> AppResult
         query(&[("q", q), ("per_page", "100")])
     );
     env.http.request("GET", &url, &headers(token), None).await
-}
-
-pub fn github_repo(url: &str) -> Option<String> {
-    let u = url.trim().trim_end_matches('/').trim_end_matches(".git");
-    let rest = u
-        .strip_prefix("https://github.com/")
-        .or_else(|| u.strip_prefix("http://github.com/"))
-        .or_else(|| u.strip_prefix("git@github.com:"))
-        .or_else(|| u.strip_prefix("ssh://git@github.com/"))?;
-    let mut parts = rest.split('/');
-    let (owner, name) = (parts.next()?, parts.next()?);
-    (parts.next().is_none() && !owner.is_empty() && !name.is_empty())
-        .then(|| format!("{owner}/{name}"))
 }
 
 /// 설정에 등록된 project 저장소 (중복 없이).

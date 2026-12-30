@@ -55,6 +55,9 @@ pub struct Run {
     /// 결과를 낸 뒤 이어서 말했을 때 돌아갈 자리. 화면에는 내지 않는다
     #[serde(skip)]
     pub before_reply: Option<Value>,
+    /// 열 수 있는 계정이 없어 사용자가 열어 줄 PR. PR 이 붙으면 지운다
+    #[serde(default)]
+    pub pr_ask: Option<crate::github::PrAsk>,
     /// 이 Run 이 낸 PR 모두 (낸 순서). `pr_url` 은 그 가운데 마지막이다
     #[serde(default)]
     pub prs: Vec<crate::prs::RunPr>,
@@ -62,7 +65,7 @@ pub struct Run {
 
 pub const COLS: &str = "id, task_id, session_id, state, origin, start_after, schedule_id, waiting_for, prev_status, note, name, model, role, kind,
   estimate_minutes, plan, project, branch, worktree, ticket_ref, ticket_url, pr_url, draft_title, draft_body, preview, summary, questions,
-  nudges, resumes, pending_result, merged_from, last_error, started_at, updated_at, finished_at, seen_at, before_reply,
+  nudges, resumes, pending_result, merged_from, last_error, started_at, updated_at, finished_at, seen_at, before_reply, pr_ask,
   (SELECT json_group_array(json_object('url', url, 'state', state))
      FROM (SELECT url, state FROM run_prs WHERE run_id = runs.id ORDER BY created_at, rowid)) AS prs";
 
@@ -106,6 +109,7 @@ impl Run {
             finished_at: r.time_opt("finished_at")?,
             seen_at: r.time_opt("seen_at")?,
             before_reply: r.json_opt("before_reply")?,
+            pr_ask: r.json_opt("pr_ask")?,
             prs: r.json("prs")?,
         })
     }
@@ -415,7 +419,7 @@ pub fn set_note_in(tx: &Transaction<'_>, id: &str, note: &str) -> AppResult<Run>
     Ok(run)
 }
 
-const PATCHABLE: [&str; 24] = [
+const PATCHABLE: [&str; 25] = [
     "session_id",
     "model",
     "kind",
@@ -440,13 +444,14 @@ const PATCHABLE: [&str; 24] = [
     "seen_at",
     "start_after",
     "before_reply",
+    "pr_ask",
 ];
 
 fn patch_value(k: &str, v: &Value) -> AppResult<SqlValue> {
     Ok(match (k, v) {
         ("questions", v) => SqlValue::Text(v.to_string()),
         (_, Value::Null) => SqlValue::Null,
-        ("before_reply", v) => SqlValue::Text(v.to_string()),
+        ("before_reply" | "pr_ask", v) => SqlValue::Text(v.to_string()),
         ("estimate_minutes" | "nudges" | "resumes", v) => {
             v.as_i64().map_or(SqlValue::Null, SqlValue::Integer)
         }

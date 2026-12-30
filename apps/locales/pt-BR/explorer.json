@@ -92,5 +92,7 @@
   "place": "Trabalha em",
   "place_none": "Sem projeto",
   "place_new_branch": "novo branch a partir de {branch}",
-  "place_branch": "branch {branch}"
+  "place_branch": "branch {branch}",
+  "pr_closed": "Sem conta para abrir PRs",
+  "pr_closed_hint": "Nenhuma conta do GitHub neste computador pode abrir um pull request em {repo}. Se você passar o trabalho agora, o Run envia o branch e você abre o PR com um botão. Conecte uma conta com permissão de escrita e o app abre para você."
 }

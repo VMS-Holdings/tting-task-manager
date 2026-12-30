@@ -31,8 +31,9 @@ import { ChatPane } from './ChatPane'
 import { closeCard, stoppedCard, useCardClosed } from './closed-cards'
 import { DeleteRunDialog } from './DeleteRun'
 import { PaneName, type PaneSwap } from './PaneName'
+import { AddPrLater, PrAskCard } from './PrAskCard'
 import { PrBadge } from './PrBadge'
-import { runPrs } from './prs'
+import { lacksPr, runPrs } from './prs'
 import { canRestart, canRestartSession, runLive, runNames, runStateLabel, runTone, stopError, waitingKind } from './runs'
 import { RoomComposer } from './RoomComposer'
 import { TokenMeter } from './TokenMeter'
@@ -287,6 +288,7 @@ export function RunBench({
                   </span>
                 ),
               })),
+              ...(lacksPr(run) ? [{ k: 'PR', v: <AddPrLater run={run.id} /> }] : []),
               { k: t('chat.updated'), v: ago(run.updated_at) },
               ...(view.session && hasTokens(view.session) ? [{ k: t('chat.tokens'), v: <TokenMeter session={view.session} name={name} detailed /> }] : []),
             ]}
@@ -309,7 +311,7 @@ export function RunBench({
             session={run.session_id}
             view={view}
             live={runLive(run.state)}
-            after={hasResult(run) && !past && !view.loading ? <RunResult run={run} report={report} onReplied={() => { reload(); view.reload() }}><RunKnowledge run={run.id} active={active} /></RunResult> : undefined}
+            after={hasResult(run) && !past && !view.loading ? <RunResult run={run} report={report} onReplied={() => { reload(); view.reload() }}>{run.pr_ask ? <PrAskCard run={run} ask={run.pr_ask} /> : null}<RunKnowledge run={run.id} active={active} /></RunResult> : undefined}
             docked
             outputs={made}
             renderOutput={(p) => ('past' in p ? <PastResult run={run} report={report} /> : <OutputCard preview={p} icon={kindIcon(p.kind)} onOpen={() => (setFile(p.id), setMode('preview'))} drag={outputDrag?.(p)} />)}

@@ -92,5 +92,7 @@
   "place": "作業場所",
   "place_none": "プロジェクトなし",
   "place_new_branch": "{branch} から新しいブランチ",
-  "place_branch": "ブランチ {branch}"
+  "place_branch": "ブランチ {branch}",
+  "pr_closed": "PR を開けるアカウントなし",
+  "pr_closed_hint": "このコンピューターの GitHub アカウントでは {repo} に PR を開けません。このまま任せると、Run はブランチのプッシュまで行い、PR はボタンから自分で開くことになります。書き込み権限のあるアカウントを接続すると、アプリが代わりに開きます。"
 }
