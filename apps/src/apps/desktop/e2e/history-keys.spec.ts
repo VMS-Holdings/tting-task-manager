@@ -1,4 +1,4 @@
-// ⌘[ · ⌘] (Windows · Linux 는 Ctrl): 초점이 다른 문서(플러그인 · HTML 결과물) 안에 있어도 화면 기록을 오간다
+// 초점이 다른 문서(플러그인 · HTML 결과물) 안에 있어도 ⌘[ · ⌘] (Windows · Linux 는 Ctrl)로 화면 기록을 오가고, Ctrl 두 번으로 AI 비서를 부른다
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -19,14 +19,36 @@ async function walk(page: Page, from: RegExp, to: RegExp, inside: () => Promise<
   }
 }
 
-test('from inside a plugin', async ({ page }) => {
+const assistant = (page: Page) => page.getByTestId('assistant')
+
+/** 칸 안을 누른 뒤 Ctrl 두 번. 다른 키가 끼면 나오지 않는다. 러너가 느리면 두 누름 사이가 벌어져 나올 때까지 다시 누른다 */
+async function summon(page: Page, inside: () => Promise<void>) {
+  await inside()
+  for (const between of ['a', 'Shift']) {
+    await page.keyboard.press('Control')
+    await page.keyboard.press(between)
+    await page.keyboard.press('Control')
+    await page.waitForTimeout(500)
+    await expect(assistant(page)).toHaveCount(0)
+  }
+  await expect(async () => {
+    await page.keyboard.press('Control')
+    await page.keyboard.press('Control')
+    await expect(assistant(page)).toBeVisible({ timeout: 1500 })
+  }).toPass({ timeout: 40_000 })
+  await expect(assistant(page).locator('[data-rich-input]')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(assistant(page)).toHaveCount(0)
+}
+
+async function openPlugin(page: Page) {
   await page.route('http://tting-task-manager-plugin.shop.localhost/**', (r) =>
     r.fulfill({ contentType: 'text/html', body: `<!doctype html><script>${KEYS}</script><p>shop</p><input aria-label="Search">` }),
   )
   await page.addInitScript(() => {
     if (window !== window.top) return
     const info = { id: 'shop', name: 'Shop', entry: 'index.html', version: '0.1.0', dev: false, lang: 'en', dir: 'ltr', locale_messages: {}, header: 'own' }
-    const settings = { platform: 'windows-x64', telemetry: { usage: false }, assistant: { call: false } }
+    const settings = { platform: 'windows-x64', telemetry: { usage: false }, assistant: { call: { enabled: true }, voice: { enabled: false } } }
     const answer: Record<string, unknown> = { 'plugins.frame': info, 'settings.get': settings }
     const invoke = async (cmd: string, a: { method: string }) => {
       if (cmd === 'watchdog_state') return 'healthy'
@@ -38,7 +60,11 @@ test('from inside a plugin', async ({ page }) => {
   })
   await page.goto(`${APP}#/help`)
   await visit(page, '#/plugin?key=shop')
-  const inside = page.frameLocator('iframe[data-plugin-frame="shop"]')
+  return page.frameLocator('iframe[data-plugin-frame="shop"]')
+}
+
+test('from inside a plugin', async ({ page }) => {
+  const inside = await openPlugin(page)
   await walk(page, /#\/help$/, /#\/plugin\?key=shop$/, () => inside.getByText('shop').click())
   const box = inside.getByRole('textbox', { name: 'Search' })
   await box.click()
@@ -47,6 +73,11 @@ test('from inside a plugin', async ({ page }) => {
   await expect(page).toHaveURL(/#\/plugin\?key=shop$/)
   await page.keyboard.press('Meta+[')
   await expect(page).toHaveURL(/#\/help$/)
+})
+
+test('Ctrl twice calls the assistant from inside a plugin', async ({ page }) => {
+  const inside = await openPlugin(page)
+  await summon(page, () => inside.getByText('shop').click())
 })
 
 async function openHtml(page: Page) {
@@ -66,10 +97,12 @@ test('from inside an HTML file, with its scripts off and on', async ({ page }) =
   const off = files.frameLocator('[data-testid="file-page"]').locator('#n')
   await expect(off).toHaveText('39.63 M rows')
   await walk(page, HELP, CHAT, () => off.click())
+  await summon(page, () => off.click())
   await files.getByRole('button', { name: 'Turn on scripts' }).click()
   const on = files.frameLocator('[data-testid="file-live"]').locator('#n')
   await expect(on).toHaveText('39.63 M rows, 3.8% less')
   await walk(page, HELP, CHAT, () => on.click())
+  await summon(page, () => on.click())
 })
 
 test('from inside an HTML file under the policy of the app window', async ({ page }) => {
