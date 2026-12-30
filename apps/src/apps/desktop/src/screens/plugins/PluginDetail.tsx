@@ -6,8 +6,9 @@ import type { AboutCard, PluginAbout } from '../../api-types'
 import { tKey, useT } from '../../i18n'
 import { BackTo, Flow, Gallery, GoodCards, HowSteps, type PictureCard, StoreSection } from '../../parts/store'
 import { go, replace } from '../../shell/nav'
+import { formatBytes } from '../skills/format'
 import { PermissionList, type usePluginActions } from './actions'
-import type { Entry } from './model'
+import { type Entry, placeOf } from './model'
 import { hasSettings, PluginSettings } from './PluginSettings'
 import { PluginChanges, UpdateBanner } from './PluginUpdate'
 import { InstallButton, McpCommands, PluginIcon, usePluginAbout } from './PluginsScreen'
@@ -16,7 +17,6 @@ type Actions = ReturnType<typeof usePluginActions>
 
 const cards = (id: string, items: AboutCard[] | undefined): PictureCard[] => (items ?? []).map(({ image, title, body }) => ({ picture: { plugin: id, name: image }, title, body }))
 
-const megabytes = (n: number | null | undefined) => (n ? `${(n / 1e6).toFixed(1)} MB` : null)
 
 export function PluginDetail({ entry, tab, actions, repo, onSaved }: { entry: Entry; tab?: string; actions: Actions; repo?: string; onSaved: () => void }) {
   const t = useT()
@@ -24,8 +24,8 @@ export function PluginDetail({ entry, tab, actions, repo, onSaved }: { entry: En
   const about = usePluginAbout(entry)
   const steps = cards(entry.id, about.data?.steps)
   const waiting = about.loading && !about.data
-  const openTab = (to: string) => replace({ screen: 'plugins', key: entry.id, tab: to })
-  const tabs = [steps.length ? 'onboarding' : null, 'about', 'changes', p && hasSettings(p) ? 'settings' : null].filter(Boolean)
+  const openTab = (to: string) => replace({ screen: 'plugins', key: entry.key, tab: to })
+  const tabs = [steps.length ? 'onboarding' : null, 'about', entry.from?.file ? null : 'changes', p && hasSettings(p) ? 'settings' : null].filter(Boolean)
   const open = tab && tabs.includes(tab) ? tab : tabs[0]!
   return (
     <ScrollArea className="flex-1">
@@ -42,7 +42,7 @@ export function PluginDetail({ entry, tab, actions, repo, onSaved }: { entry: En
             <TabsList>
               {steps.length ? <TabsTrigger value="onboarding">{t('plugins.onboarding')}</TabsTrigger> : null}
               <TabsTrigger value="about">{t('plugins.about')}</TabsTrigger>
-              <TabsTrigger value="changes">{t('plugins.changes')}</TabsTrigger>
+              {tabs.includes('changes') ? <TabsTrigger value="changes">{t('plugins.changes')}</TabsTrigger> : null}
               {tabs.includes('settings') ? <TabsTrigger value="settings">{t('plugins.settings')}</TabsTrigger> : null}
             </TabsList>
             <TabsContent value="onboarding" className="pt-6" data-testid="plugin-onboarding">
@@ -71,8 +71,8 @@ function Head({ entry, icon, actions }: { entry: Entry; icon: string | undefined
   const p = entry.installed
   const [confirmRemove, setConfirmRemove] = React.useState(false)
   const latest = entry.catalog?.latest
-  const busy = actions.busy === entry.id
-  const facts = [p?.publisher ?? entry.catalog?.publisher, tKey(`plugins.category.${entry.category}`), p?.version ?? latest, p ? null : megabytes(entry.catalog?.size)].filter(Boolean)
+  const busy = actions.busy === entry.key
+  const facts = [placeOf(entry.from) ?? p?.publisher ?? entry.catalog?.publisher, tKey(`plugins.category.${entry.category}`), p?.version ?? latest, p || !entry.catalog?.size ? null : formatBytes(entry.catalog.size)].filter(Boolean)
   return (
     <div className="flex flex-wrap items-center gap-4">
       <PluginIcon name={icon} large />
@@ -149,12 +149,12 @@ function About({ entry, about: a, steps = [], repo }: { entry: Entry; about: Plu
       <StoreSection title={t('plugins.section_info')}>
         <KeyValue
           rows={[
-            { k: t('plugins.info.publisher'), v: p?.publisher ?? entry.catalog?.publisher ?? '—' },
+            ...(entry.from ? [] : [{ k: t('plugins.info.publisher'), v: p?.publisher ?? entry.catalog?.publisher ?? '—' }]),
             { k: t('plugins.info.version'), v: p?.version ?? entry.catalog?.latest ?? '—' },
-            { k: t('plugins.size'), v: megabytes(entry.catalog?.size) ?? '—' },
+            { k: t('plugins.size'), v: entry.catalog?.size ? formatBytes(entry.catalog.size) : '—' },
             { k: t('plugins.info.platforms'), v: (p?.platforms ?? entry.catalog?.platforms ?? []).join(' · ') || '—' },
             { k: t('plugins.info.permissions'), v: p ? <PermissionList permissions={p.permissions} requires={p.requires} /> : t('plugins.info.permissions_later') },
-            { k: t('plugins.info.repository'), v: repo ?? '—' },
+            entry.from?.file ? { k: t('plugins.info.file'), v: entry.from.file } : { k: t('plugins.info.repository'), v: entry.from?.repo ?? repo ?? '—' },
           ]}
         />
       </StoreSection>

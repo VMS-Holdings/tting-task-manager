@@ -8,6 +8,14 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 pub const MANIFEST_VERSIONS: [u64; 1] = [1];
+/// 플러그인 설정은 `config.yml` 의 `plugins.<id>` 에 있어서, 앱이 그 자리에 쓰는 이름은 id 가 될 수 없다.
+const RESERVED: [&str; 5] = [
+    "repo",
+    "channel",
+    "auto_update",
+    "sources",
+    "github_token_secret_ref",
+];
 const SETTING_TYPES: [&str; 8] = [
     "select", "toggle", "text", "time", "number", "vault", "model", "secret",
 ];
@@ -276,6 +284,9 @@ fn validate(v: &Value) -> Result<Manifest, String> {
     let id = s("id").ok_or("id is missing")?;
     if !ID.is_match(&id) {
         return Err(format!("bad id: {id}"));
+    }
+    if RESERVED.contains(&id.as_str()) {
+        return Err(format!("{id} is a name the app uses"));
     }
     let version = s("version").ok_or("version is missing")?;
     if !VERSION.is_match(&version) {
@@ -648,6 +659,7 @@ mod tests {
         };
         assert!(bad(&|v| v["manifestVersion"] = json!(2)));
         assert!(bad(&|v| v["id"] = json!("Bad-Id")));
+        assert!(bad(&|v| v["id"] = json!("sources")));
         assert!(bad(&|v| v["version"] = json!("1.0")));
         assert!(bad(&|v| v["server"]["bin"] = json!("../evil")));
         assert!(bad(&|v| v["server"]["bin"] = json!("/abs/bin")));

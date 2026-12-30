@@ -114,6 +114,8 @@
   "group.connect": "연결",
   "menu.connections": "연결",
   "menu_desc.connections": "브라우저에서 로그인해 서비스를 연결합니다. 메일은 비밀번호로 연결합니다. 로그인 정보는 이 컴퓨터에만 암호화해 둡니다.",
+  "menu.plugins": "플러그인",
+  "menu_desc.plugins": "GitHub 저장소를 등록하거나 파일을 골라 플러그인을 설치합니다.",
   "connections.services": "서비스",
   "connections.services_hint": "서비스마다 계정을 여러 개 연결할 수 있습니다.",
   "connections.connect": "연결",

@@ -188,7 +188,6 @@ export function fromTarget(t: unknown): Route | null {
 
 /** 설정에서 뺀 메뉴가 옮겨 간 곳 (옛 주소 `#/settings?tab=<id>` · 옛 알림) */
 const MOVED_SETTINGS: Record<string, Route> = {
-  plugins: { screen: 'plugins' },
   marketplace: { screen: 'market' },
   batch: { screen: 'trigger', tab: 'scheduler' },
   agents: { screen: 'settings', tab: 'models' },

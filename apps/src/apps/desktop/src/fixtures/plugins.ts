@@ -1,9 +1,9 @@
 // 고정 자료: 플러그인 (레지스트리 registry-v5 모양 · hello 설치됨 · daily_article 미설치)
-import type { PluginAbout, PluginCatalog, PluginChange, PluginGrantState, PluginItem, PluginPermissions, PluginView } from '../api-types'
+import type { PluginAbout, PluginCatalog, PluginCatalogItem, PluginChange, PluginFrom, PluginGrantState, PluginInstallResult, PluginItem, PluginPermissions, PluginSource, PluginView } from '../api-types'
 import { getLang, t, type MsgKey } from '../i18n'
 import { ACTION_SCOPES, openMethods } from '../screens/plugins/model'
 import WINDOW_MANIFEST from '../../../../plugins/window/plugin.json'
-import { PLUGIN_UPDATE, PLUGIN_VIEWS } from './data'
+import { PLUGIN_SOURCES, PLUGIN_UPDATE, PLUGIN_VIEWS } from './data'
 import { SETTINGS } from './system'
 import { FixtureError, type Handlers } from './types'
 import { changed } from './changed'
@@ -159,6 +159,35 @@ const CATALOG: PluginCatalog = {
   registry: { repo: 'VMS-Holdings/tting-task-manager-plugin', serial: 5, generated_at: '2026-12-13T18:38:27Z', fetched_at: '2026-12-14T00:00:00Z', platform: 'macos-arm64', stale: null },
 }
 
+/** 등록할 수 있는 저장소. 비공개이고, 하나는 묶음을 아직 올리지 않았다. 다른 주소는 볼 수 없다고 답한다 */
+const TEAM = 'acme/team-plugins'
+const consentOf = (id: string) => `consent-${id}`
+const teamPlugin = (id: string, name: string, description: string, latest: string | null): PluginCatalogItem => ({
+  id,
+  from: { repo: TEAM },
+  name,
+  description,
+  category: 'productivity',
+  publisher: null,
+  channel: 'stable',
+  latest,
+  size: latest ? 48211 : null,
+  available: !!latest,
+  unavailable: latest ? null : 'no_build',
+  platforms: latest ? PLATFORMS : [],
+  installed: null,
+})
+const TEAM_ITEMS = [teamPlugin('standup', 'Standup', 'Collects what each person did yesterday into one note.', '1.2.0'), teamPlugin('release_desk', 'Release Desk', 'Shows what is waiting to be released.', null)]
+const TEAM_SOURCE: PluginSource = { repo: TEAM, branch: null, private: true, read_at: '2026-12-30T01:00:00Z', problems: [], error: null }
+const sources: PluginSource[] = PLUGIN_SOURCES ? [TEAM_SOURCE] : []
+
+const install = (id: string, name: string, description: string, version: string, from: PluginFrom | null, permissions: PluginPermissions, consent: string | undefined): PluginInstallResult => {
+  if (consent !== consentOf(id)) return { status: 'consent_required', id, version, name, from, kept_data: false, permissions, requires: { plugins: [], mcp: [] }, consent: consentOf(id) }
+  installed.set(id, { ...daily(version), id, from, name, description, publisher: from ? null : 'tting official', menu: { section: 'tools', label: name }, permissions })
+  changed('plugins')
+  return { status: 'installed', id, version }
+}
+
 /** 소개 그림 자리: 이름과 밝기를 적은 그림 */
 export const samplePicture = (label: string, hue: number): string =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600"><rect width="960" height="600" fill="hsl(${hue} 45% 62%)"/><text x="480" y="320" font-family="sans-serif" font-size="56" fill="white" text-anchor="middle">${label}</text></svg>`)}`
@@ -196,25 +225,45 @@ const ABOUT: Record<string, PluginAbout> = {
   },
 }
 
-const consentOf = (id: string) => `consent-${id}`
-
 export default {
   'plugins.list': () => ({ items: [...installed.values()].map((p) => ({ ...p, update_plan: planOf(p) })), dev: false }),
   'plugins.catalog': () => ({
     ...CATALOG,
-    items: CATALOG.items.map((i) => ({ ...i, installed: installed.get(i.id)?.version ?? null })),
+    items: [...CATALOG.items, ...(sources.length ? TEAM_ITEMS : [])].map((i) => ({ ...i, installed: installed.get(i.id)?.version ?? null })),
+    sources: [...sources],
   }),
+  'plugins.add_source': async ({ address }) => {
+    await new Promise((r) => setTimeout(r, 300))
+    const repo = address.trim().replace(/^https:\/\/github\.com\//, '')
+    if (!/^[\w-]+\/[\w.-]+$/.test(repo)) throw new FixtureError('invalid', 'not a GitHub repository address', 'server.error.plugin_source_address')
+    if (repo !== TEAM) throw new FixtureError('not_found', `${repo}: 404 Not Found`, 'server.error.plugin_source_no_access', { repo })
+    if (sources.length) throw new FixtureError('conflict', `${repo} is already a plugin source`, 'server.error.plugin_source_exists', { repo })
+    sources.push(TEAM_SOURCE)
+    changed('plugins')
+    return { repo }
+  },
+  'plugins.remove_source': () => {
+    sources.length = 0
+    changed('plugins')
+    return { ok: true }
+  },
+  // 이름에 pack 이 들면 플러그인이 둘 든 파일이다
+  'plugins.install_file': ({ path, id, consent }) => {
+    const file = path.split('/').pop() || path
+    const items = [
+      { id: 'counter', version: '0.3.0', name: 'Counter', description: 'Counts what you count.', installed: null },
+      { id: 'timer', version: '0.1.0', name: 'Timer', description: 'Rings when it is time.', installed: null },
+    ]
+    if (!id && file.includes('pack')) return { status: 'choose', items }
+    const p = items.find((i) => i.id === id) ?? items[0]!
+    return install(p.id, p.name, p.description, p.version, { file }, NONE, consent)
+  },
   'plugins.about': ({ id }) => ABOUT[id] ?? null,
   'plugins.about_image': ({ id, name }) => ({ url: samplePicture(`${id} · ${name}`, name.endsWith('dark') ? 260 : 20) }),
-  'plugins.install': ({ id, consent }) => {
-    const c = CATALOG.items.find((i) => i.id === id)
+  'plugins.install': ({ id, repo, consent }) => {
+    const c = (repo ? TEAM_ITEMS : CATALOG.items).find((i) => i.id === id)
     if (!c) throw new FixtureError('not_found', `plugin ${id} is not in the registry`)
-    const permissions = id === 'daily_article' ? DAILY : NONE
-    if (consent !== consentOf(id))
-      return { status: 'consent_required', id, version: c.latest ?? '', name: c.name, permissions, requires: { plugins: [], mcp: [] }, consent: consentOf(id) }
-    installed.set(id, { ...daily(c.latest), id, name: c.name, description: c.description, category: c.category, menu: { section: 'tools', label: c.name }, permissions })
-    changed('plugins')
-    return { status: 'installed', id, version: c.latest }
+    return install(id, c.name, c.description, c.latest ?? '', c.from ?? null, id === 'daily_article' ? DAILY : NONE, consent)
   },
   'plugins.changes': ({ id }) => ({ items: changesOf(id) }),
   'plugins.update': async ({ id, consent }) => {

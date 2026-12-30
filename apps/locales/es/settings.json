@@ -114,6 +114,8 @@
   "group.connect": "Conexiones",
   "menu.connections": "Conexiones",
   "menu_desc.connections": "Conecta los servicios iniciando sesión en el navegador y el correo con su contraseña. Los datos de acceso solo se guardan cifrados en este equipo.",
+  "menu.plugins": "Complementos",
+  "menu_desc.plugins": "Añade un repositorio de GitHub o elige un archivo para instalar complementos.",
   "connections.services": "Servicios",
   "connections.services_hint": "Puedes conectar varias cuentas en cada servicio.",
   "connections.connect": "Conectar",

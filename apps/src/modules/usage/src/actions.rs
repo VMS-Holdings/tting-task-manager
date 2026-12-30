@@ -108,7 +108,7 @@ pub(crate) fn of(method: &str, a: &Value) -> Option<Action> {
         "market.search" => new("search_market").once_in(TYPING),
         "market.detail" => new("view_market_item"),
         "market.run" if a["confirm"] == true => new("run_market_item"),
-        "plugins.install" => new("install_plugin"),
+        "plugins.install" | "plugins.install_file" => new("install_plugin"),
         "skillhub.save" => new("save_skill"),
         "skillhub.install" => new("install_skill").kind(&a["provider"]),
         "lab.run" => new("run_lab"),

@@ -114,6 +114,8 @@
   "group.connect": "Connections",
   "menu.connections": "Connections",
   "menu_desc.connections": "Connect services by signing in with your browser, or mail with its password. Sign-ins and passwords stay encrypted on this computer only.",
+  "menu.plugins": "Plugins",
+  "menu_desc.plugins": "Add a GitHub repository or choose a file to install plugins.",
   "connections.services": "Services",
   "connections.services_hint": "You can connect several accounts for each service.",
   "connections.connect": "Connect",

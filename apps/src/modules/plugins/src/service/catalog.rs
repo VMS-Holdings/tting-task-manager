@@ -96,6 +96,9 @@ impl PluginService {
     /// 설치된 플러그인이 레지스트리에서 빠졌으면 표시하고, 사유가 `security` 면 끈다.
     pub(super) async fn apply_delisted(&self, reg: &Registry) {
         for (id, st) in self.read_state() {
+            if st.from.is_some() {
+                continue;
+            }
             let reason = reg
                 .delisted
                 .iter()
@@ -152,15 +155,8 @@ impl PluginService {
         let app = self.app_version.as_deref();
         registry::pick(p, &self.platform, app, self.beta(), want).ok_or_else(|| {
             match self.needs_app(p, want) {
-                Some(min) => AppError::not_found(format!("{} needs app {min}", p.id)).with_key(
-                    "server.error.plugin_needs_app",
-                    vars(&[("id", &p.id), ("version", &min)]),
-                ),
-                None => AppError::not_found(format!("{} has no build for {}", p.id, self.platform))
-                    .with_key(
-                        "server.error.plugin_no_asset",
-                        vars(&[("id", &p.id), ("platform", &self.platform)]),
-                    ),
+                Some(min) => needs_app(&p.id, &min),
+                None => no_asset(&p.id, &self.platform),
             }
         })
     }
@@ -172,25 +168,49 @@ impl PluginService {
         v.min_app_version.clone()
     }
 
-    /// 레지스트리 카탈로그 + 설치 상태 (`plugins.catalog`).
+    /// 공식 저장소와 등록한 저장소의 플러그인 + 설치 상태 (`plugins.catalog`).
     pub async fn catalog(&self, refresh: bool) -> AppResult<Value> {
+        let (official, sources) = tokio::join!(self.registry(refresh), self.sources(refresh));
+        if refresh {
+            self.tell_updates().await;
+        }
+        let mut items = Vec::new();
+        let mut places = Vec::new();
+        let registry = match &official {
+            Ok(reg) => {
+                items.extend(self.catalog_items(None, reg));
+                let at = self.registry.read().await.as_ref().map(|c| c.fetched_at);
+                json!({
+                    "repo": reg.repo, "serial": reg.serial, "generated_at": reg.generated_at,
+                    "fetched_at": at.filter(|t| *t != DateTime::<Utc>::MIN_UTC),
+                    "stale": self.registry_error(),
+                    "platform": self.platform,
+                })
+            }
+            Err(e) => json!({ "repo": self.repo(), "error": e.body() }),
+        };
+        for (source, now) in &sources {
+            let shelf = now.shelf.as_ref();
+            if let Some(shelf) = shelf {
+                let from = Outside::Repo(source.repo.clone());
+                items.extend(self.catalog_items(Some(&from), &shelf.reg));
+            }
+            places.push(json!({
+                "repo": source.repo, "branch": source.branch,
+                "private": shelf.is_some_and(|s| s.private),
+                "read_at": shelf.map(|s| s.read_at).filter(|t| *t != DateTime::<Utc>::MIN_UTC),
+                "problems": shelf.map(|s| s.problems.clone()).unwrap_or_default(),
+                "error": now.error,
+            }));
+        }
+        let delisted = official.map(|r| r.delisted.clone()).unwrap_or_default();
+        Ok(json!({ "items": items, "delisted": delisted, "registry": registry, "sources": places }))
+    }
+
+    fn catalog_items(&self, from: Option<&Outside>, reg: &Registry) -> Vec<Value> {
         let lang = self.lang();
         let st = self.read_state();
-        let reg = match self.registry(refresh).await {
-            Ok(r) => r,
-            Err(e) => {
-                return Ok(json!({
-                    "items": [], "delisted": [],
-                    "registry": { "repo": self.repo(), "error": e.body() },
-                }));
-            }
-        };
-        if refresh {
-            self.tell_updates(&reg);
-        }
-        let fetched_at = self.registry.read().await.as_ref().map(|c| c.fetched_at);
-        let items: Vec<Value> = reg
-            .plugins
+        reg.plugins
             .iter()
             .filter(|p| !crate::superseded(&p.id))
             .filter(|p| p.channel != "beta" || self.beta())
@@ -206,6 +226,8 @@ impl PluginService {
                 let unavailable = best.is_none().then(|| {
                     if needs_app.is_some() {
                         "app_version"
+                    } else if p.versions.is_empty() {
+                        "no_build"
                     } else {
                         "platform"
                     }
@@ -213,17 +235,15 @@ impl PluginService {
                 let platforms: Vec<&String> = p
                     .versions
                     .iter()
-                    .max_by(|a, b| {
-                        if registry::newer(&a.version, &b.version) {
-                            std::cmp::Ordering::Greater
-                        } else {
-                            std::cmp::Ordering::Less
-                        }
-                    })
+                    .max_by_key(|v| registry::parse_ver(&v.version))
                     .map(|v| v.assets.keys().collect())
                     .unwrap_or_default();
+                let installed = st
+                    .get(&p.id)
+                    .filter(|s| Outside::same(s.from.as_ref(), from));
                 json!({
                     "id": p.id,
+                    "from": from,
                     "name": registry::localized(&p.name, &lang, &p.id),
                     "description": registry::localized(&p.description, &lang, ""),
                     "category": p.category.clone().unwrap_or_else(|| "other".into()),
@@ -236,19 +256,23 @@ impl PluginService {
                     "min_app_version": needs_app,
                     "platforms": platforms,
                     "about": p.about.is_some(),
-                    "installed": st.get(&p.id).and_then(|s| s.version.clone()),
+                    "installed": installed.and_then(|s| s.version.clone()),
                 })
             })
-            .collect();
-        Ok(json!({
-            "items": items,
-            "delisted": reg.delisted,
-            "registry": {
-                "repo": reg.repo, "serial": reg.serial, "generated_at": reg.generated_at,
-                "fetched_at": fetched_at.filter(|t| *t != DateTime::<Utc>::MIN_UTC),
-                "stale": self.registry_error(),
-                "platform": self.platform,
-            },
-        }))
+            .collect()
     }
+}
+
+pub(super) fn needs_app(id: &str, min: &str) -> AppError {
+    AppError::not_found(format!("{id} needs app {min}")).with_key(
+        "server.error.plugin_needs_app",
+        vars(&[("id", id), ("version", min)]),
+    )
+}
+
+pub(super) fn no_asset(id: &str, platform: &str) -> AppError {
+    AppError::not_found(format!("{id} has no build for {platform}")).with_key(
+        "server.error.plugin_no_asset",
+        vars(&[("id", id), ("platform", platform)]),
+    )
 }

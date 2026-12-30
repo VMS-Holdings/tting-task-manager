@@ -112,7 +112,7 @@ export default function SearchDialog({ open, onOpenChange }: { open: boolean; on
           ...found.data?.sections,
           plugins: mergeEntries(plugins ?? [], catalog)
             .filter((e) => matchEntry(e, query))
-            .map((e) => ({ ref: e.id, title: e.name, snippet: e.description, route: { screen: 'plugins', key: e.id } })),
+            .map((e) => ({ ref: e.key, title: e.name, snippet: e.description, route: { screen: 'plugins', key: e.key } })),
           knowledgeHits: kn.data?.items ?? [],
         }
       : null

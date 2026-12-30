@@ -1,6 +1,7 @@
 //! 레지스트리 `registry.json`: 받기 · 서명 확인 · serial 역행 거절 · 묶음 고르기.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -72,6 +73,9 @@ pub struct RegVersion {
     pub notes: Option<String>,
     #[serde(default)]
     pub assets: BTreeMap<String, Asset>,
+    /// 등록한 저장소에서 그 버전을 보여 주는 웹 주소. 공식 저장소는 태그로 만든다
+    #[serde(skip)]
+    pub page: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -79,6 +83,18 @@ pub struct Asset {
     pub url: String,
     pub sha256: String,
     pub size: u64,
+    /// 등록한 저장소에서 온 것. 공식 저장소는 `url` 로 받는다
+    #[serde(skip)]
+    pub held: Option<Held>,
+}
+
+/// 등록한 저장소의 묶음이 있는 자리.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Held {
+    /// GitHub 릴리스에 올린 파일의 번호
+    Release(u64),
+    /// 받아 둔 저장소 사본 안의 폴더
+    Folder(PathBuf),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -298,7 +298,7 @@ async fn install_run_configure_and_remove() {
     let f = Fixture::new().await;
     f.publish(1, &[("0.1.0", bundle("0.1.0", &[]), None)], json!([]), None);
 
-    let first = f.svc.install(ID, None, None).await.unwrap();
+    let first = f.svc.install(None, ID, None, None).await.unwrap();
     assert_eq!(first["status"], "consent_required");
     assert!(
         !f.paths.plugins_dir().join(ID).exists(),
@@ -306,13 +306,13 @@ async fn install_run_configure_and_remove() {
     );
     let consent = first["consent"].as_str().unwrap().to_string();
     assert_eq!(
-        f.svc.install(ID, None, Some("wrong")).await.unwrap()["status"],
+        f.svc.install(None, ID, None, Some("wrong")).await.unwrap()["status"],
         "consent_required"
     );
 
     // SAFETY: 이 시험 프로세스 안에서만 쓰는 값. 플러그인에 물려지지 않는지 본다.
     unsafe { std::env::set_var("TTING_TASK_MANAGER_FIXTURE_LEAK", "x") };
-    let done = f.svc.install(ID, None, Some(&consent)).await.unwrap();
+    let done = f.svc.install(None, ID, None, Some(&consent)).await.unwrap();
     assert_eq!(done["status"], "installed");
     assert!(
         f.paths
@@ -440,7 +440,7 @@ async fn wrong_signature_keeps_previous_registry() {
         c["registry"]["error"]["key"],
         "server.error.plugin_registry_signature"
     );
-    let e = f.svc.install(ID, None, None).await.unwrap_err();
+    let e = f.svc.install(None, ID, None, None).await.unwrap_err();
     assert_eq!(e.key(), Some("server.error.plugin_registry_signature"));
 
     f.clear_registries();
@@ -484,7 +484,7 @@ async fn sha_mismatch_leaves_nothing_on_disk() {
         json!([]),
         None,
     );
-    let e = f.svc.install(ID, None, None).await.unwrap_err();
+    let e = f.svc.install(None, ID, None, None).await.unwrap_err();
     assert_eq!(e.key(), Some("server.error.plugin_hash_mismatch"));
     assert!(!f.paths.plugins_dir().join(ID).exists());
     let staging = f.paths.plugins_dir().join(".staging");
@@ -495,11 +495,11 @@ async fn sha_mismatch_leaves_nothing_on_disk() {
 async fn update_asks_again_when_permissions_grow_and_security_delist_disables() {
     let f = Fixture::new().await;
     f.publish(1, &[("0.1.0", bundle("0.1.0", &[]), None)], json!([]), None);
-    let c = f.svc.install(ID, None, None).await.unwrap()["consent"]
+    let c = f.svc.install(None, ID, None, None).await.unwrap()["consent"]
         .as_str()
         .unwrap()
         .to_string();
-    f.svc.install(ID, None, Some(&c)).await.unwrap();
+    f.svc.install(None, ID, None, Some(&c)).await.unwrap();
 
     f.publish(
         2,
@@ -575,8 +575,8 @@ async fn installed(network: &[&str]) -> Fixture {
 async fn installed_as(manifest: Value) -> Fixture {
     let f = Fixture::new().await;
     f.publish(1, &[("0.1.0", bundle_of(&manifest), None)], json!([]), None);
-    let ask = f.svc.install(ID, None, None).await.unwrap();
-    let done = match f.svc.install(ID, None, ask["consent"].as_str()).await {
+    let ask = f.svc.install(None, ID, None, None).await.unwrap();
+    let done = match f.svc.install(None, ID, None, ask["consent"].as_str()).await {
         Ok(v) => v,
         // 플러그인이 곧바로 끝나면 까닭은 플러그인 로그(stderr)에만 남는다.
         Err(e) => {
@@ -1159,7 +1159,7 @@ async fn too_old_app_names_the_needed_version() {
     assert_eq!(it["available"], false);
     assert_eq!(it["unavailable"], "app_version");
     assert_eq!(it["min_app_version"], "0.1.0");
-    let e = old.install(ID, None, None).await.unwrap_err();
+    let e = old.install(None, ID, None, None).await.unwrap_err();
     assert_eq!(e.key(), Some("server.error.plugin_needs_app"));
 
     let c = f.svc.catalog(true).await.unwrap();
@@ -1170,7 +1170,11 @@ async fn too_old_app_names_the_needed_version() {
 #[tokio::test]
 async fn plugins_built_into_the_app_are_not_installed_or_enabled() {
     let f = Fixture::new().await;
-    let e = f.svc.install("folders", None, None).await.unwrap_err();
+    let e = f
+        .svc
+        .install(None, "folders", None, None)
+        .await
+        .unwrap_err();
     assert_eq!(e.key(), Some("server.error.plugin_superseded"));
     let e = f.svc.update("folders", None).await.unwrap_err();
     assert_eq!(e.key(), Some("server.error.plugin_superseded"));

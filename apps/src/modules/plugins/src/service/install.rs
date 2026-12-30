@@ -1,53 +1,67 @@
 //! 설치 · 업데이트 · 롤백 · 지우기 · 켜고 끄기.
 
+use super::catalog::{needs_app, no_asset};
 use super::*;
 
+fn stage_key(from: Option<&Outside>, id: &str, ver: &str) -> StageKey {
+    (from.cloned(), id.to_string(), ver.to_string())
+}
+
 impl PluginService {
-    pub(super) async fn stage(&self, id: &str, ver: &str, asset: &Asset) -> AppResult<Manifest> {
-        let key = format!("{id}@{ver}");
-        if let Some(s) = self.staged.lock().await.get(&key)
+    /// 묶음을 받아 확인해 둔다. 이미 받아 둔 것이 있으면 그것을 쓴다.
+    pub(super) async fn stage(
+        &self,
+        from: Option<&Outside>,
+        id: &str,
+        ver: &str,
+        asset: &Asset,
+    ) -> AppResult<Manifest> {
+        if let Some(s) = self.staged.lock().await.get(&stage_key(from, id, ver))
             && s.dir.is_dir()
         {
             return Ok(s.manifest.clone());
         }
-        self.remote.check_url(&self.repo(), &asset.url)?;
-        let body = crate::bundle::download(&self.remote.http, id, asset).await?;
-        let dir = self
-            .ctx
+        let dir = self.staging_dir(id, ver);
+        match (from, &asset.held) {
+            (Some(Outside::Repo(repo)), Some(held)) => {
+                self.fetch_held(repo, id, asset, held, &dir).await?;
+            }
+            _ => {
+                self.remote.check_url(&self.repo(), &asset.url)?;
+                let body = crate::bundle::download(&self.remote.http, id, asset).await?;
+                crate::bundle::unpack(id, &body, &dir)?;
+            }
+        }
+        self.check_staged(from, id, ver, dir).await
+    }
+
+    pub(super) fn staging_dir(&self, id: &str, ver: &str) -> PathBuf {
+        self.ctx
             .paths
             .plugins_dir()
             .join(".staging")
-            .join(format!("{id}-{ver}-{}", ulid::Ulid::new()));
-        crate::bundle::unpack(id, &body, &dir)?;
-        let checked = state::read_manifest(&dir).and_then(|m| {
-            let bad = |why: String| {
-                AppError::invalid(why.clone()).with_key(
-                    "server.error.plugin_bundle_invalid",
-                    vars(&[("id", id), ("reason", &why)]),
-                )
-            };
-            if m.id != id || m.version != ver {
-                return Err(bad(format!("bundle is {}@{}", m.id, m.version)));
-            }
-            if !m.supports(&self.platform) {
-                return Err(bad(format!("no support for {}", self.platform)));
-            }
-            if let Some(s) = &m.server
-                && !tting_task_manager_platform::plugin_bin(&dir, &s.bin).is_file()
-            {
-                return Err(bad(format!("{} is missing", s.bin)));
-            }
-            Ok(m)
-        });
-        match checked {
+            .join(format!("{id}-{ver}-{}", ulid::Ulid::new()))
+    }
+
+    /// `dir` 에 놓인 묶음이 부른 그 플러그인이고 이 컴퓨터에서 도는지 본다. 아니면 지운다.
+    pub(super) async fn check_staged(
+        &self,
+        from: Option<&Outside>,
+        id: &str,
+        ver: &str,
+        dir: PathBuf,
+    ) -> AppResult<Manifest> {
+        match state::read_manifest(&dir).and_then(|m| self.fits(m, id, ver, &dir)) {
             Ok(m) => {
-                self.staged.lock().await.insert(
-                    key,
-                    Staged {
-                        dir,
-                        manifest: m.clone(),
-                    },
-                );
+                let manifest = m.clone();
+                let old = self
+                    .staged
+                    .lock()
+                    .await
+                    .insert(stage_key(from, id, ver), Staged { dir, manifest });
+                if let Some(old) = old {
+                    let _ = std::fs::remove_dir_all(old.dir);
+                }
                 Ok(m)
             }
             Err(e) => {
@@ -57,12 +71,58 @@ impl PluginService {
         }
     }
 
-    pub(super) async fn commit_staged(&self, id: &str, ver: &str) -> AppResult<PathBuf> {
+    fn fits(&self, m: Manifest, id: &str, ver: &str, dir: &Path) -> AppResult<Manifest> {
+        let bad = |why: String| {
+            AppError::invalid(why.clone()).with_key(
+                "server.error.plugin_bundle_invalid",
+                vars(&[("id", id), ("reason", &why)]),
+            )
+        };
+        if m.id != id || m.version != ver {
+            return Err(bad(format!("bundle is {}@{}", m.id, m.version)));
+        }
+        if let (Some(min), Some(app)) = (&m.min_app_version, &self.app_version)
+            && registry::newer(min, app)
+        {
+            return Err(needs_app(id, min));
+        }
+        if !m.supports(&self.platform) {
+            return Err(no_asset(id, &self.platform));
+        }
+        if let Some(s) = &m.server
+            && !tting_task_manager_platform::plugin_bin(dir, &s.bin).is_file()
+        {
+            return Err(bad(format!("{} is missing", s.bin)));
+        }
+        Ok(m)
+    }
+
+    /// 받아 둔 것 가운데 그곳에서 온 그 플러그인.
+    pub(super) async fn staged_of(&self, from: &Outside, id: &str) -> Option<Manifest> {
+        let all = self.staged.lock().await;
+        let of = |k: &StageKey| k.0.as_ref() == Some(from) && k.1 == id;
+        let (_, s) = all.iter().find(|(k, s)| of(k) && s.dir.is_dir())?;
+        Some(s.manifest.clone())
+    }
+
+    /// 등록한 저장소는 같은 버전의 내용을 바꿀 수 있다. 다시 물을 때는 지난번에 받은 것을 쓰지 않는다.
+    async fn drop_staged(&self, from: Option<&Outside>, id: &str, ver: &str) {
+        if let Some(s) = self.staged.lock().await.remove(&stage_key(from, id, ver)) {
+            let _ = std::fs::remove_dir_all(s.dir);
+        }
+    }
+
+    pub(super) async fn commit_staged(
+        &self,
+        from: Option<&Outside>,
+        id: &str,
+        ver: &str,
+    ) -> AppResult<PathBuf> {
         let s = self
             .staged
             .lock()
             .await
-            .remove(&format!("{id}@{ver}"))
+            .remove(&stage_key(from, id, ver))
             .ok_or_else(|| not_in_registry(id))?;
         let fin = self.installed_dir(id, ver);
         if fin.exists() {
@@ -75,30 +135,52 @@ impl PluginService {
         Ok(fin)
     }
 
-    pub(super) fn consent_payload(&self, m: &Manifest, digest: &str) -> Value {
-        let msgs = Messages::load(
-            &self.staged_dir_for(&m.id, &m.version).unwrap_or_default(),
-            &self.lang(),
-        );
+    /// 설치하기 전에 사람이 볼 것. 공식 저장소 밖이면 온 곳과, 이어서 쓰게 될 지난 자료가 있는지도 알린다.
+    pub(super) fn consent_payload(
+        &self,
+        from: Option<&Outside>,
+        m: &Manifest,
+        digest: &str,
+    ) -> Value {
+        let staged = self
+            .staged
+            .try_lock()
+            .ok()
+            .and_then(|all| Some(all.get(&stage_key(from, &m.id, &m.version))?.dir.clone()));
+        let msgs = Messages::load(&staged.unwrap_or_default(), &self.lang());
+        let kept = from.is_some()
+            && !self.read_state().contains_key(&m.id)
+            && self.ctx.paths.plugin_data_dir(&m.id).is_dir();
         json!({
             "status": "consent_required",
             "id": m.id, "version": m.version,
             "name": msgs.text(&m.name),
+            "from": from, "kept_data": kept,
             "permissions": m.permissions, "requires": m.requires,
             "consent": digest,
         })
     }
 
-    pub(super) fn staged_dir_for(&self, id: &str, ver: &str) -> Option<PathBuf> {
-        self.staged
-            .try_lock()
-            .ok()?
-            .get(&format!("{id}@{ver}"))
-            .map(|s| s.dir.clone())
+    /// 설치된 플러그인을 다른 곳의 같은 id 로 바꾸지 않는다. 자료 · 비밀 · 권한이 id 에 묶여 있다.
+    pub(super) fn guard_place(&self, id: &str, from: Option<&Outside>) -> AppResult<()> {
+        let Some(st) = self.read_state().remove(id) else {
+            return Ok(());
+        };
+        if Outside::same(st.from.as_ref(), from) {
+            return Ok(());
+        }
+        let official = self.repo();
+        let place = st.from.as_ref().map_or(official.as_str(), Outside::place);
+        Err(
+            AppError::conflict(format!("{id} is already installed from {place}")).with_key(
+                "server.error.plugin_installed_elsewhere",
+                vars(&[("id", id), ("place", place)]),
+            ),
+        )
     }
 
     /// 앱의 기본 기능이 된 플러그인은 새로 깔거나 켜지 않는다.
-    fn guard_live(&self, id: &str) -> AppResult<()> {
+    pub(super) fn guard_live(&self, id: &str) -> AppResult<()> {
         if crate::superseded(id) && state::dev_dir(id).is_none() {
             return Err(AppError::forbidden(format!("{id} is part of the app"))
                 .with_key("server.error.plugin_superseded", vars(&[("id", id)])));
@@ -123,23 +205,29 @@ impl PluginService {
     /// 설치. 권한 동의(`consent`)가 지문과 다르면 설치하지 않고 동의할 내용을 돌려준다.
     pub async fn install(
         &self,
+        from: Option<&Outside>,
         id: &str,
         version: Option<&str>,
         consent: Option<&str>,
     ) -> AppResult<Value> {
         self.guard_installable(id)?;
         self.guard_live(id)?;
-        let reg = self.registry(false).await?;
+        self.guard_place(id, from)?;
+        let reg = self.registry_for(from, false).await?;
         let p = self.find(&reg, id)?;
         let (v, asset) = self.pick(p, version)?;
-        let m = self.stage(id, &v.version, asset).await?;
+        if from.is_some() && consent.is_none() {
+            self.drop_staged(from, id, &v.version).await;
+        }
+        let m = self.stage(from, id, &v.version, asset).await?;
         let digest = m.consent_digest();
         if consent != Some(digest.as_str()) {
-            return Ok(self.consent_payload(&m, &digest));
+            return Ok(self.consent_payload(from, &m, &digest));
         }
         let _g = self.ops.lock().await;
-        self.commit_staged(id, &v.version).await?;
-        self.switch_to(id, &v.version, &digest).await
+        self.guard_place(id, from)?;
+        self.commit_staged(from, id, &v.version).await?;
+        self.switch_to(id, &v.version, &digest, from).await
     }
 
     /// 새 버전으로 올린다. 못 올렸으면 까닭을 남겨 화면이 다시 시도할 길과 함께 보인다.
@@ -152,7 +240,10 @@ impl PluginService {
             .get(id)
             .cloned()
             .ok_or_else(|| not_installed(id))?;
-        let out = match self.registry(true).await {
+        if matches!(st.from, Some(Outside::File(_))) {
+            return Ok(json!({"status": "current", "id": id, "version": st.version}));
+        }
+        let out = match self.registry_for(st.from.as_ref(), true).await {
             Ok(reg) => self.update_from(&reg, id, &st, consent, None).await,
             Err(e) => Err(e),
         };
@@ -181,10 +272,11 @@ impl PluginService {
         {
             return Ok(json!({"status": "current", "id": id, "version": st.version}));
         }
-        let m = self.stage(id, &v.version, asset).await?;
+        let from = st.from.as_ref();
+        let m = self.stage(from, id, &v.version, asset).await?;
         let digest = m.consent_digest();
         if st.granted.as_deref() != Some(digest.as_str()) && consent != Some(digest.as_str()) {
-            return Ok(self.consent_payload(&m, &digest));
+            return Ok(self.consent_payload(from, &m, &digest));
         }
         let _t = match quiet {
             Some(_) => Some(self.ticking.lock().await),
@@ -201,8 +293,8 @@ impl PluginService {
         {
             return Ok(json!({"status": "waiting", "id": id, "version": v.version}));
         }
-        self.commit_staged(id, &v.version).await?;
-        let out = self.switch_to(id, &v.version, &digest).await?;
+        self.commit_staged(from, id, &v.version).await?;
+        let out = self.switch_to(id, &v.version, &digest, from).await?;
         if !now.enabled {
             self.deactivate(id).await;
             self.update_state(id, |s| s.enabled = false)?;
@@ -217,7 +309,13 @@ impl PluginService {
     }
 
     /// 새 버전을 켠다. 활성화가 실패하면 직전 버전으로 되돌린다.
-    pub(super) async fn switch_to(&self, id: &str, ver: &str, granted: &str) -> AppResult<Value> {
+    pub(super) async fn switch_to(
+        &self,
+        id: &str,
+        ver: &str,
+        granted: &str,
+        from: Option<&Outside>,
+    ) -> AppResult<Value> {
         let before = self.read_state().get(id).cloned().unwrap_or_default();
         let prev = before.version;
         let dir = self.installed_dir(id, ver);
@@ -230,6 +328,7 @@ impl PluginService {
                     if changed {
                         s.previous = prev.clone();
                     }
+                    s.from = from.cloned();
                     s.version = Some(ver.to_string());
                     s.enabled = true;
                     s.error = None;

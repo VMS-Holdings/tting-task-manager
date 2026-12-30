@@ -9,7 +9,7 @@ const GROUPS = {
   // 그 화면의 단추만 있다
   other: [
     'note', 'mail', 'people', 'trigger', 'trigger?tab=scheduler', 'graph', 'work', 'chats', 'chats?session=S3003',
-    'plugins', 'market', 'plugin?key=hello', 'help', 'help?tab=docs', 'settings', 'settings?tab=models', 'settings?tab=skills', 'settings?tab=skills&doc=usage',
+    'plugins', 'market', 'plugin?key=hello', 'help', 'help?tab=docs', 'settings', 'settings?tab=models', 'settings?tab=plugins', 'settings?tab=skills', 'settings?tab=skills&doc=usage',
   ],
 }
 const COMMON = ['Search', 'Combine tasks']

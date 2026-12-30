@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import WINDOW from '../../../../../plugins/window/plugin.json'
-import { ACTION_SCOPES, type Entry, eventScope, frameSrc, installState, isShellKey, mergeEntries, openMethods, SCOPE_METHODS, slotTabs } from './model'
+import type { PluginFrom } from '../../api-types'
+import { ACTION_SCOPES, type Entry, eventScope, frameSrc, installState, isShellKey, mergeEntries, openMethods, placeOf, SCOPE_METHODS, slotTabs } from './model'
 
 describe('plugins', () => {
   it('builds the per-plugin origin for each OS', () => {
@@ -49,12 +50,12 @@ describe('plugins', () => {
   })
 
   it('shows the install button as in progress only for the plugin being installed', () => {
-    const entry = (id: string, available: boolean) => ({ id, name: id, description: '', category: 'other', catalog: { available } }) as unknown as Entry
+    const entry = (id: string, available: boolean) => ({ key: id, id, name: id, description: '', category: 'other', catalog: { available } }) as unknown as Entry
     expect(installState(entry('hello', true), null)).toBe('ready')
     expect(installState(entry('hello', true), 'hello')).toBe('installing')
     expect(installState(entry('hello', true), 'daily_article')).toBe('ready')
     expect(installState(entry('hello', false), null)).toBe('unavailable')
-    expect(installState({ id: 'local', name: 'local', description: '', category: 'other' }, null)).toBe('unavailable')
+    expect(installState({ key: 'local', id: 'local', from: null, name: 'local', description: '', category: 'other' }, null)).toBe('unavailable')
   })
 
   it('merges catalog and installed plugins', () => {
@@ -74,6 +75,29 @@ describe('plugins', () => {
     expect(entries.map((e) => [e.id, e.category, !!e.installed, !!e.catalog])).toEqual([
       ['hello', 'developer', true, true],
       ['daily_article', 'productivity', false, true],
+    ])
+  })
+
+  it('keeps plugins with the same id from different places apart', () => {
+    const item = (name: string, repo?: string) => ({ id: 'news', from: repo ? { repo } : null, name, description: '', category: 'other', publisher: null, channel: 'stable', latest: '1.0.0', size: 1, available: true, platforms: [], installed: null })
+    const catalog = { items: [item('Official'), item('Ours', 'acme/tools'), item('Theirs', 'other/tools')], delisted: [], registry: { repo: 'tting/plugins' } }
+    const rows = (from?: PluginFrom | null) =>
+      mergeEntries(from === undefined ? [] : [{ id: 'news', name: 'Mine', installed: true, from }], catalog).map((e) => [e.key, placeOf(e.from), !!e.installed, !!e.catalog])
+    expect(rows()).toEqual([
+      ['news', null, false, true],
+      ['news@acme/tools', 'acme/tools', false, true],
+      ['news@other/tools', 'other/tools', false, true],
+    ])
+    expect(rows({ repo: 'Acme/tools' })).toEqual([
+      ['news@tting/plugins', null, false, true],
+      ['news', 'Acme/tools', true, true],
+      ['news@other/tools', 'other/tools', false, true],
+    ])
+    expect(rows({ file: 'news.zip' })).toEqual([
+      ['news@tting/plugins', null, false, true],
+      ['news@acme/tools', 'acme/tools', false, true],
+      ['news@other/tools', 'other/tools', false, true],
+      ['news', 'news.zip', true, false],
     ])
   })
 

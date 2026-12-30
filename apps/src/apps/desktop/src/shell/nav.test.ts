@@ -64,14 +64,13 @@ describe('해시 라우팅', () => {
     vi.unstubAllGlobals()
   })
   it('설정에서 뺀 메뉴의 옛 주소는 옮겨 간 화면으로 간다', () => {
-    expect(parseHash('#/settings?tab=plugins')).toEqual({ screen: 'plugins' })
     expect(parseHash('#/settings?tab=marketplace')).toEqual({ screen: 'market' })
     expect(parseHash('#/settings?tab=batch')).toEqual({ screen: 'trigger', tab: 'scheduler' })
     expect(fromTarget({ screen: 'settings', tab: 'batch' })).toEqual({ screen: 'trigger', tab: 'scheduler' })
     expect(parseHash('#/settings?tab=models')).toEqual({ screen: 'settings', tab: 'models' })
     vi.stubGlobal('window', { location: { hash: '' }, history: { state: null, replaceState: () => {} } })
-    go({ screen: 'settings', tab: 'plugins' })
-    expect(peekRoute()).toEqual({ screen: 'plugins' })
+    go({ screen: 'settings', tab: 'marketplace' })
+    expect(peekRoute()).toEqual({ screen: 'market' })
     vi.unstubAllGlobals()
   })
   it('뒤로 간 뒤 앞으로 돌아오고, 새로 이동하면 앞으로 갈 곳이 없다', () => {

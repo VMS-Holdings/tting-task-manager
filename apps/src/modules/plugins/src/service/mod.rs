@@ -1,4 +1,4 @@
-//! PluginService — 레지스트리 · 설치/업데이트/롤백(직렬 큐) · 권한 동의 · 활성 인스턴스 · tick · 새 버전 알림과 자동 업데이트.
+//! PluginService — 레지스트리 · 등록한 저장소 · 설치/업데이트/롤백(직렬 큐) · 권한 동의 · 활성 인스턴스 · tick · 새 버전 알림과 자동 업데이트.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -18,6 +18,7 @@ use crate::activity::Activity;
 use crate::host::{Proc, Reverse, SpawnSpec, USER_ERROR};
 use crate::locale::Messages;
 use crate::manifest::Manifest;
+use crate::outside::Outside;
 use crate::registry::{self, Asset, RegPlugin, Registry, Remote};
 use crate::state::{self, PluginState, States};
 
@@ -52,6 +53,9 @@ struct CachedRegistry {
     fetched_at: DateTime<Utc>,
 }
 
+/// 온 곳 · id · 버전. 다른 곳에서 받은 같은 이름의 묶음을 대신 설치하지 않게 온 곳까지 본다.
+type StageKey = (Option<Outside>, String, String);
+
 struct Staged {
     dir: PathBuf,
     manifest: Manifest,
@@ -69,11 +73,15 @@ pub struct PluginService {
     updating: Mutex<()>,
     /// `tick` 이 도는 동안에는 앱이 스스로 버전을 바꾸지 않는다. `ops` 보다 먼저 잡는다.
     ticking: Mutex<()>,
-    /// 받지 못한 새 버전 `(id, version)`. 목록을 다시 받을 때 비운다.
-    missed: std::sync::Mutex<HashSet<(String, String)>>,
+    /// 받지 못한 새 버전 `(온 곳, id, version)`. 목록을 다시 받을 때 비운다.
+    missed: std::sync::Mutex<HashSet<(Option<Outside>, String, String)>>,
     registry: RwLock<Option<CachedRegistry>>,
     registry_error: std::sync::RwLock<Option<String>>,
-    staged: Mutex<HashMap<String, Staged>>,
+    /// 등록한 저장소마다의 목록. 열쇠는 소문자 `owner/name`
+    shelves: RwLock<HashMap<String, sources::Source>>,
+    /// 저장소 목록을 받고 등록을 고치는 일은 한 번에 하나.
+    source_io: Mutex<()>,
+    staged: Mutex<HashMap<StageKey, Staged>>,
     lang: std::sync::RwLock<String>,
     me: Weak<PluginService>,
     app_rpc: std::sync::OnceLock<Weak<tting_task_manager_server_kit::Rpc>>,
@@ -136,6 +144,8 @@ impl PluginService {
             missed: Default::default(),
             registry: RwLock::default(),
             registry_error: Default::default(),
+            shelves: RwLock::default(),
+            source_io: Mutex::new(()),
             staged: Mutex::default(),
             lang: std::sync::RwLock::new(lang),
             me: me.clone(),
@@ -237,6 +247,7 @@ mod list;
 mod run;
 mod saves;
 mod settings;
+mod sources;
 mod tools;
 mod updates;
 mod views;
