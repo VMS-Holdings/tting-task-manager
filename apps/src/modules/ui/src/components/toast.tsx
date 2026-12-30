@@ -4,7 +4,7 @@ import { Toaster as Sonner, toast as sonnerToast } from 'sonner'
 import { cn } from '../lib/cn'
 import { ErrorHelpLink } from './error-help'
 
-/** `--float-top`(떠 있는 입력의 윗변까지의 높이)이 있으면 그 위에 띄운다: 토스트가 입력을 가리지 않는다 */
+/** `--float-top`(아래에 있는 입력의 윗변까지의 높이)이 있으면 그 위에 띄운다: 토스트가 입력을 가리지 않는다 */
 export function Toaster({ theme = 'light' }: { theme?: 'light' | 'dark' }) {
   return (
     <Sonner

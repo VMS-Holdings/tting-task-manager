@@ -12,6 +12,7 @@ import { useCliReady } from '../../shell/CliReady'
 import { modelReady } from '../../shell/clis'
 import { act, useLatest } from '../../shell/data'
 import { go } from '../../shell/nav'
+import { useToastsAbove } from '../../shell/toast-lift'
 import type { SessionView } from './useSession'
 
 export interface ComposerModel {
@@ -54,6 +55,8 @@ export function RoomComposer({
 }) {
   const t = useT()
   const input = React.useRef<RichInputHandle>(null)
+  const dock = React.useRef<HTMLDivElement>(null)
+  useToastsAbove(dock)
   const [text, setText] = useDraft(draft)
   const files = useDraftFiles(draft)
   /** 첨부를 올리는 동안 0–1 */
@@ -97,7 +100,7 @@ export function RoomComposer({
 
   const pick = (list: File[]) => void addFiles(draft, { files: list, folders: [] }, 'pick').then(() => input.current?.focus())
   return (
-    <div className={cn('shrink-0 px-3 pt-1 pb-3', className)}>
+    <div ref={dock} className={cn('shrink-0 px-3 pt-1 pb-3', className)}>
       <FloatComposer
         inline
         data-testid={testid}
@@ -142,6 +145,8 @@ export function AwayComposer({ draft, view, placeholder, send, stop, disabled }:
   const t = useT()
   const [text, setText] = useDraft(draft)
   const [sending, setSending] = React.useState(false)
+  const dock = React.useRef<HTMLDivElement>(null)
+  useToastsAbove(dock)
   const submit = async () => {
     const q = text.trim()
     if (!q || sending || disabled) return
@@ -153,7 +158,7 @@ export function AwayComposer({ draft, view, placeholder, send, stop, disabled }:
     view.reload()
   }
   return (
-    <div className="shrink-0 px-3 pt-1 pb-3">
+    <div ref={dock} className="shrink-0 px-3 pt-1 pb-3">
       <FloatComposer
         inline
         data-testid="away-composer"

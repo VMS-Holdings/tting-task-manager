@@ -288,6 +288,7 @@ test('with no model signed in the input says so, opens the CLI setup and only ma
 
 test('other screens: N brings the same input up, Escape puts it away, sending keeps you there', async ({ page }) => {
   await page.goto(`${APP}/#/mail`)
+  await expect(page.locator('[data-screen="mail"]')).toBeVisible()
   await expect(float(page)).toHaveCount(0)
   await page.keyboard.press('n')
   await expect(input(page)).toBeFocused()
@@ -306,6 +307,7 @@ test('other screens: N brings the same input up, Escape puts it away, sending ke
   // 설정에서는 Esc 가 입력만 닫고, 한 번 더 눌러야 설정에서 나간다
   await page.goto(`${APP}/#/plugins`)
   await page.goto(`${APP}/#/settings?tab=models`)
+  await expect(page.locator('[data-screen="settings"]')).toBeVisible()
   await page.keyboard.press('n')
   await expect(input(page)).toBeFocused()
   await page.keyboard.press('Escape')
@@ -315,6 +317,7 @@ test('other screens: N brings the same input up, Escape puts it away, sending ke
   await expect(page).toHaveURL(/#\/plugins$/)
 
   await page.goto(`${APP}/#/graph`)
+  await expect(page.locator('[data-screen="graph"]')).toBeVisible()
   await page.keyboard.press('n')
   await input(page).fill('Open this one from the graph')
   await input(page).press('Meta+Enter')
