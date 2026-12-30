@@ -129,7 +129,9 @@ test('Escape closes the combine window or the floating input and leaves the scre
   await expect(page.getByTestId('merge-dialog')).toHaveCount(0)
   await expect(page).toHaveURL(/#\/rooms$/)
 
+  // 화면이 옮겨지기 전에 누르면 앞 화면에서 누른 것이 된다
   await page.goto(`${APP}/#/mail`)
+  await expect(page.locator('[data-screen="mail"]')).toBeVisible()
   await page.keyboard.press('n')
   await expect(text).toBeFocused()
   await page.keyboard.press('Escape')
@@ -139,6 +141,7 @@ test('Escape closes the combine window or the floating input and leaves the scre
 
   // 설정에서는 Esc 가 창만 닫고, 한 번 더 눌러야 설정에서 나간다
   await page.goto(`${APP}/#/settings?tab=models`)
+  await expect(page.locator('[data-screen="settings"]')).toBeVisible()
   await page.keyboard.press('n')
   await expect(text).toBeFocused()
   await page.keyboard.press('Escape')

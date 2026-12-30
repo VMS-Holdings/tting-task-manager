@@ -191,13 +191,16 @@ export function PluginFrame({
   const afterAsking = React.useCallback(
     (asks: boolean, m: Record<string, unknown>, method: string, run: () => void) => {
       if (info.builtin || !asks || pane.driven === null) return run()
-      setConfirm({
-        seq: m.seq,
-        title: t('plugins.view.assistant_title'),
-        body: t('plugins.view.assistant_body', { name: info.name, label: pane.driven || method, method }),
-        confirm: t('plugins.grant.allow'),
-        danger: true,
-        then: run,
+      void pane.driver().then((label) => {
+        if (label === null) return run()
+        setConfirm({
+          seq: m.seq,
+          title: t('plugins.view.assistant_title'),
+          body: t('plugins.view.assistant_body', { name: info.name, label: label || method, method }),
+          confirm: t('plugins.grant.allow'),
+          danger: true,
+          then: run,
+        })
       })
     },
     [info.builtin, info.name, pane, setConfirm, t],

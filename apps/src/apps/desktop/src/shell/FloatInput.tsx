@@ -21,6 +21,7 @@ import { computerRoute, go, peekRoute, type Route, taskRoute } from './nav'
 import { bodyOf, titleOf } from './new-task'
 import { callOn } from './on-computer'
 import { RunOn } from './RunOn'
+import { useToastsAbove } from './toast-lift'
 import { useWorkspace } from './workspace'
 
 const NEW = 'new'
@@ -70,25 +71,8 @@ export function FloatInput({ route }: { route: Route }) {
     focusDone()
   })
 
-  // 토스트가 입력을 가리지 않게 입력의 윗변 높이를 알린다 (@tting-task-manager/ui Toaster)
   const dock = React.useRef<HTMLDivElement>(null)
-  React.useEffect(() => {
-    const el = dock.current
-    const root = document.documentElement.style
-    if (!el) {
-      root.removeProperty('--float-top')
-      return
-    }
-    const tell = () => root.setProperty('--float-top', `${Math.round(window.innerHeight - el.getBoundingClientRect().top)}px`)
-    const ro = new ResizeObserver(tell)
-    ro.observe(el)
-    window.addEventListener('resize', tell)
-    return () => {
-      ro.disconnect()
-      window.removeEventListener('resize', tell)
-      root.removeProperty('--float-top')
-    }
-  }, [shown])
+  useToastsAbove(dock, shown)
 
   /** 첨부의 사본을 만들고 id 를 받는다. 못 올리면 null */
   const upload = async () => {

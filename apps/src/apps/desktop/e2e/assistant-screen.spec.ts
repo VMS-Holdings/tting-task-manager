@@ -160,6 +160,26 @@ test('what the plugin marked waits for the person, and a press by the person doe
   await expect(dialog).toHaveCount(0)
 })
 
+// 요청은 창으로, 사람이 만졌다는 소식은 비서의 포트로 간다. 바쁠 때는 소식이 요청보다 늦다
+test('a press by the person is not asked about even when the news of it comes late', async ({ page }) => {
+  const frame = await open(page)
+  await frame.locator('body').evaluate(() => {
+    const post = MessagePort.prototype.postMessage
+    MessagePort.prototype.postMessage = function (this: MessagePort, m: unknown) {
+      setTimeout(() => post.call(this, m), 100)
+    }
+  })
+  const { text } = await read(page)
+  const dialog = page.getByRole('alertdialog')
+  const allowed = await ask(page, { op: 'use', ref: refOf(text, 'Send order'), action: 'press' })
+  await dialog.getByRole('button', { name: 'Allow' }).click()
+  expect((await answerOf(page, allowed)).value).toMatchObject({ asked: 'allowed' })
+
+  await frame.getByRole('button', { name: 'Send order' }).click()
+  await expect.poll(() => ran(page)).toEqual(['orders.send', 'orders.send'])
+  await expect(dialog).toHaveCount(0)
+})
+
 test('a question the plugin asked itself is not asked again', async ({ page }) => {
   await open(page)
   const { text } = await read(page)

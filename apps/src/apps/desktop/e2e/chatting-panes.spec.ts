@@ -118,6 +118,26 @@ test('effort is picked next to the model, from what that model takes', async ({ 
   await expect(taskInput(page).getByRole('combobox', { name: 'Effort' })).toHaveText('Default (Medium)')
 })
 
+test('a toast lands above the input under it, and no higher for a taller input beside it', async ({ page }) => {
+  await page.goto(`${APP}/#/rooms?task=%23T1001&run=R4002`)
+  await expect(runInput(page)).toBeVisible()
+  const short = await height(taskInput(page))
+  await taskInput(page).locator('[data-rich-input]').fill('one\ntwo\nthree\nfour\nfive')
+  await expect.poll(() => height(taskInput(page))).toBeGreaterThan(short)
+  await runInput(page).getByRole('combobox', { name: 'Effort' }).click()
+  await page.getByRole('option', { name: 'Extra high', exact: true }).click()
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Run model changed' })
+  const gap = async () => ((b) => (b ? Math.round(b.y + b.height) : 9999))(await toast.boundingBox()) - (await top(runInput(page)))
+  await expect.poll(gap).toBeLessThanOrEqual(0)
+  expect(await gap()).toBeGreaterThan(-40)
+
+  // Run 을 닫으면 넓어진 할 일 대화의 입력이 그 자리에 온다
+  await rooms(page).getByTestId('back-runs').click()
+  await expect(runInput(page)).toHaveCount(0)
+  const lift = () => page.evaluate(() => innerHeight - parseInt(document.documentElement.style.getPropertyValue('--float-top') || '0'))
+  await expect.poll(async () => (await lift()) - (await top(taskInput(page)))).toBeLessThanOrEqual(0)
+})
+
 test('while a preview is shown the Run input still sends to that Run', async ({ page }) => {
   await page.goto(`${APP}/#/rooms?task=%23T1002&run=R4003`)
   await expect(page.getByTestId('preview-frame')).toBeVisible()

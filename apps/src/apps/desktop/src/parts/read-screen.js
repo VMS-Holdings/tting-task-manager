@@ -426,12 +426,12 @@ export async function actOn(ref, action, value = '') {
   await settled(el.ownerDocument)
 }
 
-/** 플러그인 칸: 셸이 준 포트로 답한다. 비서가 누른 뒤 사람이 직접 만지면 그 포트로 알린다 */
+/** 플러그인 칸: 셸이 준 포트로 답한다. 비서가 누른 뒤 사람이 직접 만지면 그 포트로 알리고, 셸이 되물으면 그대로 돌려준다 */
 function attach() {
   let driver = null
   const human = (e) => {
     if (!e.isTrusted || !driver) return
-    driver.postMessage({ kind: 'human' })
+    driver.postMessage({ kind: 'human', at: Date.now() })
     driver = null
   }
   window.addEventListener('pointerdown', human, true)
@@ -445,6 +445,7 @@ function attach() {
       if (m.op === 'label') return { text: labelOf(m.ref) }
       if (m.op === 'act') {
         driver = port
+        port.onmessage = (back) => port.postMessage(back.data)
         await actOn(m.ref, m.action, m.value)
         return {}
       }
