@@ -13,6 +13,13 @@ Press `Ctrl` twice quickly on its own and the AI assistant comes out. This works
 - What you say to the assistant is kept in [Free chats](../chats/index.md).
 - On Linux with Wayland, you cannot call it while you are in another app. Call it from the tting-task-manager window.
 
+## Ask about what you are looking at
+
+The assistant knows which screen you are looking at. With a mail open, you can just say "make a task from this mail".
+
+- On a plugin's screen, it can also press buttons and fill in boxes for you. It asks you before anything that is hard to undo, such as deleting something or sending it out.
+- When you send a message, the text you see on the screen goes to the AI model with it. Password boxes are not read.
+
 ## Talk to it
 
 Press the microphone button in the input to turn on **Voice mode**. The first time, you need to download a speech recognition model (about 548 MB). Your voice is turned into text on this computer and is not sent anywhere.
