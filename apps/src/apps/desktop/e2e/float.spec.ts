@@ -361,6 +361,7 @@ test('other screens: N brings the same input up, Escape puts it away, sending ke
   // 설정에서는 Esc 가 입력만 닫고, 한 번 더 눌러야 설정에서 나간다
   await page.goto(`${APP}/#/plugins`)
   await page.goto(`${APP}/#/settings?tab=models`)
+  await expect(page.getByRole('button', { name: 'Back to app' })).toBeVisible()
   await page.keyboard.press('n')
   await expect(input(page)).toBeFocused()
   await page.keyboard.press('Escape')
@@ -370,6 +371,7 @@ test('other screens: N brings the same input up, Escape puts it away, sending ke
   await expect(page).toHaveURL(/#\/plugins$/)
 
   await page.goto(`${APP}/#/graph`)
+  await expect(page.locator('[data-screen="graph"]')).toBeVisible()
   await page.keyboard.press('n')
   await input(page).fill('Open this one from the graph')
   await input(page).press('Meta+Enter')
