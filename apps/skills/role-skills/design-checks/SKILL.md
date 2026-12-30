@@ -1,11 +1,11 @@
 ---
 name: design-checks
-description: Gives an agent that cannot see the screen an order of checks while it builds or fixes UI in code, renders banners and redrawn screens to look at them, matches a requirements document with the screens line by line, and writes design guides that agents can follow. Use it when you write a screen in code, choose the words for buttons, empty states and failures, fix what a designer pointed out, or decide whether a mockup can be handed over. Not for QA of a running feature, charts and diagrams that go into a document, choosing a chart type, or logo and brand design.
+description: Gives an agent that cannot see the screen an order of checks while it builds or fixes UI in code, renders banners and redrawn screens to look at them, matches a requirements document with the screens line by line, writes design guides that agents can follow, and picks ready-made figures, components and templates to use on a screen. Use it when you write a screen in code, choose the words for buttons, empty states and failures, fix what a designer pointed out, or decide whether a mockup can be handed over. Not for QA of a running feature, charts and diagrams that go into a document, choosing a chart type, or logo and brand design.
 ---
 
 # Design checks
 
-For an agent that does design work without eyes: it has not seen the mockup, the rendered screen or the exported picture unless it renders one and opens it. The skill covers four tasks and holds two lines in all of them: nothing is called right, identical or complete without the check that decides that claim, and no value, label or copy is invented.
+For an agent that does design work without eyes: it has not seen the mockup, the rendered screen or the exported picture unless it renders one and opens it. The skill covers five tasks and holds two lines in all of them: nothing is called right, identical or complete without the check that decides that claim, and no value, label or copy is invented.
 
 ## Answer the request first
 
@@ -26,6 +26,7 @@ Read the task's file to the end before starting. Paths are relative to this skil
 | Check output that can be rendered: an image stretched to several sizes, a live screen ported into a design tool, slides exported to images. Also turn what such checks caught into placement rules | `references/rendered-output.md` | `scripts/overlap_check.py`, `scripts/png_check.py` |
 | Before review or handoff, split a requirements document line by line, map each line to the drawn screens and give a verdict | `references/requirement-coverage.md` | `scripts/check_table.py` |
 | Write a design or brand guide an agent can follow, or repair one that agents keep breaking | `references/design-guide.md` | `scripts/check_artifact.py` |
+| Find a figure, component library, template or real screen to use instead of drawing one | `references/ready-made.md` | none |
 
 The task file says when to open each of these:
 

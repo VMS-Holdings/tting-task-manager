@@ -1,0 +1,5 @@
+repo=https://github.com/mattpocock/skills.git
+commit=558baad362af1352fb24c7998d758ba15ed8d581
+take=LICENSE
+take=skills/engineering/diagnosing-bugs/SKILL.md references/loop.md
+take=skills/engineering/diagnosing-bugs/scripts scripts

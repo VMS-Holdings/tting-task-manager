@@ -1,0 +1,8 @@
+repo=https://github.com/mattpocock/skills.git
+commit=558baad362af1352fb24c7998d758ba15ed8d581
+take=LICENSE
+take=skills/engineering/codebase-design/SKILL.md references/vocabulary.md
+take=skills/engineering/codebase-design/DEEPENING.md references/deepening.md
+take=skills/engineering/codebase-design/DESIGN-IT-TWICE.md references/design-it-twice.md
+take=skills/engineering/improve-codebase-architecture/SKILL.md references/improve.md
+take=skills/engineering/improve-codebase-architecture/HTML-REPORT.md references/html-report.md

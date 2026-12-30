@@ -1,0 +1,5 @@
+repo=https://github.com/mattpocock/skills.git
+commit=558baad362af1352fb24c7998d758ba15ed8d581
+take=LICENSE
+take=skills/productivity/grilling/SKILL.md references/interview.md
+take=skills/engineering/to-tickets/SKILL.md references/tickets.md

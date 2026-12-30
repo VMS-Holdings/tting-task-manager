@@ -22,9 +22,9 @@ test('the roles come first with their skills, and only the first one is unfolded
   await open(page)
   await expect(role(page, 'reviewer')).toBeVisible() // evaluateAll 은 목록이 뜨기를 기다리지 않는다
   const names = await screen(page).locator('[data-role]').evaluateAll((els) => els.map((e) => e.getAttribute('data-role')))
-  expect(names).toEqual(['developer', 'designer', 'planner', 'manager', 'ai', 'marketing', 'sales', 'hr', 'learning', 'legal', 'life', 'reviewer'])
-  await expect(role(page, 'developer').locator('[data-role-skill]')).toHaveCount(7)
-  await expect(count(page, 'developer')).toHaveText('6 of 7 skills on')
+  expect(names).toEqual(['developer', 'designer', 'planner', 'manager', 'ai', 'marketing', 'video', 'sales', 'hr', 'learning', 'legal', 'life', 'reviewer'])
+  await expect(role(page, 'developer').locator('[data-role-skill]')).toHaveCount(11)
+  await expect(count(page, 'developer')).toHaveText('10 of 11 skills on')
   await expect(role(page, 'designer').locator('[data-role-skill]')).toHaveCount(0)
   await expect(role(page, 'reviewer')).toContainText('My role')
   await expect(page.locator('[data-render-error]')).toHaveCount(0)
@@ -33,9 +33,9 @@ test('the roles come first with their skills, and only the first one is unfolded
 test('a skill and a role are switched on and off, and Restore brings a built-in role back', async ({ page }) => {
   await open(page)
   await skill(page, 'developer', 'paradev').getByRole('switch').click()
-  await expect(count(page, 'developer')).toHaveText('7 of 7 skills on')
+  await expect(count(page, 'developer')).toHaveText('11 of 11 skills on')
   await skill(page, 'developer', 'qa-report').getByRole('switch').click()
-  await expect(count(page, 'developer')).toHaveText('6 of 7 skills on')
+  await expect(count(page, 'developer')).toHaveText('10 of 11 skills on')
   await expect(skill(page, 'developer', 'qa-report').getByRole('button', { name: 'Take qa-report out of Developer' })).toHaveCount(0)
 
   await role(page, 'planner').getByRole('switch', { name: 'Offer the Planner role' }).click()
@@ -74,7 +74,7 @@ test('a skill is added from another role, from my skills, and as a new one, and 
   await mine.getByRole('button', { name: 'Add' }).click()
   await expect(page.getByText('Added weekly-report to Designer')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(count(page, 'designer')).toHaveText('3 of 3 skills on')
+  await expect(count(page, 'designer')).toHaveText('5 of 5 skills on')
   await expect(skill(page, 'designer', 'weekly-report')).toContainText('My skill')
 
   await role(page, 'designer').getByRole('button', { name: 'Take writing out of Designer', exact: true }).click()
@@ -222,7 +222,7 @@ test('the roles that use a skill are turned on in its detail, and my skill is de
   await page.getByTestId('role-skill-delete').click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page).toHaveURL(/#\/settings\?tab=skills$/)
-  await expect(count(page, 'developer')).toHaveText('6 of 7 skills on')
+  await expect(count(page, 'developer')).toHaveText('10 of 11 skills on')
   await expect(count(page, 'reviewer')).toHaveText('1 of 1 skills on')
 })
 

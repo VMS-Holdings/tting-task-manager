@@ -1,0 +1,6 @@
+repo=https://github.com/Motionsites-AI/claude-skill.git
+commit=325d8ba22464cd21de405968d17f7bf1e4ab22ac
+take=LICENSE
+take=plugins/motionsites-web-builder/skills/motionsites-web-builder/SKILL.md SKILL.md
+take=plugins/motionsites-web-builder/skills/motionsites-web-builder/references references
+take=plugins/motionsites-web-builder/skills/motionsites-web-builder/scripts/shoot.py scripts/shoot.py

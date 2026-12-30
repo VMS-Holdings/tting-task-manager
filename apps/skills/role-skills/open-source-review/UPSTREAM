@@ -1,0 +1,4 @@
+repo=https://github.com/ahmedkhaleel2004/gitdiagram.git
+commit=4491aa1830932e6562f6d59ce90633115f26062b
+take=LICENSE
+take=plugins/gitdiagram/skills/repo-architecture/SKILL.md references/gitdiagram.md

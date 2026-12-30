@@ -1,5 +1,5 @@
 repo=https://github.com/paradevai/skills.git
-commit=7aae4fc65f1f5be0cdb6d69f563754fb8c6c9b01
+commit=648dd1b8cb411c087b231100a73fbf5c10987fff
 take=LICENSE.md
 take=skills/automate/SKILL.md references/automate.md
 take=skills/setup/SKILL.md references/setup.md

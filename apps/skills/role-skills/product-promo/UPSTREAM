@@ -1,0 +1,11 @@
+repo=https://github.com/Vincentwei1021/video-shotcraft.git
+commit=ab34074c46f78e9bce3ea8455203d5c684f136eb
+take=LICENSE
+take=SKILL.md references/guide.md
+take=references/pipeline.md
+take=references/guided-free-creation.md
+take=references/aesthetic-rules.md
+take=references/final-review.md
+take=references/music-beat-sync.md
+take=references/sound-design.md
+take=references/sfx-sourcing.md
