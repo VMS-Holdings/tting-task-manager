@@ -20,11 +20,19 @@ struct Mock {
     log: Arc<Mutex<Vec<(String, Value)>>>,
     /// tting.ai 가 돌려줄 상태 코드. 0 이면 200.
     reply: Arc<Mutex<u16>>,
+    /// GitHub 의 검색 말고 다른 요청의 한도를 다 쓴 상태
+    used_up: Arc<Mutex<bool>>,
 }
 
 impl Mock {
     fn push(&self, what: &str, v: Value) {
         self.log.lock().unwrap().push((what.into(), v));
+    }
+    fn within_limit(&self) -> Result<(), StatusCode> {
+        match *self.used_up.lock().unwrap() {
+            true => Err(StatusCode::FORBIDDEN),
+            false => Ok(()),
+        }
     }
     fn count(&self, what: &str) -> usize {
         self.log
@@ -72,24 +80,28 @@ async fn search(
     ]}))
 }
 
-async fn timeline(State(m): State<Mock>, Path(n): Path<i64>) -> Json<Value> {
+type Answer = Result<Json<Value>, StatusCode>;
+
+async fn timeline(State(m): State<Mock>, Path(n): Path<i64>) -> Answer {
     m.push("timeline", json!(n));
+    m.within_limit()?;
     let pr = |num: i64, body: &str| {
         json!({"event": "cross-referenced", "source": {"issue": {
         "number": num, "state": "open", "body": body, "pull_request": {"merged_at": null},
         "html_url": format!("https://github.com/VMS-Holdings/tting-task-manager/pull/{num}"),
         "repository": {"full_name": "VMS-Holdings/tting-task-manager"}}}})
     };
-    Json(json!([
+    Ok(Json(json!([
         pr(223, "#187 을 언급만 한다"),
         pr(220, "Closes #187")
-    ]))
+    ])))
 }
 
-async fn releases() -> Json<Value> {
-    Json(
+async fn releases(State(m): State<Mock>) -> Answer {
+    m.within_limit()?;
+    Ok(Json(
         json!([{"tag_name": "app-v0.1.67", "published_at": "2026-12-18T20:00:14Z", "draft": false}]),
-    )
+    ))
 }
 
 async fn feedback(State(m): State<Mock>, Json(b): Json<Value>) -> (StatusCode, Json<Value>) {
@@ -189,6 +201,19 @@ async fn feedback_tools() {
             .unwrap()
             .contains("#187 in_progress")
     );
+    assert!(!out["summary"].as_str().unwrap().contains("did not answer"));
+
+    // 검색 말고 다른 요청의 한도를 다 써도 찾은 것은 알려 주고, 더 나갔을 수 있다고 적는다.
+    *m.used_up.lock().unwrap() = true;
+    let out = call(&reg, "feedback_lookup", json!({"query": "로그인 취소"}))
+        .await
+        .unwrap();
+    *m.used_up.lock().unwrap() = false;
+    let hits = &out["result"]["matches"];
+    assert_eq!(hits[0]["status"], "open");
+    assert_eq!(hits[2]["status"], "merged");
+    let said = out["summary"].as_str().unwrap();
+    assert!(said.contains("`merged` may already be released"), "{said}");
 
     // 보내기: tting.ai 로, 비밀은 가리고 앱 정보를 싣는다. 가짜 비밀은 레포 비밀 검사에 걸리지 않게 조립한다.
     let leak = format!("{}: hunter22secret 가 보였다", "password");
