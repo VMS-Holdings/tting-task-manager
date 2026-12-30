@@ -25,6 +25,8 @@ pub mod processes;
 pub mod pty;
 pub mod sandbox;
 mod teams;
+#[cfg(feature = "window-drag")]
+mod window_drag;
 
 pub use claude_desktop::claude_desktop_dirs;
 pub use controls::{Sound, change_sound, is_program, launch_program, lock_screen, pick_program};
@@ -44,6 +46,8 @@ pub use process::{
     process_mark, shutdown_signal, spawn_detached,
 };
 pub use teams::{TEAMS_DIR_ENV, open_teams, teams_dir, teams_dir_override};
+#[cfg(feature = "window-drag")]
+pub use window_drag::{DragStep, WindowDrag, Within};
 
 /// 앱 식별자. 키 저장소 service · 자동 시작 항목 · URL 스킴이 이 이름을 쓴다.
 pub const APP_ID: &str = "ai.tting.task-manager";

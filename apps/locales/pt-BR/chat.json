@@ -311,6 +311,7 @@
   "pane_pop": "Abrir em uma nova janela",
   "pane_pop_drop": "Solte para abrir em uma nova janela",
   "pop_return": "Devolver à janela do app",
+  "pop_drop": "Solte para devolver à janela do app",
   "pop_gone": "Este item não existe mais",
   "view_only": "Somente leitura. Fale no chat original",
   "write_here": "Escrever aqui",

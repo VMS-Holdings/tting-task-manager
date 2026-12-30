@@ -8252,6 +8252,7 @@ dependencies = [
  "objc2-foundation",
  "open",
  "portable-pty",
+ "raw-window-handle",
  "serde",
  "serde_json",
  "sys-locale",

@@ -28,15 +28,24 @@ export function parsePop(hash: string): PopTarget | null {
   return p.task && (p.run || p.out) ? p : null
 }
 
+const popId = (p: PopTarget): string => (p.run ? `run:${p.run}` : `out:${p.out}`)
+
 /** `dropped`: 끌어다 놓은 자리에 연다. 열지 못하면 던진다 */
 export async function openPop(p: PopTarget, title: string, dropped: boolean): Promise<void> {
-  const id = p.run ? `run:${p.run}` : `out:${p.out}`
+  const id = popId(p)
   const hash = popHash({ ...p, ws: peekWorkspace() ?? undefined })
   if (inTauri) await shell('pop_open', { id, hash, title, dropped })
   else if (!window.open(`${location.pathname}${location.search}${hash}`, id, 'popup,width=760,height=820')) throw new Error('popup blocked')
 }
 
-type Peer = { draft: string; text: string } | { ask: string } | { route: unknown }
+/** 떼어 낸 창 `id` 를 끌어 앱 창 위에 있다 (데스크톱이 알린다). `at` 은 앱 창 안의 자리(0..1), 벗어나면 null */
+export interface PopOver {
+  id: string
+  at: [x: number, y: number] | null
+  dropped: boolean
+}
+
+type Peer = { draft: string; text: string } | { ask: string } | { route: unknown } | { over: PopOver } | { back: string }
 type Sent = Peer & { from: string }
 
 const PEER = 'tting-task-manager://peer'
@@ -49,12 +58,32 @@ function tell(m: Peer): void {
   else if (channel) postPort(channel, sent)
 }
 
-/** 듣기 시작한 뒤에 끝난다 */
-async function hear(cb: (m: Peer) => void): Promise<void> {
+/** 듣기 시작한 뒤에 끝난다. 답은 그만 듣기다 */
+async function hear(cb: (m: Peer) => void): Promise<() => void> {
   const on = (m: Sent) => m.from !== me && cb(m)
-  if (inTauri) await onShellEvent<Sent>(PEER, on)
-  else channel?.addEventListener('message', (e: MessageEvent<Sent>) => on(e.data))
+  if (inTauri) return onShellEvent<Sent>(PEER, on)
+  const heard = (e: MessageEvent<Sent>) => on(e.data)
+  channel?.addEventListener('message', heard)
+  return () => channel?.removeEventListener('message', heard)
 }
+
+function hearWhile(cb: (m: Peer) => void): () => void {
+  let off: (() => void) | null = null
+  let gone = false
+  void hear(cb).then((f) => (gone ? f() : (off = f)))
+  return () => {
+    gone = true
+    off?.()
+  }
+}
+
+/** 떼어 낸 창을 끄는 동안 앱 창이 듣는다 */
+export const onPopOver = (cb: (o: PopOver) => void): (() => void) => hearWhile((m) => 'over' in m && cb(m.over))
+
+/** 앱 창에 놓인 떼어 낸 창에게 돌아오라고 한다 */
+export const callBack = (id: string): void => tell({ back: id })
+
+export const onCallBack = (p: PopTarget, cb: () => void): (() => void) => hearWhile((m) => 'back' in m && m.back === popId(p) && cb())
 
 /** 앱 창을 앞으로 가져와 그 화면을 연다 */
 export async function openInApp(route: unknown): Promise<void> {
@@ -77,7 +106,7 @@ export async function shareDrafts(opts: { ask?: string; onRoute?: (route: unknow
   await hear((m) => {
     if ('draft' in m) fillDraft(m.draft, m.text)
     else if ('ask' in m) peekDraft(m.ask) && tell({ draft: m.ask, text: peekDraft(m.ask) })
-    else opts.onRoute?.(m.route)
+    else if ('route' in m) opts.onRoute?.(m.route)
   })
   // 듣기 전에 물으면 답을 놓치고, 빈 입력이 앱 창에서 쓰던 글을 덮는다
   if (opts.ask) tell({ ask: opts.ask })
