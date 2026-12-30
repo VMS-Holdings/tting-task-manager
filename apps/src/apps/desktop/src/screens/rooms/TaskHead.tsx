@@ -37,6 +37,7 @@ import { LiveBadge, moveTask, PriorityName, statusLabel, StatusIcon, StatusName,
 import { AssigneeField, DueField, type FieldPatch, ProjectField } from '../../parts/task-fields'
 import { isLocalSource, projectOf, sourceName, topicOf } from '../../parts/task-source'
 import { WorkPlaceLine } from '../../parts/work-place'
+import { closeCard, finishCard, useCardClosed } from './closed-cards'
 import { taskDesc, useDraft } from './task-desc'
 import { DraftActions, TaskDescription } from './TaskDescription'
 import { TaskTitle } from './TaskTitle'
@@ -81,7 +82,9 @@ export function TaskHead({
   const [confirmDelete, setConfirmDelete] = React.useState(false)
   const parts = detail ? partsOf(detail) : []
   const more = parts.length > 0
-  const finishAsk = !!detail?.item.meta.finish_ask && detail.item.status !== 'done'
+  const finish = detail?.item.meta.finish_ask && detail.item.status !== 'done' ? finishCard(detail.item) : undefined
+  const finishClosed = useCardClosed(finish)
+  const finishAsk = !!finish && !finishClosed
 
   const measured = React.useRef(onContent)
   measured.current = onContent
@@ -205,6 +208,8 @@ export function TaskHead({
                 {t('common.done')}
               </Button>
             }
+            onDismiss={() => closeCard(finish)}
+            dismissLabel={t('common.close')}
           >
             {t('chat.finish_ask_hint')}
           </Banner>

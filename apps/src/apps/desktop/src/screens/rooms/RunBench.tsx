@@ -27,6 +27,7 @@ import { WorkPlaceLine } from '../../parts/work-place'
 import { act } from '../../shell/data'
 import { lastReport, resultPlace, seqAt } from './blocks'
 import { ChatPane } from './ChatPane'
+import { closeCard, stoppedCard, useCardClosed } from './closed-cards'
 import { DeleteRunDialog } from './DeleteRun'
 import { PaneName, type PaneSwap } from './PaneName'
 import { PrBadge } from './PrBadge'
@@ -117,6 +118,8 @@ export function RunBench({
   }
   const editingGoal = !!useDraft(runGoal, run.id)
   const state = runStateLabel(run.state)
+  const stopped = stopError(run)
+  const stoppedClosed = useCardClosed(stoppedCard(run))
   const previewing = mode === 'preview' && mine.length > 0
   const reply = async (text: string, files: string[]) => {
     const r = await act('runs.reply', { run: run.id, text, ...(files.length ? { files } : {}) })
@@ -288,7 +291,11 @@ export function RunBench({
             ]}
           />
         )}
-        {stopError(run) ? <Banner tone="danger" title={t('chat.run_stopped_title')}>{stopError(run)}</Banner> : null}
+        {stopped && !stoppedClosed ? (
+          <Banner tone="danger" title={t('chat.run_stopped_title')} onDismiss={() => closeCard(stoppedCard(run))} dismissLabel={t('common.close')}>
+            {stopped}
+          </Banner>
+        ) : null}
       </div>
 
       <div className="min-h-0 flex-1">

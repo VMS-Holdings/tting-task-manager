@@ -3,36 +3,10 @@ import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { chatNews, HIDDEN_MAX, parseHidden, withHidden } from './task-chat-hidden'
+import { chatNews } from './task-chat-hidden'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const KEY = 'tting-task-manager.task-chat-hidden'
-
-describe('숨긴 할 일 목록', () => {
-  it('못 읽는 값은 아무것도 숨기지 않은 것이다', () => {
-    for (const raw of [null, '', '{', 'null', '3', '{"a":1}', '"#T1"']) expect(parseHidden(raw)).toEqual([])
-    expect(parseHidden('["#T1", 2, null, "#T2"]')).toEqual(['#T1', '#T2'])
-  })
-
-  it('무작위로 숨기고 보여도: 마지막에 한 대로 남고, 두 번 해도 같고, 저장했다 읽어도 같고, 끝없이 늘지 않는다', () => {
-    let seed = 7
-    const rand = (n: number) => (seed = (seed * 48271) % 2147483647) % n
-    let list: string[] = []
-    const want = new Map<string, boolean>()
-    for (let i = 0; i < 2000; i++) {
-      const [task, on] = [`#T${rand(40)}`, rand(2) === 1]
-      list = withHidden(list, task, on)
-      want.set(task, on)
-      expect(withHidden(list, task, on)).toEqual(list)
-      expect(parseHidden(JSON.stringify(list))).toEqual(list)
-      expect(new Set(list).size).toBe(list.length)
-      for (const [t, hidden] of want) expect(list.includes(t)).toBe(hidden)
-    }
-    for (let i = 0; i < HIDDEN_MAX + 20; i++) list = withHidden(list, `#N${i}`, true)
-    expect(list).toHaveLength(HIDDEN_MAX)
-    expect(list.at(-1)).toBe(`#N${HIDDEN_MAX + 19}`)
-  })
-})
 
 describe('숨긴 대화의 표시', () => {
   it('승인이 먼저고, 쓰는 중이면 아직 새 답이 아니고, 읽었으면 없다', () => {
