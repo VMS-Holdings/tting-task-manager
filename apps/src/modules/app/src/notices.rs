@@ -427,6 +427,7 @@ mod tests {
             ("server.notice.mail_draft_ready", "mail"),
             ("server.notice.account_needs_reauth", "account"),
             ("server.notice.agent_account_switched", "account"),
+            ("server.notice.agent_account_expired", "account"),
             ("server.notice.job_failed", "work"),
             ("server.notice.market_run_done", "work"),
             ("server.notice.tting_message", "tting"),

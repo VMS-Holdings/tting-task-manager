@@ -52,6 +52,7 @@
   "switch_account": "Changer",
   "account_switched": "Passé à {name}",
   "account_add": "Ajouter un compte",
+  "account_expired": "Connexion expirée",
   "account_add_hint": "Connectez-vous dans le navigateur et tting-task-manager conserve la connexion. Changer de compte change aussi {name} dans votre terminal.",
   "account_login_waiting": "Connectez-vous dans le navigateur",
   "account_login_hint": "Pour ajouter un autre compte, choisissez-le sur la page de connexion. Il apparaît ici une fois terminé.",

@@ -14,7 +14,7 @@ use tting_task_manager_config::Config;
 use tting_task_manager_db::rusqlite::{Row, params};
 use tting_task_manager_db::{Json, Ms, RowExt, Store, all, exec, first, scalar};
 use tting_task_manager_figma as figma;
-use tting_task_manager_model::catalog;
+use tting_task_manager_model::{catalog, login};
 use tting_task_manager_runtime::{Ctx, PluginServer};
 use tting_task_manager_server_kit::NoticeLevel;
 use tting_task_manager_slack as slack;
@@ -88,6 +88,8 @@ pub struct JobRun {
     pub origin: String,
     pub output: Option<String>,
     pub error: Option<String>,
+    /// 로그인이 만료돼 실패했으면 다시 로그인할 CLI
+    pub sign_in: Option<Engine>,
     pub cost_usd: Option<f64>,
     pub started_at: DateTime<Utc>,
     pub finished_at: Option<DateTime<Utc>>,
@@ -161,6 +163,10 @@ impl JobRun {
             state: r.get("state")?,
             origin: r.get("origin")?,
             output: r.get("output")?,
+            sign_in: r
+                .get::<_, Option<String>>("error")?
+                .as_deref()
+                .and_then(login::expired),
             error: r.get("error")?,
             cost_usd: r.get("cost_usd")?,
             started_at: r.time("started_at")?,
@@ -491,6 +497,10 @@ async fn finish(
         })
         .await?;
     ctx.events.changed("jobs");
+    let sign_in = error.as_deref().and_then(login::expired);
+    if let Some(cli) = sign_in {
+        login::report(cli);
+    }
     if (job.notify && !quiet) || state == "failed" {
         let (level, key, vars) = match &error {
             None if job.starter.is_some() => (
@@ -502,6 +512,11 @@ async fn finish(
                 NoticeLevel::Ok,
                 "server.notice.job_done",
                 json!({"title": job.title}),
+            ),
+            Some(_) if let Some(cli) = sign_in => (
+                NoticeLevel::Error,
+                "server.notice.job_signed_out",
+                json!({"title": job.title, "cli": cli.name()}),
             ),
             Some(e) => (
                 NoticeLevel::Error,

@@ -116,7 +116,8 @@ interface Methods {
   'agents.clis': [{}, { items: T.CliState[] }]
   'agents.set_system_model': [{ role: T.SystemModelRole; model: string; effort?: T.Effort }, Ok]
   'agents.switch': [{ provider: string; account: string }, Ok]
-  'agents.login': [{ provider: string }, Ok]
+  /** `again`: 계정을 더하는 것이 아니라 쓰는 로그인을 새로 한다 */
+  'agents.login': [{ provider: string; again?: boolean }, Ok]
   'agents.cancel_login': [{ provider: string }, Ok]
   'agents.remove_account': [{ provider: string; account: string }, T.AgentsOverview]
   'agents.refresh_usage': [{ provider?: string }, T.UsageRefresh]

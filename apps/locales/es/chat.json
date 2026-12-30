@@ -275,6 +275,7 @@
   "now": "Ahora: {text}",
   "now_output": "Resultado: {name}",
   "auto_resume": "Se retomó la respuesta interrumpida",
+  "sign_in_unanswered": "Sin respuesta: la sesión de {cli} había caducado",
   "auto_delegated": "{n, plural, one {Llegó la respuesta de # trabajo delegado} other {Llegaron las respuestas de # trabajos delegados}}",
   "auto_delegate": "Encargo delegado",
   "cut_title": "La respuesta se cortó aquí",

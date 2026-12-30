@@ -275,6 +275,7 @@
   "now": "いま: {text}",
   "now_output": "成果物 {name}",
   "auto_resume": "途切れた返信の続きを受け取っています",
+  "sign_in_unanswered": "{cli} のログインが切れていたため、返信できませんでした",
   "auto_delegated": "任せた作業 {n} 件の返信を受け取りました",
   "auto_delegate": "任せた依頼",
   "cut_title": "返信がここで途切れました",

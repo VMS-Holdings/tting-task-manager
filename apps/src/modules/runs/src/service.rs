@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use tting_task_manager_app::removal;
 use tting_task_manager_app::tasks::{self, Item};
-use tting_task_manager_base::chat_models::can_switch_model;
+use tting_task_manager_base::chat_models::{Engine, can_switch_model};
 use tting_task_manager_base::{AppError, AppResult, refs::to_ref};
 use tting_task_manager_chat::{ChatEngine, SessionExtras, engine};
 use tting_task_manager_mcp::str_arg;
@@ -18,6 +18,9 @@ use tting_task_manager_skills::{role_id, slots};
 use crate::model::{self, NewRun, Run};
 use crate::rules::{self, MAX_NUDGES, MAX_RESUMES};
 use tting_task_manager_base::text::clip;
+
+/// 다시 로그인했을 때 이어 갈 Run 의 나이. 더 오래된 것은 사람이 다시 시작한다.
+const SIGNED_OUT_FOR: chrono::TimeDelta = chrono::TimeDelta::days(7);
 
 /// Run 세션을 움직이는 쪽. 기본은 chat 엔진, 시험은 가짜.
 #[async_trait]
@@ -611,6 +614,32 @@ impl RunService {
 
     /// Restart: stopped·failed·done 만. 할 일이 끝났으면 읽기 전용.
     pub async fn restart(self: &Arc<Self>, run_id: &str) -> AppResult<Run> {
+        self.restart_saying(run_id, "delegated-runs/run-restart-message", "restart")
+            .await
+    }
+
+    /// 다시 로그인한 뒤: 그 CLI 의 로그인이 만료돼 멈춘 Run 을 이어 간다.
+    pub async fn signed_in(self: &Arc<Self>, cli: Engine) -> AppResult<()> {
+        let since = chrono::Utc::now() - SIGNED_OUT_FOR;
+        for run in model::failed_since(self.ctx.app_sqlite()?, since).await? {
+            if run.signed_out() != Some(cli) {
+                continue;
+            }
+            let skill = "delegated-runs/session-resume-after-sign-in";
+            // 그사이 끝낸 할 일의 Run 은 이어 가지 않는다
+            if let Err(e) = self.restart_saying(&run.id, skill, "resume").await {
+                tracing::info!(run = %run.id, error = %e, "run not resumed after sign-in");
+            }
+        }
+        Ok(())
+    }
+
+    async fn restart_saying(
+        self: &Arc<Self>,
+        run_id: &str,
+        skill: &str,
+        auto: &str,
+    ) -> AppResult<Run> {
         let pool = self.ctx.app_sqlite()?.clone();
         let run = model::get(&pool, run_id).await?;
         if !matches!(run.state.as_str(), "stopped" | "failed" | "done") {
@@ -639,13 +668,10 @@ impl RunService {
                 if matches!(tasks::status_of(&task), "backlog" | "todo" | "in_review") {
                     tting_task_manager_app::finish::move_to(&pool, &task.id, "in_progress").await?;
                 }
-                let msg = self.ctx.skills.get().render(
-                    "delegated-runs/run-restart-message",
-                    "message",
-                    &slots! {"run" => run.id.as_str()},
-                )?;
+                let slots = slots! {"run" => run.id.as_str()};
+                let msg = self.ctx.skills.get().render(skill, "message", &slots)?;
                 self.driver()
-                    .send(sid, &msg, json!({"auto": "restart", "run": run.id}))
+                    .send(sid, &msg, json!({"auto": auto, "run": run.id}))
                     .await?;
                 self.emit(&r);
                 Ok(r)

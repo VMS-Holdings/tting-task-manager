@@ -52,6 +52,7 @@
   "switch_account": "전환",
   "account_switched": "{name} 계정으로 바꿨어요",
   "account_add": "계정 더하기",
+  "account_expired": "로그인 만료",
   "account_add_hint": "브라우저에서 로그인하면 tting-task-manager 가 로그인을 보관해요. 전환하면 터미널의 {name} 도 같이 바뀌어요.",
   "account_login_waiting": "브라우저에서 로그인하세요",
   "account_login_hint": "다른 계정을 더하려면 로그인 화면에서 그 계정으로 바꾸세요. 마치면 여기에 나와요.",

@@ -52,6 +52,7 @@
   "switch_account": "切换",
   "account_switched": "已切换到 {name}",
   "account_add": "添加账号",
+  "account_expired": "登录已过期",
   "account_add_hint": "在浏览器中登录后，tting-task-manager 会保管该登录。切换时，终端中的 {name} 也会一起切换。",
   "account_login_waiting": "请在浏览器中登录",
   "account_login_hint": "要添加其他账号，请在登录页面切换到该账号。完成后会显示在这里。",

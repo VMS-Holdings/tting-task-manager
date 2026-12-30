@@ -22,6 +22,7 @@ use tting_task_manager_base::chat_models::{Engine, engine_model_id};
 use tting_task_manager_base::text::clip;
 use tting_task_manager_base::{AppError, AppResult};
 use tting_task_manager_cli_host::{Conn, Exit, Hosts, Spawn, Why};
+use tting_task_manager_model::login;
 use tting_task_manager_runtime::{Approved, Card, Ctx, PluginServer, plugin_tool};
 
 use crate::about_me::{self, about_me};
@@ -56,6 +57,8 @@ const INTERRUPT_WITHIN: Duration = Duration::from_secs(1);
 const DRAFT_EVERY: Duration = Duration::from_secs(1);
 /// 앱이 꺼져 끊긴 답을 스스로 이어 가는 횟수. 넘으면 끊긴 채로 두고 사용자가 고른다.
 const MAX_RESUMES: i64 = 3;
+/// 다시 로그인했을 때 이어 갈 대화의 나이. 더 오래된 것은 사람이 다시 묻는다.
+const SIGNED_OUT_FOR: chrono::TimeDelta = chrono::TimeDelta::days(7);
 /// 이어 갈 때 건네는 쓰던 글의 끝부분
 const CUT_TEXT_CHARS: usize = 12_000;
 const LEFT_FOR: Duration = Duration::from_secs(60 * 60);
@@ -1862,6 +1865,15 @@ impl ChatEngine {
         is_error: bool,
         subtype: Option<String>,
     ) -> AppResult<()> {
+        match login::expired(&text).filter(|_| is_error) {
+            Some(cli) => {
+                let pool = self.ctx.app_sqlite()?;
+                store::mark_signed_out(pool, &r.session_id, &text, cli, r.at()).await?;
+                login::report(cli);
+            }
+            None if !is_error => crate::agents::login_works(&self.ctx, r.engine),
+            None => {}
+        }
         let open = {
             let st = r.st.lock().expect("st lock");
             !st.cut && !st.tripped && (st.reconnect || !st.queue.is_empty() || st.background > 0)
@@ -2195,6 +2207,30 @@ impl ChatEngine {
             }
         }
         ok
+    }
+
+    /// 다시 로그인한 뒤: 로그인이 만료돼 답하지 못한 대화를 이어 간다.
+    pub(crate) async fn resume_signed_out(self: &Arc<Self>, cli: Engine) -> AppResult<()> {
+        let since = chrono::Utc::now() - SIGNED_OUT_FOR;
+        let ids = store::signed_out(self.ctx.app_sqlite()?, cli, since).await?;
+        let msg = self.ctx.skills.get().render(
+            "delegated-runs/session-resume-after-sign-in",
+            "message",
+            &tting_task_manager_skills::Slots::new(),
+        )?;
+        for id in ids {
+            if self.is_busy(&id) {
+                continue;
+            }
+            // `resume`: 화면이 「끊긴 답을 이어서 받아요」로 적는다
+            if let Err(e) = self
+                .restart(&id, Some(&msg), json!({"auto": "resume"}))
+                .await
+            {
+                tracing::warn!(session = %id, error = %e, "resume after sign-in failed");
+            }
+        }
+        Ok(())
     }
 
     /// 다른 엔진으로 넘긴다 (work_handoff): 끊고, 모델을 바꾸고, 이월 표시. 다음 발화가 새 엔진에서 이어 간다.

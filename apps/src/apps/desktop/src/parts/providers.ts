@@ -9,6 +9,9 @@ export const INSTALLERS = { homebrew: 'Homebrew', npm: 'npm', pnpm: 'pnpm', bun:
 
 export const providerName = (id: string): string => NAMES[id] ?? id
 
+/** CLI 가 낸 영어 오류 대신 보이는 글 */
+export const signInExpired = (cli: string): string => t('shell.sign_in_expired', { cli: providerName(cli) })
+
 export type UsedProvider = Provider & { usage: NonNullable<Provider['usage']> }
 
 /** 사용량 자료가 있는 제공자만 (설치 안 됨 · 못 읽음 · 빈 목록은 뺀다) */

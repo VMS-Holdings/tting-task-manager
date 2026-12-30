@@ -1,6 +1,7 @@
 // Run 상태 → 점 색 · 이름, Run 의 이름표
 import type { LiveKind, Run, RunState } from '../../api-types'
 import { t } from '../../i18n'
+import { signInExpired } from '../../parts/providers'
 import { runLive, runTone } from './run-state'
 
 export { runLive, runTone }
@@ -20,7 +21,10 @@ export const runTitle = (r: Run) => (r.note ?? r.draft_title ?? r.id).split('\n'
 export const waitingKind = (r: Run): LiveKind | null => (r.live && r.live !== 'working' ? r.live : null)
 
 /** 멈춘 까닭. 다시 일하거나 결과를 낸 Run 에 남은 지난 오류는 보이지 않는다 */
-export const stopError = (r: Pick<Run, 'state' | 'last_error'>): string | undefined => ((r.state === 'failed' || r.state === 'stopped') && r.last_error) || undefined
+export function stopError(r: Pick<Run, 'state' | 'last_error' | 'sign_in'>): string | undefined {
+  if (r.state !== 'failed' && r.state !== 'stopped') return undefined
+  return r.sign_in ? signInExpired(r.sign_in) : (r.last_error ?? undefined)
+}
 
 /** 목록 칸 묶음 */
 export type RunGroup = 'live' | 'check' | 'done' | 'stopped'

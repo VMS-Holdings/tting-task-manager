@@ -52,6 +52,7 @@
   "switch_account": "Trocar",
   "account_switched": "Conta alterada para {name}",
   "account_add": "Adicionar conta",
+  "account_expired": "Login expirado",
   "account_add_hint": "Entre pelo navegador e o tting-task-manager guarda o login. Ao trocar, {name} no seu terminal também muda.",
   "account_login_waiting": "Entre pelo navegador",
   "account_login_hint": "Para adicionar outra conta, troque para ela na página de login. Ela aparece aqui quando você terminar.",

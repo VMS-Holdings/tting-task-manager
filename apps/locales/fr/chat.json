@@ -275,6 +275,7 @@
   "now": "En ce moment : {text}",
   "now_output": "Livrable : {name}",
   "auto_resume": "Reprise de la réponse interrompue",
+  "sign_in_unanswered": "Pas de réponse : la connexion à {cli} avait expiré",
   "auto_delegated": "{n, plural, one {Réponse reçue de # travail délégué} other {Réponses reçues de # travaux délégués}}",
   "auto_delegate": "Demande déléguée",
   "cut_title": "La réponse s’est arrêtée ici",

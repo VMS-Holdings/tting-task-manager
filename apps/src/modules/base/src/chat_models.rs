@@ -14,6 +14,13 @@ impl Engine {
             Engine::Agy => Engine::Claude,
         }
     }
+    /// 화면과 알림에 적는 이름.
+    pub fn name(self) -> &'static str {
+        match self {
+            Engine::Claude => "Claude Code",
+            Engine::Agy => "Antigravity",
+        }
+    }
 }
 
 pub const AGY_PREFIX: &str = "agy:";

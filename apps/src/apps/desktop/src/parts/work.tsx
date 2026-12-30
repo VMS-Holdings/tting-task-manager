@@ -5,6 +5,7 @@ import type { LiveItem } from '../api-types'
 import { ago, hhmm, type MsgKey, t } from '../i18n'
 import { openTurns, useClosedTurns } from './closed-turns'
 import { modelLabel } from './models'
+import { signInExpired } from './providers'
 import { LiveBadge, sourceName } from './task'
 import { TURN_SCOPES, turnDetail, turnTitle } from './turn'
 
@@ -42,7 +43,7 @@ export const workDetail = (i: LiveItem): string => {
 
 /** 일하는 중 · 내 차례면 「지금: …」, 실패면 그 까닭, 끝났으면 결과물 이름 */
 export const workNow = (i: LiveItem | undefined): string | null =>
-  i?.now ? (i.group === 'broken' ? i.now : t('chat.now', { text: i.now })) : i?.output ? t('chat.now_output', { name: i.output }) : null
+  i?.sign_in ? signInExpired(i.sign_in) : i?.now ? (i.group === 'broken' ? i.now : t('chat.now', { text: i.now })) : i?.output ? t('chat.now_output', { name: i.output }) : null
 
 export function StateBadge({ state }: { state: LiveItem['state'] }) {
   if (state === 'asked') return null

@@ -80,6 +80,15 @@ fn prompt_skills_render() {
     );
     assert!(
         s.render(
+            "delegated-runs/session-resume-after-sign-in",
+            "message",
+            &slots! {}
+        )
+        .unwrap()
+        .contains("Signed in again")
+    );
+    assert!(
+        s.render(
             "delegated-runs/session-carry-over",
             "message",
             &slots! {"transcript" => "T"}

@@ -12,6 +12,7 @@ use tting_task_manager_base::chat_models::{Engine, engine_model_id, split_effort
 use tting_task_manager_base::{AppError, AppResult};
 use tting_task_manager_config::{EditOp, MODEL_ROLES, WorkArea};
 use tting_task_manager_model::catalog::{self, Catalog, EngineModels};
+use tting_task_manager_model::login;
 use tting_task_manager_runtime::Ctx;
 use tting_task_manager_server_kit::NoticeLevel;
 
@@ -186,7 +187,7 @@ pub async fn refresh_models(ctx: &Arc<Ctx>, only: Option<&str>) -> AppResult<Val
         ctx.events.notice(
             NoticeLevel::Info,
             "server.notice.agent_cli_replaced",
-            json!({"cli": cli_name(gone), "used": cli_name(used)}),
+            json!({"cli": gone.name(), "used": used.name()}),
             None,
         );
     }
@@ -361,13 +362,6 @@ fn label(provider: &str) -> &str {
     }
 }
 
-fn cli_name(e: Engine) -> &'static str {
-    match e {
-        Engine::Claude => "Claude Code",
-        Engine::Agy => "Antigravity",
-    }
-}
-
 /// 한 번에 전환 하나.
 static SWITCHING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -388,22 +382,28 @@ pub async fn switch(ctx: &Arc<Ctx>, provider: &str, account: &str) -> AppResult<
         json!({"provider": label(provider), "account": out["name"]}),
         None,
     );
+    signed_in(ctx, provider).await;
     refresh_soon(ctx, provider);
     Ok(out)
 }
 
 /// `agents.login` — 브라우저 로그인을 띄우고 바로 돌아온다. 끝나면 알림과 `changed { scope: 'agents' }`.
-pub fn login(ctx: &Arc<Ctx>, provider: &str) -> AppResult<Value> {
+/// `again` 이면 쓰는 로그인을 새로 한다: 다른 계정으로 로그인해도 그 계정을 바로 쓴다.
+pub fn login(ctx: &Arc<Ctx>, provider: &str, again: bool) -> AppResult<Value> {
     let provider = provider_key(provider)?;
     engine(ctx).accounts().begin_login(provider)?;
     ctx.events.changed("agents");
     let ctx = ctx.clone();
     tokio::spawn(async move {
-        let (level, key, vars) = match finish_login(&ctx, provider).await {
+        let (level, key, vars) = match finish_login(&ctx, provider, again).await {
             Ok(None) => return ctx.events.changed("agents"),
-            Ok(Some(name)) => (
+            Ok(Some((name, renewed))) => (
                 NoticeLevel::Info,
-                "server.notice.agent_account_added",
+                if renewed {
+                    "server.notice.agent_account_renewed"
+                } else {
+                    "server.notice.agent_account_added"
+                },
                 json!({"provider": label(provider), "account": name}),
             ),
             Err(e) => {
@@ -428,18 +428,111 @@ pub fn login(ctx: &Arc<Ctx>, provider: &str) -> AppResult<Value> {
     Ok(json!({"ok": true}))
 }
 
-async fn finish_login(ctx: &Arc<Ctx>, provider: &'static str) -> AppResult<Option<String>> {
-    let acc = engine(ctx).accounts();
+/// 로그인한 계정과, 쓰던 로그인을 새로 했는지. 취소했으면 `None`.
+async fn finish_login(
+    ctx: &Arc<Ctx>,
+    provider: &'static str,
+    again: bool,
+) -> AppResult<Option<(String, bool)>> {
+    let eng = engine(ctx);
+    let acc = eng.accounts();
     let Some(kept) = acc.sign_in(provider).await? else {
         return Ok(None);
     };
     let _g = SWITCHING.lock().await;
     let first = acc.current(provider).is_none();
-    acc.finish_login(provider, &kept).await?;
-    if first {
+    let again = again || acc.expired(provider);
+    let msg = resume_message(ctx)?;
+    // 떠 있는 CLI 는 지난 로그인을 쥐고 있다
+    let held = if again && provider == "claude" {
+        eng.hold().await
+    } else {
+        vec![]
+    };
+    let out = acc.finish_login(provider, &kept, again).await;
+    eng.resume_after_switch(&held, &msg).await;
+    let used = out?;
+    if used {
+        signed_in(ctx, provider).await;
         refresh_soon(ctx, provider);
     }
-    Ok(Some(kept.who.name()))
+    Ok(Some((kept.who.name(), used && !first)))
+}
+
+fn login_subject(provider: &str) -> String {
+    format!("agent_login:{}", cli_accounts::view_id(provider))
+}
+
+fn worker_of(provider: &str) -> Option<Engine> {
+    let w = cli_accounts::WORKERS;
+    w.into_iter().find(|(_, p)| *p == provider).map(|(e, _)| e)
+}
+
+/// 쓰는 로그인이 새로 됐다: 만료 알림을 거두고, 로그인이 만료돼 멈춘 대화를 이어 간다. Run 은 이 `changed` 를 들은 runs 모듈이 잇는다.
+async fn signed_in(ctx: &Arc<Ctx>, provider: &'static str) {
+    let eng = engine(ctx);
+    eng.accounts().mark_renewed(provider);
+    ctx.events.resolved(&login_subject(provider));
+    let Some(cli) = worker_of(provider) else {
+        return;
+    };
+    // 이어 갈 대화가 대신 쓰던 CLI 로 가지 않게 먼저 쓸 수 있는 것으로 돌린다
+    if let Err(e) = clis(ctx).await {
+        tracing::warn!(error = %e, "usable clis not read");
+    }
+    if let Err(e) = eng.resume_signed_out(cli).await {
+        tracing::warn!(error = %e, "conversations not resumed after sign-in");
+    }
+    ctx.events.changed_with("agents", json!({"signed_in": cli}));
+}
+
+/// 턴이 제대로 끝났다. 만료로 적어 둔 CLI 면 터미널에서 다시 로그인한 것이다.
+pub(crate) fn login_works(ctx: &Arc<Ctx>, cli: Engine) {
+    let found = cli_accounts::WORKERS.into_iter().find(|(e, _)| *e == cli);
+    if let Some((_, provider)) = found
+        && engine(ctx).accounts().mark_working(provider)
+    {
+        let ctx = ctx.clone();
+        tokio::spawn(async move { signed_in(&ctx, provider).await });
+    }
+}
+
+/// CLI 가 로그인이 만료됐다고 하는 것을 듣는다. 대화 · Run · 뒤 작업 어디서 났든 처음 한 번만 알린다.
+pub fn spawn_login_watch(ctx: &Arc<Ctx>) {
+    let (ctx, mut seen) = (ctx.clone(), login::watch());
+    tokio::spawn(async move {
+        use tokio::sync::broadcast::error::RecvError;
+        loop {
+            match seen.recv().await {
+                Ok(cli) => login_expired(&ctx, cli).await,
+                Err(RecvError::Lagged(_)) => {}
+                Err(RecvError::Closed) => break,
+            }
+        }
+    });
+}
+
+async fn login_expired(ctx: &Arc<Ctx>, cli: Engine) {
+    let found = cli_accounts::WORKERS.into_iter().find(|(e, _)| *e == cli);
+    let Some((_, provider)) = found else {
+        return;
+    };
+    if !engine(ctx).accounts().mark_expired(provider).await {
+        return;
+    }
+    tracing::warn!(provider, "cli sign-in expired");
+    ctx.events.notice_about(
+        &login_subject(provider),
+        NoticeLevel::Warn,
+        "server.notice.agent_account_expired",
+        json!({"cli": cli.name()}),
+        Some(json!({"screen": "settings", "tab": "models"})),
+    );
+    ctx.events.changed("agents");
+    // 다른 CLI 를 쓸 수 있으면 뒤 작업을 그쪽으로 옮긴다
+    if let Err(e) = clis(ctx).await {
+        tracing::warn!(error = %e, "usable clis not read");
+    }
 }
 
 pub fn cancel_login(ctx: &Arc<Ctx>, provider: &str) -> AppResult<Value> {
@@ -523,10 +616,7 @@ pub fn update_cli(ctx: &Arc<Ctx>, provider: &str) -> AppResult<Value> {
 
 async fn run_update(ctx: &Arc<Ctx>, provider: &'static str) {
     let eng = engine(ctx);
-    let worker = cli_accounts::WORKERS
-        .into_iter()
-        .find(|(_, p)| *p == provider);
-    let worker = worker.map(|(e, _)| e);
+    let worker = worker_of(provider);
     if let Some(e) = worker {
         eng.begin_update(e);
     }
@@ -622,10 +712,15 @@ pub fn spawn_usage(ctx: &Arc<Ctx>, plan: PollPlan) {
     });
 }
 
-/// 앱 밖 전환 감지 (5초마다): 끊고 새 계정으로 이어 간다.
+/// 앱 밖 전환 감지 (5초마다): 끊고 새 계정으로 이어 간다. 만료된 로그인을 터미널에서 새로 했는지도 본다.
 pub async fn watch_external(ctx: &Arc<Ctx>, w: &Mutex<ClaudeWatch>) -> AppResult<()> {
     let eng = engine(ctx);
     let acc = eng.accounts();
+    for (_, provider) in cli_accounts::WORKERS {
+        if acc.expired(provider) && !acc.still_expired(provider).await {
+            signed_in(ctx, provider).await;
+        }
+    }
     let changed = w.lock().expect("watch lock").poll(&acc);
     let Some((from, to)) = changed else {
         return Ok(());
@@ -646,6 +741,7 @@ pub async fn watch_external(ctx: &Arc<Ctx>, w: &Mutex<ClaudeWatch>) -> AppResult
         json!({}),
         None,
     );
+    signed_in(ctx, "claude").await;
     refresh_soon(ctx, "claude");
     Ok(())
 }

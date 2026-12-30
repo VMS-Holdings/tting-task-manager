@@ -571,6 +571,8 @@ export interface Provider {
   accounts: AgentAccount[]
   /** 지금 쓰는 계정의 이름 */
   primary: string | null
+  /** 지금 쓰는 로그인이 만료됐다 */
+  expired?: boolean
   /** 로그인을 보관했다가 바꿔 끼울 수 있다 */
   switchable: boolean
   /** Codex 가 로그인을 OS 키 저장소에 둬서 바꿀 수 없다 */
@@ -786,6 +788,8 @@ export type Recur = { kind: 'weekly'; weekdays: number[]; at_minute: number } | 
 
 export type JobRunState = 'running' | 'done' | 'failed' | 'skipped'
 export interface BatchJobRun {
+  /** 로그인이 만료돼 실패했으면 다시 로그인할 CLI */
+  sign_in?: CliState['id'] | null
   id: string
   job_id: string
   state: JobRunState
@@ -886,6 +890,8 @@ export interface Run {
   pending_result: boolean
   merged_from: string | null
   last_error: string | null
+  /** 로그인이 만료돼 멈췄으면 다시 로그인할 CLI */
+  sign_in?: CliState['id'] | null
   waiting_for: string | null
   started_at: string
   updated_at: string
@@ -937,6 +943,8 @@ export interface LiveItem {
   parent: string | null
   /** 지금 하는 일이나 기다리는 까닭 한 줄 */
   now: string | null
+  /** 로그인이 만료돼 실패했으면 다시 로그인할 CLI */
+  sign_in?: CliState['id'] | null
   output: string | null
   finished_at: string | null
   route: RouteTarget

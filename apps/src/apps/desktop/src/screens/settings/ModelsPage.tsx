@@ -267,11 +267,18 @@ function Accounts({ p, onChanged }: { p: Provider; onChanged: () => void }) {
             <span className="flex items-center gap-2">
               <span className="font-medium">{a.name}</span>
               {a.primary ? <Badge tone="accent">{t('settings.primary')}</Badge> : null}
+              {a.primary && p.expired ? <Badge tone="danger">{t('settings.account_expired')}</Badge> : null}
             </span>
           }
           hint={[a.org, !a.primary && a.usage_cached_at ? t('settings.usage_cached', { when: ago(a.usage_cached_at) }) : null].filter(Boolean).join(' · ') || undefined}
         >
-          {a.primary ? null : (
+          {a.primary ? (
+            p.switchable ? (
+              <Button size="sm" disabled={busy || !!p.login_since} onClick={() => void run(act('agents.login', { provider: p.id, again: true }))}>
+                {t('shell.sign_in_again')}
+              </Button>
+            ) : null
+          ) : (
             <>
               <Button size="sm" disabled={busy || !!p.login_since} onClick={() => void run(act('agents.switch', { provider: p.id, account: a.id }), t('settings.account_switched', { name: a.name }))}>
                 {t('settings.switch_account')}

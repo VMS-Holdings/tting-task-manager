@@ -5,6 +5,7 @@ import * as React from 'react'
 import { openUrl } from '../../api'
 import type { Run } from '../../api-types'
 import { useT } from '../../i18n'
+import { providerName } from '../../parts/providers'
 import { LiveBadge, StatusIcon } from '../../parts/task'
 import { useAct, useLatest } from '../../shell/data'
 import { computerRoute, go } from '../../shell/nav'
@@ -145,6 +146,7 @@ function RunRoom({ computer, run, active, reload }: Omit<Place, 'name'> & { run:
   const asked = waitingKind(run)
   const live = runLive(run.state)
   const state = runStateLabel(run.state)
+  const stopped = stopError(run)
   const report = React.useMemo(() => lastReport(view.messages), [view.messages])
   const place = React.useMemo(() => resultPlace(view.messages), [view.messages])
   // 기록은 뒤의 몇 줄만 온다. 결과 확인을 기다리면 보고한 줄이 안 왔어도 지난 결과가 아니다
@@ -183,7 +185,7 @@ function RunRoom({ computer, run, active, reload }: Omit<Place, 'name'> & { run:
           </>
         ) : null}
       </div>
-      {stopError(run) ? <ErrorLine className="mx-4 mt-3">{stopError(run)}</ErrorLine> : null}
+      {stopped ? <ErrorLine className="mx-4 mt-3">{run.sign_in ? t('shell.sign_in_expired_away', { cli: providerName(run.sign_in) }) : stopped}</ErrorLine> : null}
       <div className="min-h-0 flex-1">
         <ChatPane
           session={run.session_id}

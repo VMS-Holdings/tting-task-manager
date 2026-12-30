@@ -275,6 +275,7 @@
   "now": "지금: {text}",
   "now_output": "결과물 {name}",
   "auto_resume": "끊긴 답을 이어서 받아요",
+  "sign_in_unanswered": "{cli} 로그인이 만료돼 답하지 못했어요",
   "auto_delegated": "맡긴 일 {n}개의 답을 받았어요",
   "auto_delegate": "맡긴 요청",
   "cut_title": "답이 여기서 끊겼어요",

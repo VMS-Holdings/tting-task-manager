@@ -52,6 +52,7 @@
   "switch_account": "Cambiar",
   "account_switched": "Cambiado a {name}",
   "account_add": "Añadir cuenta",
+  "account_expired": "Sesión caducada",
   "account_add_hint": "Inicia sesión en el navegador y tting-task-manager guardará la sesión. Al cambiar de cuenta también cambia {name} en tu terminal.",
   "account_login_waiting": "Inicia sesión en el navegador",
   "account_login_hint": "Para añadir otra cuenta, cámbiala en la página de inicio de sesión. Aparecerá aquí cuando termines.",

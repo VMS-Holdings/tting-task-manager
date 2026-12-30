@@ -1,5 +1,5 @@
 //! 가짜 `claude` 로 엔진 배관 시험: authorize → 턴 끝 재기동(새 --mcp-config + --resume + 이어 가기),
-//! 계정 전환 → 응답 중 세션 hold → 새 계정으로 --resume.
+//! 계정 전환 → 응답 중 세션 hold → 새 계정으로 --resume, 로그인 만료 → 다시 로그인하면 답하지 못한 말을 이어 간다.
 //! 키체인은 가짜 Runner, 홈은 임시 폴더다.
 
 use std::collections::BTreeMap;
@@ -11,6 +11,7 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use tokio::sync::broadcast::Receiver;
 use tting_task_manager_base::AppResult;
+use tting_task_manager_base::hash::sha256_hex;
 use tting_task_manager_chat::{Accounts, Home, Out, Runner};
 use tting_task_manager_chat::{AuthOutcome, Authorizer, engine_with, store};
 use tting_task_manager_config::Config;
@@ -112,8 +113,27 @@ impl Runner for Kc {
             _ => ok(String::new()),
         })
     }
-    fn has(&self, _bin: &str) -> bool {
-        false
+    async fn run_env(
+        &self,
+        _bin: &str,
+        _args: &[String],
+        env: &[(&str, String)],
+        _t: Duration,
+    ) -> AppResult<Out> {
+        // 브라우저에서 a 로 다시 로그인했다
+        let dir = &env[0].1;
+        let service = format!("Claude Code-credentials-{}", &sha256_hex(dir)[..8]);
+        let login = json!({"claudeAiOauth": {"accessToken": "ta-new"}}).to_string();
+        self.0.lock().unwrap().insert(service, login);
+        let who = json!({"oauthAccount": {"accountUuid": "ua", "emailAddress": "a@x.com"}});
+        std::fs::write(Path::new(dir).join(".claude.json"), who.to_string()).unwrap();
+        Ok(Out {
+            ok: true,
+            ..Default::default()
+        })
+    }
+    fn has(&self, bin: &str) -> bool {
+        bin == "claude"
     }
 }
 
@@ -132,6 +152,7 @@ async fn authorize_reconnect_and_account_switch() {
     let tmp = tempfile::tempdir().unwrap();
     authorize_reconnects(tmp.path()).await;
     account_switch_resumes(tmp.path()).await;
+    signing_in_again_answers(tmp.path()).await;
 }
 
 /// 실행 중이 아니면 인가만, 응답 중이면 턴 끝에 새 --mcp-config 로 다시 띄워 이어 간다.
@@ -311,4 +332,102 @@ async fn account_switch_resumes(tmp: &Path) {
     assert!(msgs.iter().any(|m| m.meta["auto"] == "account_switch"
         && m.text.as_deref().unwrap_or("").contains("Account switch")));
     eng.stop(&s2.id);
+}
+
+/// 로그인이 만료된 턴은 로그인 단추를 달 수 있게 적히고, 다시 로그인하면 그 말에 답한다.
+async fn signing_in_again_answers(tmp: &Path) {
+    let args_log = tmp.join("args.log");
+    let home = Home::new(tmp.join("userhome2"));
+    std::fs::create_dir_all(&home.root).unwrap();
+    let who = json!({"oauthAccount": {"accountUuid": "ua", "emailAddress": "a@x.com"}});
+    std::fs::write(home.claude_json(), who.to_string()).unwrap();
+    let kc = Arc::new(Kc::default());
+    kc.0.lock().unwrap().insert(
+        "Claude Code-credentials".into(),
+        json!({"claudeAiOauth": {"accessToken": "ta"}}).to_string(),
+    );
+    let t = TestCtx::sqlite("{}").await;
+    let ctx = t.ctx.clone();
+    let pool = ctx.app_sqlite().unwrap();
+    let eng = engine_with(
+        &ctx,
+        Accounts::new(home, kc.clone(), Arc::new(MemoryStore::default())),
+        fake_auth(),
+    );
+    tting_task_manager_chat::testing::spawn_login_watch(&ctx);
+
+    let said = "Failed to authenticate: OAuth session expired and could not be refreshed";
+    let turn = |text: &str, is_error: bool| {
+        [
+            json!({"type":"system","subtype":"init","session_id":"x"}),
+            json!({"type":"assistant","message":{"content":[{"type":"text","text":text}]},"parent_tool_use_id":null}),
+            json!({"type":"result","subtype":"success","is_error":is_error,"result":text,"total_cost_usd":0.0}),
+        ]
+        .iter()
+        .map(Value::to_string)
+        .collect::<Vec<_>>()
+        .join("\n")
+    };
+    let expired = tmp.join("expired.jsonl");
+    std::fs::write(&expired, turn(said, true)).unwrap();
+    set_env("FAKE_FIXTURE", expired.to_str().unwrap());
+    let room = async || {
+        let model = Some("claude-haiku-5-5");
+        let s = tting_task_manager_chat::create_room(&ctx, None, model, None, None).await;
+        s.unwrap().id
+    };
+    let (asked, moved_on) = (room().await, room().await);
+    let mut rx = ctx.events.subscribe();
+    for id in [&asked, &moved_on] {
+        eng.send(id, "이슈 정리해줘", json!({})).await.unwrap();
+        next_chat(&mut rx, id, "done", 15).await.expect("만료된 턴");
+    }
+    let last = async |id: &str| store::messages(pool, id, None, 50).await.unwrap().pop();
+    let m = last(&asked).await.unwrap();
+    assert_eq!(
+        (m.role.as_str(), m.text.as_deref()),
+        ("assistant", Some(said))
+    );
+    assert_eq!(m.meta["sign_in"], "claude");
+    assert_eq!(m.meta["is_error"], true);
+    for _ in 0..100 {
+        if eng.accounts().expired("claude") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(eng.accounts().expired("claude"), "만료를 알아챘다");
+    // 만료된 뒤 다른 말이 이어진 대화는 다시 묻지 않는다
+    store::add_message(pool, &moved_on, "user", Some("됐어"), json!({}))
+        .await
+        .unwrap();
+
+    let works = tmp.join("works.jsonl");
+    std::fs::write(&works, turn("정리했어요", false)).unwrap();
+    set_env("FAKE_FIXTURE", works.to_str().unwrap());
+    let before = args_lines(&args_log).len();
+    let mut rx = ctx.events.subscribe();
+    tting_task_manager_chat::rpc(ctx.clone())
+        .call("agents.login", json!({"provider": "claude"}))
+        .await
+        .unwrap();
+    next_chat(&mut rx, &asked, "done", 15)
+        .await
+        .expect("이어 간 턴");
+    assert_eq!(
+        kc.0.lock().unwrap()["Claude Code-credentials"],
+        json!({"claudeAiOauth": {"accessToken": "ta-new"}}).to_string()
+    );
+    assert!(!eng.accounts().expired("claude"));
+    let spawned = &args_lines(&args_log)[before..];
+    assert_eq!(spawned.len(), 1, "{spawned:?}");
+    let msgs = store::messages(pool, &asked, None, 50).await.unwrap();
+    assert!(msgs.iter().any(|m| m.meta["auto"] == "resume"
+        && m.text.as_deref().unwrap_or("").contains("Signed in again")));
+    assert_eq!(
+        last(&asked).await.unwrap().text.as_deref(),
+        Some("정리했어요")
+    );
+    assert_eq!(last(&moved_on).await.unwrap().text.as_deref(), Some("됐어"));
+    eng.stop(&asked);
 }

@@ -10,6 +10,7 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tting_task_manager_base::AppResult;
+use tting_task_manager_model::login;
 use tting_task_manager_runs::{Ended, Live, LiveDetail, LiveKind};
 use tting_task_manager_runtime::Ctx;
 use tting_task_manager_server_kit::Rpc;
@@ -129,6 +130,7 @@ fn ended_item(e: &Ended, d: LiveDetail) -> Row {
     v["job"] = json!(e.job);
     if e.failed {
         v["now"] = json!(e.error);
+        v["sign_in"] = json!(e.error.as_deref().and_then(login::expired));
     }
     if e.job.is_some() {
         v["route"] = json!({"screen": "trigger", "tab": "scheduler"});
@@ -436,6 +438,7 @@ mod tests {
         assert_eq!(group, Group::Broken);
         assert_eq!(v["state"], "failed");
         assert_eq!(v["now"], "worktree conflict");
+        assert!(v["sign_in"].is_null());
         assert_eq!(v["finished_at"], json!(at(30)));
         assert_eq!(row(false, false).group, Group::Done);
         assert_eq!(row(false, true).group, Group::Seen);

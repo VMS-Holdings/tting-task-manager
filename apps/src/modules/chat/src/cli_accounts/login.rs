@@ -63,14 +63,26 @@ impl Accounts {
         out
     }
 
-    /// 새 로그인과 지금 로그인을 보관한다. 로그인한 계정이 없었으면 새 계정을 바로 쓴다.
-    pub async fn finish_login(&self, provider: &'static str, kept: &Kept) -> AppResult<()> {
+    /// 새 로그인과 지금 로그인을 보관한다. 새 로그인을 바로 쓰게 됐으면 `true`:
+    /// 로그인한 계정이 없었거나, 같은 계정이거나, 쓰는 로그인을 새로 하려고 했을 때(`again`).
+    pub async fn finish_login(
+        &self,
+        provider: &'static str,
+        kept: &Kept,
+        again: bool,
+    ) -> AppResult<bool> {
         self.load().await?;
+        let now = self.current(provider);
+        let used = again || now.is_none_or(|w| w.id == kept.who.id);
+        // 바꿔 끼우며 보관하는 지금 로그인이 같은 계정의 새 로그인을 덮지 않게 나중에 보관한다
+        let put = if used {
+            self.swap(provider, kept).await
+        } else {
+            self.keep_current(provider).await
+        };
         self.keep(provider, kept).await?;
-        if self.current(provider).is_none() {
-            return self.swap(provider, kept).await;
-        }
-        self.keep_current(provider).await
+        put?;
+        Ok(used)
     }
 
     async fn wait(

@@ -375,6 +375,63 @@ async fn checklist_restart_session_keeps_state() {
     assert_eq!(error("working").await, None);
 }
 
+/// 로그인이 만료돼 멈춘 Run 은 다시 로그인하면 이어 간다. 일이 다른 Run 으로 넘어갔거나 할 일이 끝났으면 두고, 다른 까닭으로 멈춘 것도 둔다.
+#[tokio::test]
+async fn a_run_stopped_by_an_expired_login_goes_on_after_signing_in() {
+    use tting_task_manager_base::chat_models::Engine;
+    let Some(e) = env().await else { return };
+    let svc = service(&e.ctx);
+    let said = "Failed to authenticate: OAuth session expired and could not be refreshed";
+    let fail = async |r: &model::Run, why: &str| {
+        let s = r.session_id.clone().unwrap();
+        let ev = json!({"type": "error", "sessionId": s, "message": why});
+        svc.on_chat_event(&ev).await.unwrap();
+    };
+    let one = async |title: &str| {
+        let t = task(&e.ctx, title).await;
+        let args = json!({"ref": format!("#{t}"), "note": title, "role": "developer"});
+        let r = call(&e, "run_request", args, None).await.unwrap();
+        svc.tick().await.unwrap();
+        (t, run(&e, r["run"].as_str().unwrap()).await)
+    };
+    let (_, stopped) = one("로그인이 만료됨").await;
+    let (_, other) = one("다른 오류").await;
+    let (finished, closed) = one("끝낸 할 일").await;
+    fail(&stopped, said).await;
+    fail(&other, "same tool call 10 times").await;
+    fail(&closed, said).await;
+    let task_with_two = task(&e.ctx, "이어받은 일").await;
+    let (first, later) = two_runs(&e, &task_with_two).await;
+    let (first, later) = if first.started_at <= later.started_at {
+        (first, later)
+    } else {
+        (later, first)
+    };
+    fail(&first, said).await;
+    tting_task_manager_app::finish::move_to(e.ctx.app_sqlite().unwrap(), &finished, "done")
+        .await
+        .unwrap();
+    assert_eq!(run(&e, &stopped.id).await.to_json()["sign_in"], "claude");
+    assert_eq!(run(&e, &other.id).await.to_json()["sign_in"], Value::Null);
+
+    svc.signed_in(Engine::Agy).await.unwrap();
+    assert_eq!(run(&e, &stopped.id).await.state, "failed", "다른 CLI 다");
+    svc.signed_in(Engine::Claude).await.unwrap();
+    let r = run(&e, &stopped.id).await;
+    assert_eq!((r.state.as_str(), r.last_error), ("working", None));
+    for id in [&other.id, &closed.id, &first.id] {
+        assert_eq!(run(&e, id).await.state, "failed");
+    }
+    assert_eq!(run(&e, &later.id).await.state, later.state);
+    let sends = e.fake.sends.lock().unwrap();
+    let again: Vec<_> = sends
+        .iter()
+        .filter(|(_, m)| m.contains("Signed in again"))
+        .map(|(s, _)| s.clone())
+        .collect();
+    assert_eq!(again, [stopped.session_id.unwrap()]);
+}
+
 #[tokio::test]
 async fn checklist_no_duplicate_run_request() {
     let Some(e) = env().await else { return };
