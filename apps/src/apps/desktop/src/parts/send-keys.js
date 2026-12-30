@@ -1,0 +1,1 @@
+addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.defaultPrevented || !'kK,/[]=+-_0'.includes(e.key)) return; e.preventDefault(); parent.postMessage({ kind: 'key', key: e.key, code: e.code, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey }, '*') })

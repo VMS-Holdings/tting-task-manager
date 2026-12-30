@@ -6,6 +6,7 @@ import { livePage, openChatFile, openUrl } from '../../api'
 import type { ChatFile, ChatFileKind } from '../../api-types'
 import { useT } from '../../i18n'
 import { useLatest } from '../../shell/data'
+import { useFrameKeys, withKeys, withKeysOnly } from '../frame-keys'
 import { bytesOf } from './outputs'
 
 export const hasSource = (k: ChatFileKind) => k === 'doc' || k === 'html' || k === 'code'
@@ -75,7 +76,9 @@ function Page({ id, version, html, raw }: { id: string; version: string; html: s
   const t = useT()
   const scripted = /<script\b/i.test(raw)
   const [on, setOn] = React.useState(false)
-  const page = on ? livePage(id, version, raw) : null
+  const page = on ? livePage(id, version, withKeys(raw)) : null
+  const frame = React.useRef<HTMLIFrameElement>(null)
+  useFrameKeys(frame)
   return (
     <div className="flex h-full flex-col bg-muted">
       {scripted ? (
@@ -89,9 +92,9 @@ function Page({ id, version, html, raw }: { id: string; version: string; html: s
       ) : null}
       <div className="min-h-0 flex-1 p-3">
         {page ? (
-          <iframe key="live" title={t('chat.preview')} sandbox="allow-scripts" {...page} className="size-full rounded-lg border border-line bg-panel" data-testid="file-live" />
+          <iframe ref={frame} key="live" title={t('chat.preview')} sandbox="allow-scripts" {...page} className="size-full rounded-lg border border-line bg-panel" data-testid="file-live" />
         ) : (
-          <iframe key={html} title={t('chat.preview')} sandbox="" srcDoc={html} className="size-full rounded-lg border border-line bg-panel" data-testid="file-page" />
+          <iframe ref={frame} key={html} title={t('chat.preview')} sandbox="allow-scripts" srcDoc={withKeysOnly(html)} className="size-full rounded-lg border border-line bg-panel" data-testid="file-page" />
         )}
       </div>
     </div>

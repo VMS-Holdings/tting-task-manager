@@ -46,7 +46,8 @@ export class FrameLink {
       this.offer(w, nonce)
       return
     }
-    if (mine && !this.live) this.onMessage(m)
+    // 키는 칸 문서에 넣은 스크립트(send-keys.js)가 포트를 모른 채 보낸다
+    if (mine && (!this.live || m.kind === 'key')) this.onMessage(m)
   }
 
   post(msg: Msg): void {
