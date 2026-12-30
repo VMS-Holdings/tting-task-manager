@@ -324,7 +324,7 @@ pub(crate) async fn failed_since(db: &Store, since: DateTime<Utc>) -> AppResult<
             &format!(
                 "SELECT {COLS} FROM runs WHERE state = 'failed' AND finished_at >= ?1 AND deleted_at IS NULL
                    AND NOT EXISTS (SELECT 1 FROM runs later WHERE later.task_id = runs.task_id
-                                   AND later.deleted_at IS NULL AND later.started_at > runs.started_at)
+                                   AND later.deleted_at IS NULL AND (later.started_at, later.rowid) > (runs.started_at, runs.rowid))
                  ORDER BY started_at"
             ),
             params![Ms(since)],
