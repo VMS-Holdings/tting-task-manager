@@ -559,6 +559,8 @@ pub struct ReleaseArgs {
     /// 나갔는지 모르는 메일을 한 번 더 보낸다.
     #[serde(default)]
     pub again: bool,
+    /// 불만 신고에 넣을 그림. 화면에서 빼거나 가린 뒤의 것
+    pub images: Option<Vec<crate::pictures::Picture>>,
     pub _via: Option<Value>,
 }
 

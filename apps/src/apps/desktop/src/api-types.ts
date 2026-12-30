@@ -517,6 +517,26 @@ export interface AttachedFile {
   size: number
 }
 
+export type OutputState = 'held' | 'queued' | 'sending' | 'sent' | 'failed' | 'canceled'
+
+/** 밖으로 내보낼 것 한 줄 */
+export interface OutputRow {
+  id: string
+  target: string
+  kind: string
+  payload: Record<string, unknown>
+  state: OutputState
+  result: { error?: SendError } | null
+  created_at: string
+}
+
+/** 화면이 다시 그린 그림 */
+export interface Picture {
+  mime: 'image/jpeg'
+  /** base64 */
+  data: string
+}
+
 /** 메시지와 함께 보낸 파일 (`meta.files`). `inline`: 그림을 그대로 보냈다 (아니면 사본의 경로로 알렸다) */
 export interface SentFile extends AttachedFile {
   inline: boolean

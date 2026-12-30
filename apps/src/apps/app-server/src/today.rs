@@ -174,7 +174,7 @@ fn message_turn(m: WaitingMessage) -> Turn {
             .task_id
             .as_deref()
             .map(tting_task_manager_base::refs::to_ref),
-        detail: Some(m.room),
+        detail: Some(m.room).filter(|r| !r.is_empty()),
         uncertain: m.uncertain,
         error: m.error,
         at: Some(m.created_at),
@@ -592,6 +592,25 @@ mod tests {
         assert_eq!(v["author"], "agent");
         assert!(v.get("uncertain").is_none());
         assert_eq!(v["route"], json!({"screen": "mail", "tab": "drafts"}));
+    }
+
+    #[test]
+    fn feedback_for_the_team_shows_its_title_and_no_room() {
+        let t = message_turn(WaitingMessage {
+            id: "O3".into(),
+            service: "tting".into(),
+            room: String::new(),
+            text: "카드에 닫기 단추가 없음".into(),
+            task_id: None,
+            uncertain: false,
+            error: None,
+            created_at: at(0),
+        });
+        let v = serde_json::to_value(&t).unwrap();
+        assert_eq!(v["subject"], "tting:O3");
+        assert_eq!(v["title"], "카드에 닫기 단추가 없음");
+        assert_eq!(v["detail"], json!(null));
+        assert_eq!(v["route"], json!({"screen": "today", "key": "O3"}));
     }
 
     #[test]

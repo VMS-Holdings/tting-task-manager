@@ -37,8 +37,9 @@ pub(crate) enum Went {
 #[derive(Debug, Clone, Serialize)]
 pub struct WaitingMessage {
     pub id: String,
-    /// `kakaotalk` · `slack` · `teams` · `figma`
+    /// `kakaotalk` · `slack` · `teams` · `figma` · `tting`(tting-task-manager 팀에 보내는 신고)
     pub service: String,
+    /// 신고는 비어 있다
     pub room: String,
     pub text: String,
     pub task_id: Option<String>,
@@ -61,8 +62,8 @@ pub async fn waiting_messages(ctx: &Ctx) -> AppResult<Vec<WaitingMessage>> {
         crate::teams::KIND,
         crate::figma::KIND,
     ];
-    let rows = ctx
-        .app_sqlite()?
+    let db = ctx.app_sqlite()?;
+    let mut rows = db
         .read(move |c| {
             all(
                 c,
@@ -74,12 +75,16 @@ pub async fn waiting_messages(ctx: &Ctx) -> AppResult<Vec<WaitingMessage>> {
             )
         })
         .await?;
+    rows.extend(crate::pictures::waiting(db, LIST_MAX).await?);
     let shown = |r: OutputRow| {
         let of = |k: &str| r.result.as_ref()?.get(k).cloned();
         let text = |k: &str| r.payload[k].as_str().map(str::to_string);
         WaitingMessage {
             room: text("room").unwrap_or_default(),
-            text: text("shown").or_else(|| text("text")).unwrap_or_default(),
+            text: ["shown", "text", "title"]
+                .into_iter()
+                .find_map(text)
+                .unwrap_or_default(),
             uncertain: of("uncertain").is_some(),
             error: of("error"),
             service: r.target.clone(),

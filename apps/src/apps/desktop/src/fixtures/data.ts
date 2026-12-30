@@ -22,6 +22,9 @@ export const KAKAOTALK = SEED === 'kakaotalk'
 export const TEAMS = SEED === 'teams'
 export const SLACK = SEED === 'slack'
 export const FIGMA = SEED === 'figma'
+/** `?seed=report`: tting-task-manager 팀에 보낼 의견이 화면 그림 셋(하나는 열 수 없음)과 함께 기다리는 상태. `?seed=report-off` 는 팀이 오늘 더 받지 않는 상태 */
+export const REPORT_OFF = SEED === 'report-off'
+export const REPORT = SEED === 'report' || REPORT_OFF
 export const COMPUTERS = SEED === 'computers'
 /** `?seed=elsewhere`: 앱에는 연결한 것이 없고 Claude Code 와 tting 계정에만 연결돼 있는 상태 */
 export const ELSEWHERE = SEED === 'elsewhere'

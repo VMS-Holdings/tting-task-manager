@@ -1342,7 +1342,15 @@
       "server.notice.agent_account_expired",
       "server.error.agent_account_expired",
       "settings.account_expired",
-      "server.notice.job_signed_out"
+      "server.notice.job_signed_out",
+      "today.turn_report",
+      "today.turn_report_title",
+      "today.turn_report_hint",
+      "today.turn_report_uncover",
+      "today.turn_report_unreadable",
+      "today.turn_report_partly",
+      "server.error.feedback_limit",
+      "server.notice.feedback_waiting"
     ],
     "zh-Hans": [
       "server.error.skillhub_exists",
@@ -2683,7 +2691,15 @@
       "server.notice.agent_account_expired",
       "server.error.agent_account_expired",
       "settings.account_expired",
-      "server.notice.job_signed_out"
+      "server.notice.job_signed_out",
+      "today.turn_report",
+      "today.turn_report_title",
+      "today.turn_report_hint",
+      "today.turn_report_uncover",
+      "today.turn_report_unreadable",
+      "today.turn_report_partly",
+      "server.error.feedback_limit",
+      "server.notice.feedback_waiting"
     ],
     "es": [
       "server.error.skillhub_exists",
@@ -4015,7 +4031,15 @@
       "server.notice.agent_account_expired",
       "server.error.agent_account_expired",
       "settings.account_expired",
-      "server.notice.job_signed_out"
+      "server.notice.job_signed_out",
+      "today.turn_report",
+      "today.turn_report_title",
+      "today.turn_report_hint",
+      "today.turn_report_uncover",
+      "today.turn_report_unreadable",
+      "today.turn_report_partly",
+      "server.error.feedback_limit",
+      "server.notice.feedback_waiting"
     ],
     "fr": [
       "server.error.skillhub_exists",
@@ -5348,7 +5372,15 @@
       "server.notice.agent_account_expired",
       "server.error.agent_account_expired",
       "settings.account_expired",
-      "server.notice.job_signed_out"
+      "server.notice.job_signed_out",
+      "today.turn_report",
+      "today.turn_report_title",
+      "today.turn_report_hint",
+      "today.turn_report_uncover",
+      "today.turn_report_unreadable",
+      "today.turn_report_partly",
+      "server.error.feedback_limit",
+      "server.notice.feedback_waiting"
     ],
     "pt-BR": [
       "server.error.skillhub_exists",
@@ -6681,7 +6713,15 @@
       "server.notice.agent_account_expired",
       "server.error.agent_account_expired",
       "settings.account_expired",
-      "server.notice.job_signed_out"
+      "server.notice.job_signed_out",
+      "today.turn_report",
+      "today.turn_report_title",
+      "today.turn_report_hint",
+      "today.turn_report_uncover",
+      "today.turn_report_unreadable",
+      "today.turn_report_partly",
+      "server.error.feedback_limit",
+      "server.notice.feedback_waiting"
     ]
   }
 }

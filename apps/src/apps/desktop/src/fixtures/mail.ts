@@ -3,7 +3,7 @@ import type { MailAddr, MailRow } from '../api-types'
 import { mailSenders } from './accounts'
 import { EMPTY } from './data'
 import { recordSent } from './mailbox'
-import { isMessage, sendMessage, takeMessage } from './messenger'
+import { heldReports, isMessage, isReport, sendMessage, sendReport, takeMessage } from './messenger'
 import { FixtureError, type Handlers } from './types'
 import { changed } from './changed'
 
@@ -115,12 +115,14 @@ export default {
     changed('outputs')
     return null
   },
+  'outputs.list': ({ state }) => ({ items: state === 'held' ? heldReports() : [], enabled: true }),
   'outputs.cancel': ({ id }) => {
     if (!isMessage(id)) throw new FixtureError('not_found', `output ${id}`)
     takeMessage(id)
     return null
   },
-  'outputs.release': ({ id, revision }) => {
+  'outputs.release': ({ id, revision, images }) => {
+    if (isReport(id)) return sendReport(images)
     if (isMessage(id)) {
       sendMessage(id)
       return { ok: true }

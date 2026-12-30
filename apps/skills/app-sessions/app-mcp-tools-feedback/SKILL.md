@@ -21,7 +21,7 @@ Search matches words, so a match may be about something else: read the title and
 2 to 4 short words of the problem in Korean, the language the team writes issues in, without particles (for example: `로그인 취소`). Matches with every word come first, then matches with any word. Qualifiers such as `repo:` or `is:` are dropped.
 
 ## feedback_report
-Sends one report to the tting-task-manager team through tting.ai; the team reads it in Slack. Sends right away without an approval card. The app version and OS are attached automatically. Secrets are masked, and the names the app knows as mine (people, workspaces, projects, connected accounts, mail addresses, my home folder) are swapped for placeholders such as `project-1` before sending — write invented names yourself so that nothing is left for that. The team takes fewer than 100 a day from everyone, and the same title is sent only once.
+Sends one report to the tting-task-manager team through tting.ai; the team reads it in Slack. Without `images` it is sent right away, with no approval card. With `images` nothing is sent yet: the report waits in Today, where I look over the pictures, cover or take out parts, and send it myself. Then tell me it is waiting there for me; do not say it was sent, and do not call this again without `images` to get it out. The app version and OS are attached automatically. Secrets are masked, and the names the app knows as mine (people, workspaces, projects, connected accounts, mail addresses, my home folder) are swapped for placeholders such as `project-1` before sending — write invented names yourself so that nothing is left for that. The team takes fewer than 100 a day from everyone, and the same title is sent only once.
 
 ## feedback_report.args.title
 One line saying what is wrong, as a fact about the app (for example: `브라우저 로그인을 기다리는 동안 취소가 없다`). Not a request to me, not a quote of my words, and no name from my work.
@@ -55,3 +55,6 @@ Number of an existing issue this report adds information to.
 
 ## feedback_report.args.related
 Numbers of earlier issues or pull requests this report follows up (for example a fix that did not hold).
+
+## feedback_report.args.images
+Pictures that show the problem, up to 4: the paths listed with the files I attached to this conversation. Pass them when I attached a screenshot of tting-task-manager and the picture says more than words (a layout, a color, a mark I drew on it). Only pictures attached to this conversation or its task can go; for any other picture, ask me to attach it here. Still describe in `body` what to look at in each one, because the team may get the text without the pictures. Leave it out when the picture is about my work and not about the app.

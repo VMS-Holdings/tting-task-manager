@@ -6,7 +6,7 @@ import { type DraftFile, uploadFiles } from '../files'
 import { bytesOf } from './outputs'
 
 /** 보내는 그림의 긴 변 */
-const MAX_SIDE = 1600
+export const MAX_SIDE = 1600
 
 const token = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
 
@@ -14,7 +14,7 @@ function toBlob(c: HTMLCanvasElement): Promise<Blob> {
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('canvas is empty'))), 'image/png'))
 }
 
-function loadImage(url: string): Promise<HTMLImageElement> {
+export function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((ok, no) => {
     const img = new Image()
     img.onload = () => ok(img)

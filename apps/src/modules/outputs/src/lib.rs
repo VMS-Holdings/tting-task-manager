@@ -9,6 +9,7 @@ mod kakaotalk;
 mod mail;
 mod message;
 mod messenger;
+mod pictures;
 mod rate;
 mod send;
 mod slack;
@@ -69,6 +70,11 @@ pub async fn has_drafted(ctx: &Ctx) -> AppResult<bool> {
 /// 앱이 뜰 때 한 번: 보내던 중에 꺼진 것은 나갔는지 모른다고 표시한다.
 pub async fn boot(ctx: &Ctx) {
     mail::boot(ctx).await;
+    if let Ok(db) = ctx.app_sqlite()
+        && let Err(e) = pictures::boot(db).await
+    {
+        tracing::warn!(error = %e, "unfinished report not held");
+    }
 }
 
 /// 받은 메일 하나 (「할 일로」가 원문을 확인한다).
@@ -590,6 +596,9 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
             }
             slack::KIND => slack::release(&c, &a.id, a._via.is_some()).await?,
             figma::KIND => figma::release(&c, &a.id, a._via.is_some()).await?,
+            feedback::KIND => {
+                return pictures::release(&c, &a.id, a.images, a._via.is_some()).await;
+            }
             _ => {
                 release(db, &a.id).await?;
                 c.events.changed("outputs");

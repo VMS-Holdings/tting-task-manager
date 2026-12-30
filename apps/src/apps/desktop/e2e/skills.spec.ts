@@ -74,7 +74,8 @@ test('the app instructions are grouped by use, and a click edits one in place', 
   await open(page)
   await fold(page, 'own').click()
   const groups = layer(page, 'own').locator('[data-own-group]')
-  expect(await groups.evaluateAll((els) => els.map((e) => e.getAttribute('data-own-group')))).toEqual(['app-sessions', 'delegated-runs', 'batch', 'enrich', 'knowledge', 'skillhub', 'agents'])
+  // 펼친 뒤 목록이 오기까지 기다린다
+  await expect.poll(() => groups.evaluateAll((els) => els.map((e) => e.getAttribute('data-own-group')))).toEqual(['app-sessions', 'delegated-runs', 'batch', 'enrich', 'knowledge', 'skillhub', 'agents'])
   const group = (id: string) => layer(page, 'own').locator(`[data-own-group="${id}"]`)
   await expect(group('delegated-runs').locator('[data-own]')).toHaveCount(0)
   await group('delegated-runs').getByRole('button').first().click()

@@ -301,8 +301,10 @@ interface Methods {
   'mail.mark': [T.MailMark, T.MailDone]
   /** 지금 메일을 받는다. 받지 못한 연결의 이름이 온다 */
   'mail.refresh': [{}, { failed: string[] }]
+  'outputs.list': [{ state?: T.OutputState; limit?: number }, { items: T.OutputRow[]; enabled: boolean }]
   'outputs.cancel': [{ id: string }, unknown]
-  'outputs.release': [{ id: string; revision?: string; again?: boolean }, Ok]
+  /** `images`: 신고에 넣을 그림(가린 것). 신고에는 꼭 준다(없으면 빈 목록). 답의 `images` 는 팀에 닿은 수 */
+  'outputs.release': [{ id: string; revision?: string; again?: boolean; images?: T.Picture[] }, { ok: true; images?: number }]
   'tting.status': [{}, T.TtingStatus]
   'tting.check': [{}, { items: T.TtingHealth[] }]
   'tting.connectors': [{}, { items: T.TtingConnector[]; manage_url: string }]
