@@ -1,0 +1,16 @@
+{
+  "name": "Notepad",
+  "description": "Edits plain text files in the folders you shared.",
+  "home_desc": "Files in the default folder that this app opens show up here. Open any other file from Files.",
+  "new_file": "New file",
+  "untitled": "untitled",
+  "unsaved": "Not saved",
+  "files": "Files",
+  "save": "Save",
+  "saved": "Saved",
+  "revert": "Revert",
+  "stale": "This is your unsaved text. The file has changed since, and saving will overwrite those changes.",
+  "drafts": "Unsaved text",
+  "no_room": "There’s no room left to keep unsaved text. Save it now.",
+  "gone": "This file can’t be opened, so only your unsaved text is shown. Saving creates the file again in the same place."
+}

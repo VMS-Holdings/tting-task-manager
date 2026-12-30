@@ -55,6 +55,14 @@ pub fn require_screen() -> AppResult<()> {
     )
 }
 
+/// 화면이나 앱 안(AI 도구 · 플러그인의 `host.call`)에서 부른 것만 받는다. 이 컴퓨터의 다른 프로그램이 `/agent/call` 로 바로 부르면 거절한다.
+pub fn require_app() -> AppResult<()> {
+    match FROM_SCREEN.try_with(|s| *s) {
+        Ok(false) => require_screen(),
+        _ => Ok(()),
+    }
+}
+
 /// 같은 계정의 폰 · 웹 · 다른 컴퓨터가 리모트로 시킨 일로 돌린다. 인자로는 흉내 낼 수 없다.
 pub async fn as_remote<F: Future>(f: F) -> F::Output {
     FROM_REMOTE.scope((), f).await

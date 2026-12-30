@@ -94,8 +94,8 @@ async fn serve(api: &Api, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let Some((id, rel)) = split(req.uri()) else {
         return not_found();
     };
-    if rel == READ_SCREEN_PATH {
-        return reply(StatusCode::OK, "text/javascript", READ_SCREEN.into());
+    if let Some((_, text)) = SDK.iter().find(|(path, _)| *path == rel) {
+        return reply(StatusCode::OK, "text/javascript", (*text).into());
     }
     let env = api
         .call("plugins.ui_root", serde_json::json!({ "id": id }))
@@ -112,9 +112,17 @@ async fn serve(api: &Api, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     }
 }
 
-/// AI 비서가 화면을 읽고 누르는 스크립트. 플러그인마다 자기 출처에서 같은 파일을 받는다.
-const READ_SCREEN_PATH: &str = "__sdk/screen.js";
-const READ_SCREEN: &str = include_str!("../../src/parts/read-screen.js");
+/// 플러그인마다 자기 출처에서 받는 같은 파일: 화면이 스스로 싣는 SDK 와, AI 비서가 화면을 읽고 누르는 스크립트.
+const SDK: [(&str, &str); 2] = [
+    (
+        "__sdk/app.js",
+        include_str!("../../../../../bundled/_sdk/app.js"),
+    ),
+    (
+        "__sdk/screen.js",
+        include_str!("../../src/parts/read-screen.js"),
+    ),
+];
 const READ_SCREEN_TAG: &str = r#"<script type="module" src="/__sdk/screen.js"></script>"#;
 
 fn page(ct: &str, body: Vec<u8>) -> Response<Vec<u8>> {

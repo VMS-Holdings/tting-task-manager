@@ -2,6 +2,7 @@
 import type * as React from 'react'
 import type { ScreenId, ScreenProps } from '../shell/nav'
 import { ComputersScreen } from './computers/ComputersScreen'
+import DiskScreen from './disk/DiskScreen'
 import ExplorerScreen from './explorer/ExplorerScreen'
 import HelpScreen from './help/HelpScreen'
 import MailScreen from './mail/MailScreen'
@@ -21,6 +22,7 @@ export const SCREENS: Record<Exclude<ScreenId, 'settings'>, React.ComponentType<
   tasks: TasksScreen,
   explorer: ExplorerScreen,
   note: slotScreen('note.view'),
+  disk: DiskScreen,
   rooms: RoomsScreen,
   chats: ChatsScreen,
   graph: slotScreen('graph.view'),

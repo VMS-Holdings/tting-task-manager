@@ -36,7 +36,7 @@ impl PluginService {
     }
 
     pub async fn watch_dev(&self) -> bool {
-        let dirs = state::dev_dirs(&self.ctx.paths);
+        let dirs = state::sideload_dirs(&self.ctx.paths);
         let mut changed = self.drop_detached(&dirs).await;
         for dir in dirs {
             let mark = state::mark(&dir);
@@ -79,8 +79,9 @@ impl PluginService {
         false
     }
 
-    /// 목록에서 빠진 폴더를 내리고, 깔아 둔 것이 있으면 그것을 다시 띄운다.
+    /// 목록에서 빠진 폴더를 내리고, 앱과 함께 나가는 것이나 깔아 둔 것이 있으면 그것을 다시 띄운다.
     async fn drop_detached(&self, dirs: &[PathBuf]) -> bool {
+        let bundled = state::bundled_dirs();
         self.dev
             .broken
             .lock()
@@ -89,16 +90,23 @@ impl PluginService {
         let gone: Vec<String> = {
             let running = self.instances.read().await;
             let dev = running.iter().filter(|(_, i)| i.dev);
-            dev.filter(|(_, i)| !dirs.contains(&i.dir))
+            dev.filter(|(_, i)| !dirs.contains(&i.dir) && !bundled.contains(&i.dir))
                 .map(|(id, _)| id.clone())
                 .collect()
         };
         for id in &gone {
             let _one = self.ops.lock().await;
             self.deactivate(id).await;
-            let kept = self.read_state().remove(id).filter(|s| s.enabled);
-            if let Some(version) = kept.and_then(|s| s.version)
-                && let Err(e) = self.start(&self.installed_dir(id, &version), false).await
+            let kept = match state::dev_dir(&self.ctx.paths, id) {
+                Some((dir, _)) => (!state::is_off(&self.ctx.paths, id)).then_some((dir, true)),
+                None => self
+                    .read_state()
+                    .remove(id)
+                    .filter(|s| s.enabled)
+                    .and_then(|s| Some((self.installed_dir(id, &s.version?), false))),
+            };
+            if let Some((dir, dev)) = kept
+                && let Err(e) = self.start(&dir, dev).await
             {
                 tracing::warn!(plugin = %id, error = %e, "the installed plugin did not come back");
             }

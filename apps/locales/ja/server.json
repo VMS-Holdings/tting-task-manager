@@ -379,5 +379,12 @@
   "error.no_claude_code": "このコンピューターに Claude Code が見つかりません。一度実行してから、もう一度オンにしてください。",
   "error.program_not_opened": "{name} を開けませんでした。設定 → リモートで選び直してください。",
   "error.not_a_program": "プログラムではないため、追加できませんでした。",
-  "error.too_many_programs": "プログラムは{max}個まで追加できます。"
+  "error.too_many_programs": "プログラムは{max}個まで追加できます。",
+  "error.disk_not_allowed": "アプリに共有していないフォルダです: {path}",
+  "error.disk_exists": "{name} という名前のものがすでにあります。",
+  "error.disk_into_itself": "{name} を自分自身の中に移動またはコピーできません。",
+  "error.disk_not_text": "{name} はアプリで開けるテキストファイルではありません。",
+  "error.disk_changed": "{name} は開いたあとにディスク上で変更されました。開き直してから保存してください。",
+  "error.disk_name": "この名前は使えません: {name}",
+  "error.disk_too_big": "1 MB を超えるファイルは開いたり保存したりできません: {name}"
 }

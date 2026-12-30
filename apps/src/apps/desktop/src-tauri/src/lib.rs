@@ -146,6 +146,38 @@ async fn open_local_path<R: tauri::Runtime>(app: AppHandle<R>, path: String) -> 
     })
 }
 
+/// 파일 화면의 파일 · 폴더를 OS 의 기본 앱으로 연다. 실행되는 것은 열지 않고, `reveal` 이면 늘 파일 관리자에서 골라 보여 준다.
+/// 화면은 공유한 폴더와 그 아래 자리만 주고, 실제 경로와 권한은 서버가 확인한다.
+#[tauri::command]
+async fn open_disk<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    api: State<'_, Api>,
+    root: String,
+    path: String,
+    reveal: bool,
+) -> Result<Value, ()> {
+    let env = api
+        .call(
+            "disk.path",
+            serde_json::json!({ "root": root, "path": path }),
+        )
+        .await;
+    let Some(real) = env["value"]["path"].as_str() else {
+        return Ok(env);
+    };
+    if !reveal {
+        return open_local_path(app, real.to_string()).await;
+    }
+    Ok(match app.opener().reveal_item_in_dir(real) {
+        Ok(()) => {
+            serde_json::json!({ "ok": true, "value": { "action": "revealed", "path": real } })
+        }
+        Err(e) => {
+            serde_json::json!({ "ok": false, "error": { "code": "internal", "message": e.to_string() } })
+        }
+    })
+}
+
 /// 결과물 파일을 OS 의 기본 앱으로 연다.
 #[tauri::command]
 async fn open_preview(app: AppHandle, api: State<'_, Api>, id: String) -> Result<Value, ()> {
@@ -396,6 +428,7 @@ pub fn run() {
             reveal_path,
             open_file,
             open_preview,
+            open_disk,
             open_local_path,
             open_chat_file,
             quit::quit_answer,

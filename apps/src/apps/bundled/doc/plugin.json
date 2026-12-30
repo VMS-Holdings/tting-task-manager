@@ -1,0 +1,38 @@
+{
+  "id": "doc",
+  "version": "1.2.0",
+  "manifestVersion": 2,
+  "name": "$t:name",
+  "description": "$t:description",
+  "category": "common",
+  "publisher": "tting",
+  "ui": "ui/index.html",
+  "menu": {
+    "section": "tools",
+    "label": "$t:name",
+    "header": "own"
+  },
+  "app": {
+    "icon": "file-text",
+    "tile": "blue",
+    "dock": true,
+    "window": {
+      "width": 960,
+      "height": 640
+    },
+    "files": [
+      "md",
+      "markdown"
+    ]
+  },
+  "permissions": {
+    "network": [],
+    "filesystem": [],
+    "run": [],
+    "app": [
+      "disk:read",
+      "disk:write",
+      "tasks:write"
+    ]
+  }
+}

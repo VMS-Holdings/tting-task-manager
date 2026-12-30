@@ -18,6 +18,17 @@ interface Methods {
   'projects.create': [Ws & { name: string; source: 'git' | 'folder' | 'empty'; url?: string; branch?: string; path?: string }, { ref: string; name: string; workspace: string; state: T.ProjectInfo['state'] }]
   'projects.rename': [{ project: string; name: string }, { ref: string; name: string }]
   'projects.delete': [{ project: string }, { ok: true; tasks: number; trash: string | null }]
+  'disk.roots': [{}, { items: T.DiskRoot[] }]
+  'disk.grant': [{ path: string }, T.DiskRoot]
+  'disk.revoke': [{ path: string }, Ok]
+  'disk.list': [{ root: string; dir?: string }, T.DiskList]
+  'disk.path': [{ root: string; path: string }, { path: string }]
+  'disk.read': [{ root: string; path: string }, T.DiskText]
+  'disk.write': [{ root: string; path: string; text: string; expect_ms?: number }, { modified_ms: number; size: number }]
+  'disk.create': [{ root: string; dir?: string; name: string; kind: T.DiskEntry['kind'] }, { name: string }]
+  'disk.rename': [{ root: string; path: string; name: string }, { name: string }]
+  'disk.transfer': [{ root: string; paths: string[]; to_root?: string; to_dir?: string; copy?: boolean }, { ok: true; count: number }]
+  'disk.trash': [{ root: string; paths: string[] }, { ok: true; count: number }]
   'projects.sync': [{ project?: string }, { items: { project: string; git: string; error?: string }[] }]
   'runs.place': [{ task: string; run?: string }, T.WorkPlace]
   'folders.tree': [Ws, T.FolderTree]
@@ -674,6 +685,14 @@ export async function revealPath(path: string): Promise<boolean> {
   if (!inTauri) return false
   await shell('reveal_path', { path })
   return true
+}
+
+/** 파일 화면의 파일 · 폴더를 OS 의 기본 앱으로 열거나 파일 관리자에서 보여 준다. 실행되는 것은 열지 않고 `revealed` 로 온다. Tauri 밖에서는 열지 못한다(null) */
+export async function openDisk(root: string, path: string, how: 'open' | 'reveal'): Promise<'opened' | 'revealed' | null> {
+  const env = await shell<Envelope>('open_disk', { root, path, reveal: how === 'reveal' })
+  if (!env) return null
+  if (!env.ok) throw new CallError(env.error)
+  return (env.value as { action: 'opened' | 'revealed' }).action
 }
 
 /** 결과물을 OS 의 기본 앱으로 연다. Tauri 밖에서는 열지 못한다(false) */

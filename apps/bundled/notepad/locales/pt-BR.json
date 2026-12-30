@@ -1,0 +1,16 @@
+{
+  "name": "Bloco de notas",
+  "description": "Edita arquivos de texto das pastas que você compartilhou.",
+  "home_desc": "Os arquivos da pasta padrão que este app abre aparecem aqui. Abra qualquer outro por Arquivos.",
+  "new_file": "Novo arquivo",
+  "untitled": "sem título",
+  "unsaved": "Não salvo",
+  "files": "Arquivos",
+  "save": "Salvar",
+  "saved": "Salvo",
+  "revert": "Reverter",
+  "stale": "Este é o seu texto não salvo. O arquivo mudou desde então, e salvar vai sobrescrever essas mudanças.",
+  "drafts": "Texto não salvo",
+  "no_room": "Não há espaço para manter o texto não salvo. Salve agora.",
+  "gone": "Não foi possível abrir este arquivo, então só o texto não salvo aparece. Ao salvar, o arquivo é criado de novo no mesmo lugar."
+}

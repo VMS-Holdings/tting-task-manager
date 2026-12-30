@@ -12,6 +12,7 @@ mod controls;
 mod desktop_app;
 mod display;
 mod downloads;
+mod files;
 mod focus;
 mod keys;
 mod local;
@@ -31,6 +32,7 @@ pub use controls::{Sound, change_sound, is_program, launch_program, lock_screen,
 pub use desktop_app::{DesktopApp, has_desktop_app};
 pub use display::prefer_x11_on_wayland;
 pub use downloads::{downloads_dir, mark_from_outside, safe_name, save_new};
+pub use files::{copy_link, is_within, plain_path, rename_new, same_place, valid_file_name};
 pub use focus::{FIXED_WINDOW_RESIZES, activate_app, front_app, is_front};
 #[cfg(target_os = "macos")]
 pub use focus::{set_window_height, window_seen};
@@ -173,6 +175,19 @@ pub fn reveal_in_file_manager(p: &Path) -> AppResult<()> {
         p.parent().map(Path::to_path_buf).unwrap_or_default()
     };
     open::that_detached(&target).map_err(AppError::internal)
+}
+
+/// 파일 · 폴더를 OS 의 휴지통으로 옮긴다. 사용자가 휴지통에서 되돌릴 수 있다.
+pub fn move_to_trash(p: &Path) -> AppResult<()> {
+    #[allow(unused_mut)]
+    let mut bin = trash::TrashContext::default();
+    // 기본값은 Finder 에 시키는 것이라, 처음 지울 때 Finder 를 다뤄도 되는지 묻는 창이 뜬다
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        bin.set_delete_method(DeleteMethod::NsFileManager);
+    }
+    bin.delete(p).map_err(AppError::internal)
 }
 
 /// `.js` 를 기본 앱으로 열면 스크립트가 돈다 (Windows Script Host).

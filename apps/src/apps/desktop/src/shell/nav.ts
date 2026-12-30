@@ -7,6 +7,7 @@ export type ScreenId =
   | 'tasks'
   | 'explorer'
   | 'note'
+  | 'disk'
   | 'rooms'
   | 'chats'
   | 'graph'
@@ -30,9 +31,9 @@ export interface Route {
   /** note: 받은 메모에서 강조할 ref */
   ref?: string
   date?: string
-  /** today: 보내기 전에 확인할 카카오톡 글 · tasks: 보기 · plugin: 플러그인 id · explorer: 폴더 id · computers: 컴퓨터 id · 설정의 스킬: 연 스킬 · MCP 서버 */
+  /** today: 보내기 전에 확인할 카카오톡 글 · tasks: 보기 · plugin: 플러그인 id · explorer: 폴더 id · disk: 공유한 폴더의 경로 · computers: 컴퓨터 id · 설정의 스킬: 연 스킬 · MCP 서버 */
   key?: string
-  /** help: 문서 id · 설정의 스킬: `usage` 면 사용 기록, `setup` 이면 「AI 앱에 설치」 창 */
+  /** help: 문서 id · disk: 공유한 폴더 아래 자리 · plugin: 연 파일 (`tab` 은 그 파일이 든 공유한 폴더) · 설정의 스킬: `usage` 면 사용 기록, `setup` 이면 「AI 앱에 설치」 창 */
   doc?: string
   tab?: string
   /** rooms: 오른쪽 칸에 연 결과물 id (`preview.list` 의 id) */
@@ -198,7 +199,7 @@ const movedChat = (r: Route): Route => (r.screen === 'rooms' && r.session && !r.
 
 const moved = (r: Route): Route => (r.screen === 'settings' && r.tab && MOVED_SETTINGS[r.tab] ? { ...MOVED_SETTINGS[r.tab]! } : movedChat(r))
 
-const SCREENS: ScreenId[] = ['today', 'work', 'tasks', 'explorer', 'note', 'rooms', 'chats', 'graph', 'trigger', 'people', 'mail', 'computers', 'help', 'plugins', 'plugin', 'market', 'settings']
+const SCREENS: ScreenId[] = ['today', 'work', 'tasks', 'explorer', 'note', 'disk', 'rooms', 'chats', 'graph', 'trigger', 'people', 'mail', 'computers', 'help', 'plugins', 'plugin', 'market', 'settings']
 /** 이름이 바뀌거나 다른 화면 안으로 들어간 화면 (예전 알림 · 해시) */
 const MOVED: Record<string, Route> = {
   members: { screen: 'people' },
