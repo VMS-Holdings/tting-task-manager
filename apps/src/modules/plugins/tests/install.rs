@@ -153,7 +153,10 @@ impl Fixture {
         let home = tempfile::tempdir().unwrap();
         let paths = Paths::at(home.path(), tting_task_manager_testkit::repo_root());
         paths.ensure().unwrap();
-        let mut config = Config::default();
+        let mut config = Config {
+            language: Some("en".into()),
+            ..Config::default()
+        };
         config.tting.api_url = format!("{base}/dl");
         config.tting.mcp_url = format!("{base}/mcp");
         let ctx = tting_task_manager_runtime::Ctx::for_test(
@@ -779,6 +782,70 @@ async fn host_call_follows_scopes_origin_and_approval() {
     );
     let frame = f.svc.frame(ID, Some("folder")).await.unwrap();
     assert_eq!(frame["entry"], "index.html");
+    f.svc.shutdown_all().await;
+}
+
+/// 깔린 픽스처를 `id` 라는 다른 플러그인으로 한 벌 더 깐다.
+async fn add_reader(f: &Fixture, id: &str, requires: Value) {
+    let dir = |id: &str| f.paths.plugins_dir().join(id).join("0.1.0");
+    let (from, to) = (dir(ID), dir(id));
+    for sub in ["bin", "locales", "ui", "migrations"] {
+        std::fs::create_dir_all(to.join(sub)).unwrap();
+        for e in std::fs::read_dir(from.join(sub)).unwrap().flatten() {
+            std::fs::copy(e.path(), to.join(sub).join(e.file_name())).unwrap();
+        }
+    }
+    let mut m = manifest("0.1.0", &[]);
+    m["id"] = json!(id);
+    m["requires"] = json!({"plugins": requires, "mcp": []});
+    std::fs::write(to.join("plugin.json"), m.to_string()).unwrap();
+    let state = f.paths.plugins_dir().join("state.json");
+    let mut s: Value = serde_json::from_slice(&std::fs::read(&state).unwrap()).unwrap();
+    s[id] = s[ID].clone();
+    std::fs::write(&state, s.to_string()).unwrap();
+    f.svc.load_all().await;
+}
+
+#[tokio::test]
+async fn a_plugin_reaches_only_the_calls_another_provides() {
+    let mut giver = manifest("0.1.0", &[]);
+    giver["provides"] = json!([{"method": "greet", "about": "A greeting."}]);
+    let f = installed_as(giver).await;
+    add_reader(&f, "reader", json!([{"id": ID, "range": "^0.1"}])).await;
+    let ask =
+        |id: &str, method: &str| json!({"id": id, "method": method, "args": {"name": "Reader"}});
+
+    let r = f
+        .svc
+        .call("reader", "other", ask(ID, "greet"))
+        .await
+        .unwrap();
+    assert_eq!(r["result"]["text"], "Hello, Reader!");
+    let r = f.svc.call("reader", "other", ask(ID, "env")).await.unwrap();
+    let why = r["error"]["message"].as_str().unwrap();
+    assert!(
+        why.contains("forbidden: fixture does not provide env"),
+        "{why}"
+    );
+    let own = f.svc.call(ID, "env", json!({})).await.unwrap();
+    assert_eq!(
+        own["id"], ID,
+        "the plugin's own screen still reaches every method"
+    );
+
+    add_reader(&f, "newer", json!([{"id": ID, "range": "^0.2"}])).await;
+    let r = f
+        .svc
+        .call("newer", "other", ask(ID, "greet"))
+        .await
+        .unwrap();
+    assert!(
+        r["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("not in range"),
+        "{r}"
+    );
     f.svc.shutdown_all().await;
 }
 

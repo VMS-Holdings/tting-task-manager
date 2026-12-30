@@ -321,6 +321,13 @@ impl PluginService {
                     return forbidden(format!("{id} is not in requires.plugins"));
                 }
                 let method = p["method"].as_str().unwrap_or("").to_string();
+                let other = self
+                    .instance(&id)
+                    .await
+                    .ok_or_else(|| user(not_running(&id)))?;
+                if let Err(why) = m.may_call(&other.manifest, &method) {
+                    return forbidden(why);
+                }
                 Box::pin(self.call(&id, &method, p.get("args").cloned().unwrap_or(json!({}))))
                     .await
                     .map_err(user)
