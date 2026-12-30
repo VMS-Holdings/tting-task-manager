@@ -26,6 +26,7 @@ const DEFAULT_VIEW_ORDER: i64 = 100;
 
 static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9_]{1,40}$").unwrap());
 static VERSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d+\.\d+\.\d+$").unwrap());
+static RANGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\^(\d+)\.(\d+)$").unwrap());
 static KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9_]{0,40}$").unwrap());
 static TIME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([01]\d|2[0-3]):[0-5]\d$").unwrap());
 static MCP_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9-]{0,40}$").unwrap());
@@ -115,6 +116,8 @@ pub struct Manifest {
     /// 검증된 설정. 원래 JSON 모양 그대로 화면이 그린다.
     pub settings: Vec<Value>,
     pub mcp: Option<McpSpec>,
+    /// 다른 플러그인이 부를 수 있는 호출.
+    pub provides: Vec<String>,
     pub requires: Requires,
     pub permissions: Permissions,
     pub platforms: Vec<String>,
@@ -148,6 +151,25 @@ impl Manifest {
             .collect()
     }
 
+    /// `other` 의 `method` 를 불러도 되는가. 안 되면 까닭.
+    pub(crate) fn may_call(&self, other: &Manifest, method: &str) -> Result<(), String> {
+        let id = &other.id;
+        let range = self
+            .requires
+            .plugins
+            .iter()
+            .find(|r| r["id"] == id.as_str())
+            .map(|r| r["range"].as_str().unwrap_or(""))
+            .ok_or_else(|| format!("{id} is not in requires.plugins"))?;
+        if !in_range(&other.version, range) {
+            return Err(format!("{id} {} is not in range {range:?}", other.version));
+        }
+        if !other.provides.iter().any(|p| p == method) {
+            return Err(format!("{id} does not provide {method}"));
+        }
+        Ok(())
+    }
+
     /// 데이터 폴더의 파일을 사용자와 주고받겠다고 밝혔는가.
     pub fn keeps_files(&self) -> bool {
         self.permissions.filesystem.iter().any(|f| f == "data")
@@ -173,6 +195,22 @@ impl Manifest {
 
     pub fn supports(&self, platform: &str) -> bool {
         self.platforms.is_empty() || self.platforms.iter().any(|p| p == platform || p == "any")
+    }
+}
+
+/// `^0.1` 은 0.1.x, `^1.2` 는 1.2.0 부터 2.0.0 앞까지. 다른 꼴은 어느 버전과도 맞지 않는다.
+fn in_range(version: &str, range: &str) -> bool {
+    let Some(c) = RANGE.captures(range) else {
+        return false;
+    };
+    let nums = |s: &str| -> Vec<u64> { s.split('.').filter_map(|x| x.parse().ok()).collect() };
+    let (Ok(major), Ok(minor)) = (c[1].parse::<u64>(), c[2].parse::<u64>()) else {
+        return false;
+    };
+    match nums(version)[..] {
+        [a, b, _] if major == 0 => a == 0 && b == minor,
+        [a, b, _] => a == major && b >= minor,
+        _ => false,
     }
 }
 
@@ -340,6 +378,10 @@ fn validate(v: &Value) -> Result<Manifest, String> {
         }
         _ => return Err("mcp must be an object".into()),
     };
+    let provides = obj_list(m.get("provides"), "provides")?
+        .iter()
+        .filter_map(|p| p["method"].as_str().map(str::to_string))
+        .collect();
     let req = m.get("requires").and_then(Value::as_object);
     let requires = Requires {
         plugins: obj_list(req.and_then(|r| r.get("plugins")), "requires.plugins")?,
@@ -394,6 +436,7 @@ fn validate(v: &Value) -> Result<Manifest, String> {
         slots,
         settings,
         mcp,
+        provides,
         requires,
         permissions,
         platforms,
@@ -618,6 +661,63 @@ mod tests {
         assert!(!bad(&|v| v["mcp"] = Value::Null));
         for header in [json!("none"), json!(""), json!(true), json!("Own")] {
             assert!(bad(&|v| v["menu"]["header"] = header.clone()), "{header}");
+        }
+    }
+
+    #[test]
+    fn a_plugin_calls_only_what_another_provides() {
+        let giver = |version: &str, provides: Value| {
+            let mut v = base();
+            v["id"] = json!("giver");
+            v["version"] = json!(version);
+            v["provides"] = provides;
+            validate(&v).unwrap()
+        };
+        let reader = |plugins: Value| {
+            let mut v = base();
+            v["requires"]["plugins"] = plugins;
+            validate(&v).unwrap()
+        };
+        let given = json!([{"method": "share.total", "about": "One total."}]);
+        let asks = reader(json!([{"id": "giver", "range": "^0.1"}]));
+        assert!(
+            asks.may_call(&giver("0.1.9", given.clone()), "share.total")
+                .is_ok()
+        );
+        let no =
+            |m: &Manifest, other: &Manifest, method: &str| m.may_call(other, method).unwrap_err();
+        assert!(
+            no(&asks, &giver("0.1.9", given.clone()), "entries.delete")
+                .contains("does not provide")
+        );
+        assert!(
+            no(&asks, &giver("0.1.9", Value::Null), "share.total").contains("does not provide")
+        );
+        assert!(no(&asks, &giver("0.2.0", given.clone()), "share.total").contains("not in range"));
+        let blind = reader(json!([{"id": "giver"}]));
+        assert!(no(&blind, &giver("0.1.9", given.clone()), "share.total").contains("not in range"));
+        assert!(
+            no(&reader(json!([])), &giver("0.1.9", given), "share.total")
+                .contains("requires.plugins")
+        );
+    }
+
+    #[test]
+    fn ranges() {
+        for (version, range, fits) in [
+            ("0.1.0", "^0.1", true),
+            ("0.1.12", "^0.1", true),
+            ("0.0.9", "^0.1", false),
+            ("0.2.0", "^0.1", false),
+            ("1.1.0", "^0.1", false),
+            ("1.2.0", "^1.2", true),
+            ("1.9.3", "^1.2", true),
+            ("1.1.9", "^1.2", false),
+            ("2.2.0", "^1.2", false),
+            ("0.1.0", "0.1.0", false),
+            ("0.1.0", "", false),
+        ] {
+            assert_eq!(in_range(version, range), fits, "{version} {range}");
         }
     }
 

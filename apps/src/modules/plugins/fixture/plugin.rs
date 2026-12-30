@@ -114,7 +114,7 @@ fn main() {
         let result = match method {
             "activate" => {
                 config = v["params"]["host"]["config"].clone();
-                json!({"methods": ["greet", "secret", "set_secret", "account", "run", "env", "host", "probe"], "tick": false, "page": true, "host": v["params"]["host"], "tools": tools()})
+                json!({"methods": ["greet", "secret", "set_secret", "account", "run", "env", "host", "other", "probe"], "tick": false, "page": true, "host": v["params"]["host"], "tools": tools()})
             }
             // 끝낼 것을 허용받은 것보다 많이 끝내려 한다
             "tool" if v["params"]["args"]["id"] == "act" => {
@@ -168,6 +168,12 @@ fn main() {
                     &mut out,
                     &mut lines,
                     "host.call",
+                    v["params"]["args"].clone(),
+                ),
+                Some("other") => ask(
+                    &mut out,
+                    &mut lines,
+                    "host.plugins.call",
                     v["params"]["args"].clone(),
                 ),
                 Some("probe") => probe(&v["params"]["args"]),
