@@ -14,7 +14,7 @@ window.save = (seq, extra) => { parent.postMessage({ kind: 'save_file', seq, ...
 
 /** 데스크톱 메인 대신 답한다. 칸 주소는 Windows 모양(http)이라야 시험이 플러그인 문서를 대신 줄 수 있다 */
 async function open(page: Page, header: 'app' | 'own', body = SHOP_PAGE, shows = 'shop', more = '') {
-  await page.route('http://tting-task-manager-plugin.shop.localhost/**', (r) =>
+  await page.route(/^http:\/\/tting-task-manager-plugin\.(shop|desk)\.localhost\//, (r) =>
     r.fulfill({
       contentType: 'text/html',
       body,
@@ -24,11 +24,12 @@ async function open(page: Page, header: 'app' | 'own', body = SHOP_PAGE, shows =
     ({ header, saved }) => {
       if (window !== window.top) return
       const fake: Fake = { calls: [], revealed: [] }
-      const info = { id: 'shop', name: 'Shop', entry: 'index.html', version: '0.1.0', dev: false, lang: 'en', dir: 'ltr', locale_messages: {}, header }
+      const names: Record<string, string> = { shop: 'Shop', desk: 'Desk' }
+      const info = (id = 'shop') => ({ id, name: names[id], entry: 'index.html', version: '0.1.0', dev: false, lang: 'en', dir: 'ltr', locale_messages: {}, header })
       const settings = { platform: 'windows-x64', telemetry: { usage: false }, assistant: { call: false } }
-      const answer = (method: string, args: { file?: string }) => {
-        if (method === 'plugins.frame') return { ok: true, value: info }
-        if (method === 'plugins.list') return { ok: true, value: { items: [{ id: 'shop', name: 'Shop', enabled: true, ui: 'index.html', menu: { label: 'Shop' } }] } }
+      const answer = (method: string, args: { file?: string; id?: string }) => {
+        if (method === 'plugins.frame') return { ok: true, value: info(args.id) }
+        if (method === 'plugins.list') return { ok: true, value: { items: Object.entries(names).map(([id, name]) => ({ id, name, enabled: true, ui: 'index.html', menu: { label: name } })) } }
         if (method === 'settings.get') return { ok: true, value: settings }
         if (method === 'plugins.save_file' && args.file?.endsWith('.xlsx')) return { ok: true, value: { path: saved, name: saved.split('/').pop() } }
         return { ok: false, error: { code: 'not_found', message: 'offline' } }
@@ -38,6 +39,8 @@ async function open(page: Page, header: 'app' | 'own', body = SHOP_PAGE, shows =
         if (cmd === 'reveal_path') fake.revealed.push(a.path)
         if (cmd !== 'tting_task_manager_call') return null
         fake.calls.push({ method: a.method, args: a.args })
+        // 실제 서버처럼 틈을 둔다: 그동안 앞 플러그인의 칸이 남아 있다
+        if (a.method === 'plugins.frame') await new Promise((done) => setTimeout(done, 80))
         return answer(a.method, a.args)
       }
       const metadata = { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } }
@@ -173,6 +176,32 @@ test('the back and forward buttons of the app go through the places inside a plu
   const [places, routes] = await frame.evaluate(() => { const w = window as unknown as { places: boolean }; return [w.places, (0, eval)('routes') as string[]] as const })
   expect(places).toBe(true)
   expect(routes).toEqual(['init ', 'route list', 'route list/12', 'route list/12', 'route list', 'route '])
+})
+
+test('going straight from one plugin to another keeps where each of them was', async ({ page }) => {
+  const screen = await open(page, 'own', PLACES_PAGE, 'Orders')
+  const inside = screen.frameLocator('iframe')
+  const title = inside.getByRole('heading')
+  const menu = (name: string) => page.locator('nav').getByRole('button', { name, exact: true })
+  const where = () => page.evaluate(() => { const q = new URLSearchParams(location.hash.split('?')[1]); return `${q.get('key')} ${q.get('at')}` })
+  await inside.getByRole('button', { name: 'Open 12', exact: true }).click()
+  await expect.poll(where).toBe('shop list/12')
+  await menu('Desk').click()
+  await expect.poll(where).toBe('desk list')
+  await inside.getByRole('button', { name: 'Open 12 then 13' }).click()
+  await expect.poll(where).toBe('desk list/13')
+
+  await menu('Shop').click()
+  await expect.poll(where).toBe('shop list/12')
+  await expect(title).toHaveText('Order 12')
+  await page.getByTestId('nav-back').click()
+  await expect(title).toHaveText('Order 13')
+  expect(await where()).toBe('desk list/13')
+  for (const to of ['desk list/12', 'desk list', 'shop list/12', 'shop list']) {
+    await page.getByTestId('nav-back').click()
+    await expect.poll(where).toBe(to)
+    await expect(title).toHaveText(to.endsWith('12') ? 'Order 12' : 'Orders')
+  }
 })
 
 test('a plugin opens at the place in the address', async ({ page }) => {
