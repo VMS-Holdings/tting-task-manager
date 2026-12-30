@@ -239,6 +239,7 @@ fn run_as(role: &str) -> tting_task_manager_runs::Run {
         finished_at: None,
         seen_at: None,
         before_reply: None,
+        pr_ask: None,
         prs: vec![],
     }
 }

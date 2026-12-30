@@ -8381,6 +8381,7 @@ dependencies = [
  "tting-task-manager-testkit",
  "tting-task-manager-transfer",
  "tting-task-manager-watch",
+ "url",
 ]
 
 [[package]]

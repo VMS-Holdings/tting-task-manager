@@ -7,7 +7,7 @@ import { HISTORY, JOBS, SEEN_JOBS } from './jobs'
 import { madeBy } from './topics'
 import { connections, toConfirm } from './accounts'
 import { CONFLICTS, requestsIn } from './app'
-import { day, EMPTY, findTask, iso, newId, PR_STATES, RUNS, SESSIONS, stopRun, taskOf, TASKS, workspaceOf } from './data'
+import { day, EMPTY, findTask, iso, newId, PR_ASK, PR_STATES, RUNS, SESSIONS, stopRun, taskOf, TASKS, workspaceOf } from './data'
 import { sendFiles } from './files'
 import { waitingMails } from './mail'
 import { waitingMessages } from './messenger'
@@ -236,6 +236,12 @@ function myTurn(workspace: string | undefined): TurnItem[] {
   return items.sort((a, b) => TURN_ORDER.indexOf(a.kind) - TURN_ORDER.indexOf(b.kind) || (b.at ?? '').localeCompare(a.at ?? ''))
 }
 
+const ASKED = new Set<string>()
+function addPr(r: Run, url: string) {
+  r.prs = [...(r.prs ?? []).filter((p) => p.url !== url), { url, state: 'open' }]
+  Object.assign(r, { pr_url: url, pr_ask: null })
+}
+
 export default {
   'runs.live': ({ workspace }) => ({ items: live(workspace) }),
   'app.live': ({ workspace, since }) => ({ items: liveWork(workspace, since), next: EMPTY ? null : { kind: 'schedule', title: 'Weekly billing summary', at: iso(-60 * 20) } }),
@@ -260,9 +266,26 @@ export default {
         p.state = state
         changed += 1
       }
+    // 열어 달라고 한 PR 은 두 번째로 물을 때 나온다 (GitHub 에서 열고 돌아온 때)
+    for (const r of RUNS.filter((r) => r.pr_ask && (`#${r.task_id}` === task || r.task_id === task))) {
+      if (!ASKED.has(r.id)) {
+        ASKED.add(r.id)
+        continue
+      }
+      addPr(r, `https://github.com/${r.pr_ask!.repo}/pull/61`)
+      changed += 1
+    }
     if (changed) emitLocal({ kind: 'changed', data: { scope: 'runs' } })
     return { changed }
   },
+  'runs.add_pr': ({ run, pr_url }) => {
+    const r = RUNS.find((x) => x.id === run)
+    if (!r) throw new FixtureError('not_found', `run ${run}`)
+    addPr(r, pr_url)
+    emitLocal({ kind: 'changed', data: { scope: 'runs' } })
+    return r
+  },
+  'runs.pr_access': ({ task }) => ({ closed: PR_ASK ? (findTask(task.replace(/^#/, ''))?.project ?? null) : null }),
   'runs.start': ({ task, note, role, model }) => {
     const tid = task.replace(/^#/, '')
     const t = findTask(tid)

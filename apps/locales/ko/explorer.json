@@ -92,5 +92,7 @@
   "place": "일할 곳",
   "place_none": "프로젝트 없음",
   "place_new_branch": "{branch} 에서 새 브랜치",
-  "place_branch": "브랜치 {branch}"
+  "place_branch": "브랜치 {branch}",
+  "pr_closed": "PR 을 열 계정 없음",
+  "pr_closed_hint": "이 컴퓨터의 GitHub 계정으로는 {repo} 에 PR 을 열 수 없어요. 이대로 맡기면 Run 은 브랜치까지 올리고, PR 은 단추를 눌러 직접 열게 돼요. 쓰기 권한이 있는 계정을 연결하면 앱이 대신 열어요."
 }

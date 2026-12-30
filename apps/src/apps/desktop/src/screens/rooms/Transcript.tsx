@@ -290,7 +290,7 @@ function ApprovalText({ approval }: { approval: Approval }) {
   return (
     <div className="flex flex-col gap-1.5">
       {approval.description}
-      {task ? <WorkPlaceLine task={task} /> : null}
+      {task ? <WorkPlaceLine task={task} explain /> : null}
     </div>
   )
 }

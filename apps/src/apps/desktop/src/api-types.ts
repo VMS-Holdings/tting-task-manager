@@ -854,6 +854,17 @@ export interface RunPr {
   state: PrState | null
 }
 
+/** 열 수 있는 GitHub 계정이 없어 사용자가 열어 줄 PR. 브랜치는 이미 올라가 있다 */
+export interface PrAsk {
+  /** `owner/name` */
+  repo: string
+  branch: string
+  base: string
+  title: string
+  body: string
+  at: string
+}
+
 export interface Run {
   id: string
   task_id: string
@@ -882,6 +893,8 @@ export interface Run {
   pr_url: string | null
   /** 낸 PR 모두 (낸 순서) */
   prs?: RunPr[]
+  /** 사용자가 열어 줄 PR. PR 이 붙으면 없어진다 */
+  pr_ask?: PrAsk | null
   draft_title: string | null
   draft_body: string | null
   preview: string | null

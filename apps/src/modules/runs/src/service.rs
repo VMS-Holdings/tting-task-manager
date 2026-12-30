@@ -15,6 +15,7 @@ use tting_task_manager_runtime::Ctx;
 use tting_task_manager_server_kit::NoticeLevel;
 use tting_task_manager_skills::{role_id, slots};
 
+use crate::github::GitHub;
 use crate::model::{self, NewRun, Run};
 use crate::rules::{self, MAX_NUDGES, MAX_RESUMES};
 use tting_task_manager_base::text::clip;
@@ -85,6 +86,7 @@ pub struct RunService {
     tick_lock: tokio::sync::Mutex<()>,
     /// run_ticket 이 outputs 결과를 기다리는 최대 시간
     pub(crate) ticket_wait: Duration,
+    github: Option<Arc<GitHub>>,
 }
 
 pub const TICKET_WAIT: Duration = Duration::from_secs(45);
@@ -93,14 +95,25 @@ static SERVICES: OnceLock<Mutex<Vec<(usize, Arc<RunService>)>>> = OnceLock::new(
 
 /// Ctx 하나에 서비스 하나. 처음 만들 때 chat 엔진에 Run 세션 규칙 훅을 단다.
 pub fn service(ctx: &Arc<Ctx>) -> Arc<RunService> {
-    service_with(ctx, Arc::new(ChatDriver(engine(ctx))), TICKET_WAIT)
+    let driver = Arc::new(ChatDriver(engine(ctx)));
+    service_on(ctx, driver, TICKET_WAIT, Some(GitHub::live()))
 }
 
-/// 세션 엔진 · 티켓 대기를 정해 서비스를 만든다(시험은 가짜 엔진). 이미 있으면 그것을 돌려준다.
+/// 가짜 엔진으로 도는 서비스 (시험). GitHub 에는 묻지 않는다.
 pub fn service_with(
     ctx: &Arc<Ctx>,
     driver: Arc<dyn Driver>,
     ticket_wait: Duration,
+) -> Arc<RunService> {
+    service_on(ctx, driver, ticket_wait, None)
+}
+
+/// 세션 엔진 · 티켓 대기 · GitHub 에 닿는 길을 정해 서비스를 만든다. 이미 있으면 그것을 돌려준다.
+pub fn service_on(
+    ctx: &Arc<Ctx>,
+    driver: Arc<dyn Driver>,
+    ticket_wait: Duration,
+    github: Option<Arc<GitHub>>,
 ) -> Arc<RunService> {
     let key = Arc::as_ptr(ctx) as usize;
     let mut all = SERVICES
@@ -116,6 +129,7 @@ pub fn service_with(
         driver,
         tick_lock: tokio::sync::Mutex::new(()),
         ticket_wait,
+        github,
     });
     let c = ctx.clone();
     eng.add_hook(Arc::new(move |sess| {
@@ -203,6 +217,11 @@ pub fn run_rules(ctx: &Arc<Ctx>, run: &Run) -> AppResult<String> {
 impl RunService {
     pub fn driver(&self) -> Arc<dyn Driver> {
         self.driver.clone()
+    }
+
+    /// GitHub 에 닿는 길. 묻지 않기로 한 서비스(시험)면 없다.
+    pub(crate) fn github(&self) -> Option<Arc<GitHub>> {
+        self.github.clone()
     }
 
     pub fn emit(&self, run: &Run) {

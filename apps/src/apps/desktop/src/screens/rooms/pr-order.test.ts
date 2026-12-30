@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PrState, Run } from '../../api-types'
-import { prLabel, prPending, runPrs, sortRuns } from './prs'
+import { newPr, prLabel, prPending, prUrlIn, runPrs, sortRuns } from './prs'
 
 const at = (minAgo: number) => new Date(Date.UTC(2026, 11, 22, 12, 0) - minAgo * 60000).toISOString()
 const run = (id: string, minAgo: number, states: (PrState | null)[], extra: Partial<Run> = {}): Run =>
@@ -42,5 +42,29 @@ describe('Run 목록 순서와 PR', () => {
     expect(runPrs(old)).toEqual([{ url: 'https://github.com/o/r/pull/49', state: null }])
     expect(prLabel(old.pr_url!)).toBe('PR #49')
     expect(prLabel('https://example.com/x')).toBe('PR')
+  })
+})
+
+describe('사용자가 여는 PR', () => {
+  const ask = { repo: 'acme/shop', branch: 'fix/#12 ttl', base: 'main', title: 'TTL & cache', body: 'From 60 to 5 minutes.', at: '2026-12-30T00:00:00Z' }
+
+  it('제목과 본문을 채운 GitHub 화면을 연다', () => {
+    const { url, body } = newPr(ask)
+    expect(body).toBeNull()
+    expect(url.startsWith('https://github.com/acme/shop/compare/main...fix/%2312%20ttl?')).toBe(true)
+    const q = new URL(url).searchParams
+    expect([q.get('quick_pull'), q.get('title'), q.get('body')]).toEqual(['1', ask.title, ask.body])
+  })
+
+  it('본문이 길면 주소에 싣지 않고 돌려준다', () => {
+    const long = { ...ask, body: '캐시 시간을 줄였다. '.repeat(200) }
+    const { url, body } = newPr(long)
+    expect(body).toBe(long.body)
+    expect(new URL(url).searchParams.has('body')).toBe(false)
+  })
+
+  it('붙여 넣은 글에서 PR 주소만 읽는다', () => {
+    expect(prUrlIn(' https://github.com/acme/shop/pull/12/files#diff-1 ')).toBe('https://github.com/acme/shop/pull/12')
+    expect(prUrlIn('https://github.com/acme/shop/issues/12')).toBeNull()
   })
 })

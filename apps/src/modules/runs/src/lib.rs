@@ -4,6 +4,7 @@ mod bulk;
 #[cfg(any(test, feature = "fake"))]
 pub mod fake;
 mod follow;
+pub mod github;
 mod handoffs;
 mod jobs;
 mod live;
@@ -70,7 +71,7 @@ pub use live::{
 };
 pub use model::{NewRun, Run};
 pub use past_roles::carry_past_roles;
-pub use service::{Driver, TICKET_WAIT, service, service_with};
+pub use service::{Driver, TICKET_WAIT, service, service_on, service_with};
 pub use starter::{Starter, starters_on};
 pub use workspaces::ensure_workspaces;
 
@@ -82,6 +83,12 @@ const PROJECT_SYNC_EVERY: Duration = Duration::from_secs(3600);
 struct RunArgs {
     run: String,
 }
+#[derive(Deserialize)]
+struct AddPrArgs {
+    run: String,
+    pr_url: String,
+}
+
 #[derive(Deserialize)]
 struct StartArgs {
     task: String,
@@ -203,6 +210,12 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     });
     r.handle(&ctx, "runs.read_prs", |c, a: TaskArgs| async move {
         prs::refresh(&c, &a.task).await
+    });
+    r.handle(&ctx, "runs.pr_access", |c, a: TaskArgs| async move {
+        Ok(json!({"closed": github::closed_repo(&c, &a.task).await?}))
+    });
+    r.handle(&ctx, "runs.add_pr", |c, a: AddPrArgs| async move {
+        Ok(prs::attach(&c, &a.run, &a.pr_url).await?.to_json())
     });
     r.handle(&ctx, "runs.start", |c, a: StartArgs| async move {
         start_run(&c, a).await

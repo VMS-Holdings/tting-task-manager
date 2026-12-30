@@ -33,6 +33,8 @@ export const LINKED = SEED === 'linked'
 export const WAITS = SEED === 'waiting'
 /** `?seed=prs`: 끝난 Run 다섯이 PR 을 냈고 상태는 아직 읽지 않았다. 할 일을 열면(`runs.read_prs`) 머지됨 · Draft · 열림 · 닫힘이 붙는다 */
 export const PRS = SEED === 'prs'
+/** `?seed=pr-ask`: 프로젝트 저장소에 PR 을 열 GitHub 계정이 없어, Run 하나는 PR 을 열어 달라고 하고 하나는 PR 없이 끝난 상태 */
+export const PR_ASK = SEED === 'pr-ask'
 /** `?seed=side`: 할 일 하나에 Run 이 돌고, 일반 대화 하나는 답하는 중이고 하나는 답이 와 있는 상태 (side navigation 의 수 · 도는 표시) */
 export const SIDE = SEED === 'side'
 /** `?seed=names`: 할 일의 Run 들에 하는 일을 적은 짧은 이름이 붙은 상태 */
@@ -129,7 +131,7 @@ export const TASKS: Item[] = [
     priority_level: 'urgent',
     min: 140,
   }),
-  task('T1004', 'Review extending impression log S3 retention from 90 to 180 days', 'todo', { topic: 'Data retention', min: 300 }),
+  task('T1004', 'Review extending impression log S3 retention from 90 to 180 days', 'todo', { topic: 'Data retention', min: 300, ...(PR_ASK ? { project: 'acme/ads-billing' } : {}) }),
   task('T1005', 'Draft onboarding checklist for new advertisers', 'todo', { person: 'seoyeon', topic: 'Onboarding', min: 420 }),
   task('T1006', 'Conversion pixel fires twice', 'in_review', {
     source: 'github',
@@ -224,6 +226,7 @@ export const SESSIONS: Session[] = [
   session('S3102', 'run', 'T1001', 'Run B — Slack report', 'claude-sonnet-5-5', 5, 30),
   session('S3103', 'run', 'T1002', 'Run — dashboard mockup', 'claude-opus-5-5', 7, 70),
   ...(PRS ? ['A', 'B', 'C', 'D', 'E'].map((n, i) => session(`S340${i + 1}`, 'run', 'T1004', `Run ${n} — retention`, 'claude-opus-5-5', 3, 10)) : []),
+  ...(PR_ASK ? [session('S3801', 'run', 'T1004', 'Run — retention', 'claude-opus-5-5', 3, 6), session('S3802', 'run', 'T1004', 'Run — alarm', 'claude-opus-5-5', 3, 40)] : []),
   ...(SIDE ? [session('S3701', 'run', 'T1006', 'Run — pixel double fire', 'claude-opus-5-5', 3, 4)] : []),
   ...(LINKED ? [{ ...session('S3007', 'app', 'T1003', 'Fill in the loan plan PDF', 'claude-opus-5-5', 3, 20), from_free: true }] : []),
   ...(WAITS
@@ -364,6 +367,21 @@ export const RUNS: Run[] = [
         prRun(3, 'Add the cost alarm', 60, [51]),
         prRun(4, 'Try compressing old logs instead', 10, [52]),
         prRun(5, 'Document the retention policy', 8, [53]),
+      ]
+    : []),
+  ...(PR_ASK
+    ? [
+        run('R4801', 'T1004', 'S3801', 'done', {
+          note: 'Keep impression logs for 180 days',
+          summary: 'The lifecycle rule now keeps impression logs for 180 days. `terraform plan` shows one change.',
+          project: 'acme/ads-billing',
+          branch: 'feat/log-retention',
+          pr_ask: { repo: 'acme/ads-billing', branch: 'feat/log-retention', base: 'main', title: 'Keep impression logs for 180 days', body: '- Lifecycle rule: 90 → 180 days\n- `terraform plan`: 1 to change', at: iso(6) },
+          updated_at: iso(6),
+          finished_at: iso(6),
+          seen_at: iso(6),
+        }),
+        run('R4802', 'T1004', 'S3802', 'done', { note: 'Add the cost alarm', summary: 'Pushed the branch. The pull request could not be opened.', project: 'acme/ads-billing', branch: 'feat/cost-alarm', updated_at: iso(40), finished_at: iso(40), seen_at: iso(40) }),
       ]
     : []),
   ...(SIDE ? [run('R4701', 'T1006', 'S3701', 'working', { note: 'Reproduce the double pixel fire and find which tag sends the second hit.', updated_at: iso(4) })] : []),

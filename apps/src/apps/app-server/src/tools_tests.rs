@@ -351,6 +351,14 @@ const LEFT_OUT: &[(&str, &[&str])] = &[
         &["runs.read_prs"],
     ),
     (
+        "사용자가 직접 연 PR 을 화면에서 붙인다. Run 은 `run_pr` 의 `pr_url` 로 붙인다",
+        &["runs.add_pr"],
+    ),
+    (
+        "맡기기 전에 화면이 알린다. AI 는 `run_request` · `run_workspace` 의 답으로 안다",
+        &["runs.pr_access"],
+    ),
+    (
         "글 속 경로를 링크로 그리는 화면의 일이다. 에이전트는 경로를 바로 읽는다",
         &["chat.find_files"],
     ),
