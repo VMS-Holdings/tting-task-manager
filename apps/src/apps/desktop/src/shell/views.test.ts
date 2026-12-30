@@ -121,6 +121,17 @@ describe('플러그인 안의 자리', () => {
     expect(peekRoute()).toEqual({ screen: 'today' })
     vi.unstubAllGlobals()
   })
+  it('바꿔 넣을 자리가 바로 앞 자리와 같으면 되감는다', () => {
+    stubWindow()
+    open({ screen: 'today' })
+    open(shop('order/12'))
+    movePlugin('shop', 'edit/12', 'push')
+    movePlugin('shop', 'order/12', 'replace')
+    expect(peekRoute()).toEqual(shop('order/12'))
+    back()
+    expect(peekRoute()).toEqual({ screen: 'today' })
+    vi.unstubAllGlobals()
+  })
   it('안 보이는 동안 옮긴 자리는 앱을 옮기지 않고, 메뉴를 누르면 그 자리로 간다. 그 플러그인에서 다시 누르면 첫 화면', () => {
     stubWindow()
     open(shop())

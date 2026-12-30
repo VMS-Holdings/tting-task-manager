@@ -77,7 +77,8 @@ export function movePlugin(id: string, at: string, move: PlaceMove): boolean {
   const to = placeRoute(id, at)
   const same = (r?: Route) => JSON.stringify(r) === JSON.stringify(to)
   if (same(now)) return false
-  if (move === 'back' && same(peekBack())) back()
+  // 고친 뒤 상세로 돌아오는 것처럼 바로 앞 자리로 가는 것은 되감는다: 바꿔 넣으면 같은 화면이 두 번 쌓인다
+  if (move !== 'push' && same(peekBack())) back()
   else if (move === 'replace') replace(to)
   else go(to)
   return true
