@@ -122,20 +122,54 @@ pub fn read_manifest(dir: &Path) -> AppResult<Manifest> {
     })
 }
 
-/// `TTING_TASK_MANAGER_PLUGIN_DEV=/abs/a:/abs/b` 개발 폴더.
-pub fn dev_dirs() -> Vec<PathBuf> {
-    std::env::var_os("TTING_TASK_MANAGER_PLUGIN_DEV")
-        .map(|s| {
-            std::env::split_paths(&s)
-                .filter(|p| p.is_absolute())
-                .collect()
-        })
-        .unwrap_or_default()
+#[derive(Default, Deserialize)]
+struct DevFile {
+    #[serde(default)]
+    dirs: Vec<PathBuf>,
+}
+
+/// 개발 폴더: `TTING_TASK_MANAGER_PLUGIN_DEV=/abs/a:/abs/b` 와, 앱을 켜 둔 채 고치는 `plugins/dev.json` 의 `{"dirs": ["/abs/a"]}`.
+pub fn dev_dirs(paths: &Paths) -> Vec<PathBuf> {
+    let env = std::env::var_os("TTING_TASK_MANAGER_PLUGIN_DEV").unwrap_or_default();
+    let mut dirs: Vec<PathBuf> = std::env::split_paths(&env).collect();
+    let file: DevFile = strict(&paths.plugins_dir().join("dev.json")).unwrap_or_else(|e| {
+        tracing::debug!(error = %e, "dev.json unreadable");
+        DevFile::default()
+    });
+    dirs.extend(file.dirs);
+    let mut seen = std::collections::HashSet::new();
+    dirs.retain(|d| d.is_absolute() && d.join("plugin.json").is_file() && seen.insert(d.clone()));
+    dirs
+}
+
+/// 플러그인을 이루는 것. 나머지(소스 · 빌드 중간 파일)가 바뀌어도 다시 띄우지 않는다.
+const PARTS: [&str; 6] = [
+    "bin",
+    "ui",
+    "locales",
+    "migrations",
+    "skills",
+    "plugin.json",
+];
+
+pub(crate) fn mark(dir: &Path) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut h = DefaultHasher::new();
+    for part in PARTS {
+        let files = walkdir::WalkDir::new(dir.join(part)).sort_by_file_name();
+        for f in files.into_iter().flatten() {
+            let Ok(m) = f.metadata() else { continue };
+            if m.is_file() {
+                (f.path(), m.len(), m.modified().ok()).hash(&mut h);
+            }
+        }
+    }
+    h.finish()
 }
 
 /// 그 플러그인을 띄우는 개발 폴더.
-pub(crate) fn dev_dir(id: &str) -> Option<(PathBuf, Manifest)> {
-    dev_dirs().into_iter().find_map(|d| {
+pub(crate) fn dev_dir(paths: &Paths, id: &str) -> Option<(PathBuf, Manifest)> {
+    dev_dirs(paths).into_iter().find_map(|d| {
         let m = read_manifest(&d).ok()?;
         (m.id == id).then_some((d, m))
     })
@@ -143,7 +177,7 @@ pub(crate) fn dev_dir(id: &str) -> Option<(PathBuf, Manifest)> {
 
 /// 지금 쓰는 플러그인 폴더: 개발 폴더 → 설치된 버전.
 pub fn current_dir(paths: &Paths, id: &str) -> Option<(PathBuf, Manifest, bool)> {
-    if let Some((d, m)) = dev_dir(id) {
+    if let Some((d, m)) = dev_dir(paths, id) {
         return Some((d, m, true));
     }
     let ver = read(paths).get(id)?.version.clone()?;

@@ -1531,6 +1531,10 @@ async fn a_plugin_offers_tools_and_risky_ones_wait_for_the_person() {
     let f = installed(&[]).await;
     let tools: Arc<dyn PluginTools> = f.svc.clone();
     f.ctx.set_plugin_tools(&tools);
+    let about = tools.about(ID).unwrap();
+    assert_eq!(about.version, "0.1.0");
+    assert_eq!(about.repo, Some(f.ctx.config().plugins.repo));
+    assert_eq!(tools.about("nothing_here"), None);
     let servers = f.ctx.plugin_servers();
     assert_eq!(servers[0].server_name(), "plugin-fixture");
     assert_eq!(servers[0].name, "Fixture");
@@ -1549,8 +1553,16 @@ async fn a_plugin_offers_tools_and_risky_ones_wait_for_the_person() {
     );
 
     let edit = "edit_fixture_order";
+    let mut rx = f.ctx.events.subscribe();
+    call_tool(&f, "S1", "fixture_orders", json!({}))
+        .await
+        .unwrap();
     let note = call_tool(&f, "S1", edit, json!({"action": "note", "id": "7"})).await;
     assert!(note.is_ok(), "{note:?}");
+    let told: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok())
+        .filter(|e| e.kind == "changed" && e.data["scope"] == "plugin:fixture")
+        .collect();
+    assert_eq!(told.len(), 1, "바꾸는 도구만 열린 화면에 알린다");
     let send = json!({"action": "send", "id": "7"});
     let held = call_tool(&f, "S1", edit, send.clone()).await.unwrap_err();
     assert!(held.contains("approval"), "{held}");
@@ -1770,4 +1782,107 @@ async fn a_plugin_switched_off_is_left_as_it_is() {
     f.svc.auto_update(Duration::ZERO).await;
     assert_eq!(now(&f).await.0, "0.2.0", "켜면 최신으로 바꾼다");
     f.svc.shutdown_all().await;
+}
+
+/// 설치하지 않은 채 바로 띄울 폴더. 실행 파일 말고는 묶음과 같다.
+fn dev_folder(version: &str) -> tempfile::TempDir {
+    let d = tempfile::tempdir().unwrap();
+    let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(std::io::Cursor::new(bundle(
+        version,
+        &[],
+    ))));
+    tar.unpack(d.path()).unwrap();
+    d
+}
+
+fn attach(f: &Fixture, dirs: &[&std::path::Path]) {
+    std::fs::create_dir_all(f.paths.plugins_dir()).unwrap();
+    std::fs::write(
+        f.paths.plugins_dir().join("dev.json"),
+        json!({ "dirs": dirs }).to_string(),
+    )
+    .unwrap();
+}
+
+#[tokio::test]
+async fn a_dev_folder_is_followed_while_the_app_runs() {
+    let f = installed(&[]).await;
+    let dev = dev_folder("0.3.0");
+    assert!(!f.svc.watch_dev().await, "붙인 폴더가 없으면 할 일이 없다");
+
+    attach(&f, &[dev.path()]);
+    assert!(
+        !f.svc.watch_dev().await,
+        "처음 본 것은 한 번 더 보고 띄운다"
+    );
+    assert!(f.svc.watch_dev().await);
+    let now = item(&f.svc.list().await.unwrap());
+    assert_eq!(
+        (now["version"].as_str(), now["dev"].as_bool()),
+        (Some("0.3.0"), Some(true))
+    );
+    let before = f.svc.frame(ID, None).await.unwrap();
+    assert_eq!(before["asks"], json!(["host"]));
+    let about = PluginTools::about(&*f.svc, ID).unwrap();
+    assert_eq!(about.repo, None);
+    assert!(!f.svc.watch_dev().await, "그대로면 다시 띄우지 않는다");
+
+    std::fs::write(dev.path().join("notes.txt"), "x").unwrap();
+    assert!(
+        !f.svc.watch_dev().await && !f.svc.watch_dev().await,
+        "플러그인을 이루지 않는 파일은 보지 않는다"
+    );
+
+    std::fs::write(dev.path().join("ui/index.html"), "<!doctype html><p>2</p>").unwrap();
+    assert!(!f.svc.watch_dev().await);
+    assert!(f.svc.watch_dev().await);
+    let after = f.svc.frame(ID, None).await.unwrap();
+    assert_ne!(
+        before["mark"], after["mark"],
+        "화면이 새 파일을 읽게 값이 바뀐다"
+    );
+    let r = f.svc.call(ID, "greet", json!({"name": "Ana"})).await;
+    assert_eq!(r.unwrap()["text"], "Hello, Ana!");
+
+    attach(&f, &[]);
+    assert!(f.svc.watch_dev().await);
+    let back = item(&f.svc.list().await.unwrap());
+    assert_eq!(
+        (back["version"].as_str(), back["dev"].as_bool()),
+        (Some("0.1.0"), Some(false)),
+        "떼면 깔아 둔 것이 돌아온다"
+    );
+    let frame = f.svc.frame(ID, None).await.unwrap();
+    assert!(frame["mark"].is_null());
+    let r = f.svc.call(ID, "greet", json!({"name": "Ana"})).await;
+    assert_eq!(r.unwrap()["text"], "Hello, Ana!");
+}
+
+#[tokio::test]
+async fn a_broken_dev_folder_says_why_and_waits_for_the_next_change() {
+    let f = Fixture::new().await;
+    let dev = dev_folder("0.3.0");
+    let bin = dev
+        .path()
+        .join(format!("bin/fixture{}", std::env::consts::EXE_SUFFIX));
+    let good = std::fs::read(&bin).unwrap();
+    std::fs::remove_file(&bin).unwrap();
+    attach(&f, &[dev.path()]);
+    f.svc.watch_dev().await;
+    assert!(f.svc.watch_dev().await);
+    let now = item(&f.svc.list().await.unwrap());
+    assert!(now["error"].is_string(), "{now}");
+    assert!(
+        !f.svc.watch_dev().await && !f.svc.watch_dev().await,
+        "바뀌지 않은 것을 되풀이해 띄우지 않는다"
+    );
+
+    std::fs::write(&bin, good).unwrap();
+    tting_task_manager_platform::set_executable(&bin).unwrap();
+    f.svc.watch_dev().await;
+    assert!(f.svc.watch_dev().await);
+    let now = item(&f.svc.list().await.unwrap());
+    assert!(now["error"].is_null(), "{now}");
+    let r = f.svc.call(ID, "greet", json!({"name": "Ana"})).await;
+    assert_eq!(r.unwrap()["text"], "Hello, Ana!");
 }

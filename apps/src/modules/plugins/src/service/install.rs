@@ -181,7 +181,7 @@ impl PluginService {
 
     /// 앱의 기본 기능이 된 플러그인은 새로 깔거나 켜지 않는다.
     pub(super) fn guard_live(&self, id: &str) -> AppResult<()> {
-        if crate::superseded(id) && state::dev_dir(id).is_none() {
+        if crate::superseded(id) && state::dev_dir(&self.ctx.paths, id).is_none() {
             return Err(AppError::forbidden(format!("{id} is part of the app"))
                 .with_key("server.error.plugin_superseded", vars(&[("id", id)])));
         }
@@ -193,11 +193,11 @@ impl PluginService {
             return Err(AppError::forbidden("built-in plugin")
                 .with_key("server.error.plugin_builtin", vars(&[("id", id)])));
         }
-        if state::dev_dir(id).is_some() {
-            return Err(AppError::conflict(format!(
-                "{id} runs from TTING_TASK_MANAGER_PLUGIN_DEV"
-            ))
-            .with_key("server.error.plugin_dev", vars(&[("id", id)])));
+        if state::dev_dir(&self.ctx.paths, id).is_some() {
+            return Err(
+                AppError::conflict(format!("{id} runs from a development folder"))
+                    .with_key("server.error.plugin_dev", vars(&[("id", id)])),
+            );
         }
         Ok(())
     }
@@ -413,7 +413,7 @@ impl PluginService {
 
     pub async fn toggle(&self, id: &str, enabled: bool) -> AppResult<Value> {
         let _g = self.ops.lock().await;
-        if let Some((dir, _)) = state::dev_dir(id) {
+        if let Some((dir, _)) = state::dev_dir(&self.ctx.paths, id) {
             if enabled {
                 self.start(&dir, true).await?
             } else {

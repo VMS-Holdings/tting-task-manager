@@ -10,7 +10,7 @@ use tokio::sync::broadcast::Receiver;
 use tting_task_manager_base::AppError;
 use tting_task_manager_chat::{ChatEngine, engine, store};
 use tting_task_manager_runtime::{
-    Approved, Ask, Card, CardFuture, CardRow, PluginServer, PluginTool, PluginTools,
+    Approved, Ask, Card, CardFuture, CardRow, PluginAbout, PluginServer, PluginTool, PluginTools,
 };
 use tting_task_manager_server_kit::ServerEvent;
 use tting_task_manager_testkit::{TestCtx, repo_root};
@@ -115,6 +115,10 @@ impl PluginTools for FakePlugin {
 
     fn approve(&self, call: Approved) {
         self.approved.lock().unwrap().push(call);
+    }
+
+    fn about(&self, _plugin: &str) -> Option<PluginAbout> {
+        None
     }
 }
 

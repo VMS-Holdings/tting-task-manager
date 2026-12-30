@@ -57,7 +57,7 @@ pub(crate) fn with_keys(html: &str) -> String {
 }
 
 /// 문서의 첫 스크립트보다 먼저 돌게 넣는다. doctype 앞에 두면 옛 방식으로 그려진다.
-fn put_first(html: &str, tag: &str) -> String {
+pub(crate) fn put_first(html: &str, tag: &str) -> String {
     let start = html.len()
         - html
             .trim_start_matches(['\u{feff}', ' ', '\t', '\r', '\n'])

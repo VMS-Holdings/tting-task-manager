@@ -23,6 +23,7 @@ export default {
     return { session: id }
   },
   'assistant.screen': () => ({ ok: true }),
+  'assistant.screen_answer': () => ({ ok: true }),
   'assistant.get': () => LIB,
   'assistant.source_put': ({ id, name, mime, data, poster }) => {
     const s = id ? source(id) : { id: `F${LIB.sources.length + 1}-${Date.now()}`, name: name ?? 'file', mime: mime ?? 'application/octet-stream', size: 0, poster: 0 }

@@ -16,8 +16,8 @@ use tting_task_manager_server_kit::{EventBus, NoticeLevel, Rpc};
 use tting_task_manager_skills::SharedSkills;
 
 pub use plugin_tools::{
-    Approved, Ask, Card, CardFuture, CardRow, PLUGIN_MCP_PATH, PluginServer, PluginTool,
-    PluginTools, plugin_tool,
+    Approved, Ask, Card, CardFuture, CardRow, PLUGIN_MCP_PATH, PluginAbout, PluginServer,
+    PluginTool, PluginTools, plugin_tool,
 };
 
 pub struct Ctx {

@@ -22,7 +22,7 @@ async fn screen_tools_tell_and_open_the_screen() {
     tting_task_manager_assistant::tools(c.clone(), &mut reg).unwrap();
     let mut names = reg.names();
     names.sort();
-    assert_eq!(names, ["current_screen", "open_screen"]);
+    assert_eq!(names, ["current_screen", "open_screen", "use_screen"]);
 
     let unknown = reg
         .call("current_screen", json!({}), ToolCtx::default())
@@ -46,6 +46,27 @@ async fn screen_tools_tell_and_open_the_screen() {
         json!({"screen": "settings", "tab": "models"})
     );
     assert!(now.summary.contains("settings"));
+
+    assert!(
+        now.result["not_read"].is_string(),
+        "대화 밖에는 자리만 알린다"
+    );
+
+    let plugin = json!({"screen": "plugin", "plugin": "ledger"});
+    let out = reg
+        .call("open_screen", plugin, ToolCtx::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        out.result["route"],
+        json!({"screen": "plugin", "key": "ledger"})
+    );
+    let no_id = json!({"screen": "plugin"});
+    assert!(
+        reg.call("open_screen", no_id, ToolCtx::default())
+            .await
+            .is_err()
+    );
 
     let mut events = c.events.subscribe();
     let out = reg
@@ -73,6 +94,121 @@ async fn screen_tools_tell_and_open_the_screen() {
         .await
         .is_err()
     );
+}
+
+/// 셸 대신 `screen_ask` 에 답한다. 받은 물음을 모두 적어 둔다.
+fn shell(t: &TestCtx, rpc: &Arc<Rpc>, answer: Value) -> Arc<Mutex<Vec<Value>>> {
+    let asked: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let (mut events, rpc, log) = (t.ctx.events.subscribe(), rpc.clone(), asked.clone());
+    tokio::spawn(async move {
+        while let Ok(ev) = events.recv().await {
+            if ev.kind != "screen_ask" {
+                continue;
+            }
+            let mut reply = answer.clone();
+            reply["id"] = ev.data["id"].clone();
+            log.lock().unwrap().push(ev.data);
+            rpc.call("assistant.screen_answer", reply).await.unwrap();
+        }
+    });
+    asked
+}
+
+fn talk(session: &str) -> ToolCtx {
+    ToolCtx {
+        session_id: Some(session.into()),
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+async fn a_conversation_reads_the_window_and_only_the_assistant_presses_it() {
+    let t = TestCtx::sqlite("{}").await;
+    let c = t.ctx.clone();
+    let rpc = Arc::new(tting_task_manager_assistant::rpc(c.clone()));
+    let mut reg = ToolRegistry::new("tting-task-manager", &SKILLS);
+    tting_task_manager_assistant::tools(c.clone(), &mut reg).unwrap();
+    let chat = tting_task_manager_chat::create_room(&c, None, None, None, None)
+        .await
+        .unwrap();
+
+    let read = || reg.call("current_screen", json!({"find": "식비"}), talk(&chat.id));
+    let none = read().await.unwrap();
+    assert_eq!(
+        none.result["not_read"],
+        "the tting-task-manager window is not open"
+    );
+
+    let route = json!({"screen": "plugin", "key": "ledger"});
+    let here = json!({"screen": route, "client": "W1"});
+    rpc.call("assistant.screen", here).await.unwrap();
+    let view = json!({"title": "가계부", "text": "button \"식비\" [a1]", "label": "식비", "asked": "refused"});
+    let asked = shell(&t, &rpc, json!({"value": view}));
+    let got = read().await.unwrap().result;
+    assert_eq!(
+        got,
+        json!({"screen": route, "title": "가계부", "content": "button \"식비\" [a1]"})
+    );
+    let first = asked.lock().unwrap()[0].clone();
+    assert_eq!(
+        (&first["client"], &first["op"], &first["find"]),
+        (&json!("W1"), &json!("read"), &json!("식비"))
+    );
+
+    let press = json!({"ref": "a1", "action": "press"});
+    let err = reg
+        .call("use_screen", press.clone(), talk(&chat.id))
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("only the AI assistant"), "{err}");
+    assert_eq!(asked.lock().unwrap().len(), 1, "셸까지 가지 않는다");
+
+    let id = chat.id.clone();
+    let db = c.app_sqlite().unwrap();
+    db.write(move |tx| {
+        tting_task_manager_db::exec(
+            tx,
+            "INSERT INTO assistant_sessions (session_id, at) VALUES (?1, 0)",
+            [&id],
+        )
+    })
+    .await
+    .unwrap();
+    let out = reg.call("use_screen", press, talk(&chat.id)).await.unwrap();
+    assert!(out.summary.contains("식비") && out.summary.contains("refused"));
+    assert_eq!(out.result["content"], "button \"식비\" [a1]");
+    let empty = json!({"ref": "a1", "action": "fill", "value": ""});
+    reg.call("use_screen", empty, talk(&chat.id)).await.unwrap();
+    assert_eq!(asked.lock().unwrap()[2]["value"], "");
+    let bare = json!({"ref": "a1", "action": "fill"});
+    assert!(reg.call("use_screen", bare, talk(&chat.id)).await.is_err());
+}
+
+#[tokio::test]
+async fn what_the_shell_could_not_do_is_told_to_the_model() {
+    let t = TestCtx::sqlite("{}").await;
+    let c = t.ctx.clone();
+    let rpc = Arc::new(tting_task_manager_assistant::rpc(c.clone()));
+    let mut reg = ToolRegistry::new("tting-task-manager", &SKILLS);
+    tting_task_manager_assistant::tools(c.clone(), &mut reg).unwrap();
+    let chat = tting_task_manager_chat::create_room(&c, None, None, None, None)
+        .await
+        .unwrap();
+    rpc.call(
+        "assistant.screen",
+        json!({"screen": {"screen": "today"}, "client": "W1"}),
+    )
+    .await
+    .unwrap();
+    shell(&t, &rpc, json!({"error": "read the screen again"}));
+    let got = reg
+        .call("current_screen", json!({}), talk(&chat.id))
+        .await
+        .unwrap();
+    assert_eq!(got.result["not_read"], "read the screen again");
+    let late = json!({"id": "gone", "value": {}});
+    let late = rpc.call("assistant.screen_answer", late).await.unwrap();
+    assert_eq!(late["ok"], false);
 }
 
 #[tokio::test]

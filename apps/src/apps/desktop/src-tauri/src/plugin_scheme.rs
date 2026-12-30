@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{Manager, UriSchemeContext, UriSchemeResponder};
 
-use crate::page_scheme::with_keys;
+use crate::page_scheme::{put_first, with_keys};
 use crate::rpc::Api;
 
 pub(crate) const SCHEME: &str = "tting-task-manager-plugin";
@@ -94,6 +94,9 @@ async fn serve(api: &Api, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let Some((id, rel)) = split(req.uri()) else {
         return not_found();
     };
+    if rel == READ_SCREEN_PATH {
+        return reply(StatusCode::OK, "text/javascript", READ_SCREEN.into());
+    }
     let env = api
         .call("plugins.ui_root", serde_json::json!({ "id": id }))
         .await;
@@ -109,9 +112,14 @@ async fn serve(api: &Api, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     }
 }
 
+/// AI 비서가 화면을 읽고 누르는 스크립트. 플러그인마다 자기 출처에서 같은 파일을 받는다.
+const READ_SCREEN_PATH: &str = "__sdk/screen.js";
+const READ_SCREEN: &str = include_str!("../../src/parts/read-screen.js");
+const READ_SCREEN_TAG: &str = r#"<script type="module" src="/__sdk/screen.js"></script>"#;
+
 fn page(ct: &str, body: Vec<u8>) -> Response<Vec<u8>> {
     let body = if ct.starts_with("text/html") {
-        with_keys(&String::from_utf8_lossy(&body)).into_bytes()
+        put_first(&with_keys(&String::from_utf8_lossy(&body)), READ_SCREEN_TAG).into_bytes()
     } else {
         body
     };
@@ -157,10 +165,15 @@ mod tests {
     }
 
     #[test]
-    fn only_documents_pass_app_shortcuts_up() {
+    fn only_documents_get_the_scripts_of_the_app() {
         let body = b"<!doctype html><p>x".to_vec();
         let html = page("text/html; charset=utf-8", body.clone());
-        assert_eq!(html.body(), with_keys("<!doctype html><p>x").as_bytes());
+        let text = String::from_utf8(html.into_body()).unwrap();
+        assert!(text.starts_with(&format!("<!doctype html>{READ_SCREEN_TAG}<script>")));
+        assert!(
+            text.contains("kind: 'key'") && text.ends_with("<p>x"),
+            "{text}"
+        );
         assert_eq!(page("text/css; charset=utf-8", body.clone()).body(), &body);
     }
 

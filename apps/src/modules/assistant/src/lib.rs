@@ -1,12 +1,14 @@
 //! AI 비서 (`assistant.*`): Ctrl 을 눌러 부른 비서에게 앱 전체를 두고 시킨 말을 일반 대화 하나로 받는다.
 //!
 //! 비서가 연 대화도 일반 대화다. 다른 것은 이름과 persona 를 담은 규칙이 더 붙는 것뿐이고,
-//! 지금 보는 화면을 알려 주는 도구와 화면을 여는 도구는 모든 앱 대화가 같이 쓴다.
+//! 지금 보는 화면을 읽고 여는 도구는 모든 앱 대화가 같이 쓴다. 비서에게 한 말에는 그때 보던 화면이 함께 가고,
+//! 화면을 대신 누르는 도구(`use_screen`)는 비서 대화만 쓴다.
 //! 캐릭터는 persona 와 거기 넣은 이미지 · 동영상으로 만든다.
 
 mod character;
 mod library;
 mod schema;
+mod screen;
 mod store;
 mod tools;
 
@@ -30,7 +32,7 @@ const DEFAULT_PERSONA: &str = "Friendly, brief and to the point.";
 const SCOPE: &str = "assistant";
 
 pub(crate) struct Assistant {
-    screen: Mutex<Value>,
+    screen: screen::Screen,
     dir: PathBuf,
     /// 캐릭터를 그리는 모델. 시험은 가짜를 끼운다
     painter: Arc<dyn JsonModel>,
@@ -77,7 +79,7 @@ fn service_with(ctx: &Arc<Ctx>, painter: Arc<dyn JsonModel>) -> Arc<Assistant> {
         })
     }));
     let s = Arc::new(Assistant {
-        screen: Mutex::new(Value::Null),
+        screen: screen::Screen::default(),
         dir: ctx.paths.assistant_dir(),
         painter,
         library: tokio::sync::Mutex::new(()),
@@ -119,11 +121,6 @@ struct IdArgs {
     id: String,
 }
 
-#[derive(Deserialize)]
-struct ScreenArgs {
-    screen: Value,
-}
-
 async fn send(ctx: &Arc<Ctx>, a: SendArgs) -> AppResult<Value> {
     let db = ctx.app_sqlite()?;
     let id = match a.session.filter(|s| !s.is_empty()) {
@@ -139,9 +136,14 @@ async fn send(ctx: &Arc<Ctx>, a: SendArgs) -> AppResult<Value> {
             s.id
         }
     };
+    let aside = screen::aside(ctx, &id).await?;
+    let text = aside.as_ref().map(|a| a.text.as_str());
     engine(ctx)
-        .send_with(&id, &a.text, json!({"assistant": true}), &a.files)
+        .send_beside(&id, &a.text, json!({"assistant": true}), &a.files, text)
         .await?;
+    if let Some(aside) = &aside {
+        screen::told(ctx, &id, aside);
+    }
     Ok(json!({"session": id}))
 }
 
@@ -187,10 +189,19 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     r.handle(&ctx, "assistant.send", |c, a: SendArgs| async move {
         send(&c, a).await
     });
-    r.handle(&ctx, "assistant.screen", |c, a: ScreenArgs| async move {
-        *service(&c).screen.lock().expect("screen lock") = a.screen;
-        Ok(json!({"ok": true}))
-    });
+    r.handle(
+        &ctx,
+        "assistant.screen",
+        |c, a: screen::SeenArgs| async move {
+            service(&c).screen.see(a);
+            Ok(json!({"ok": true}))
+        },
+    );
+    r.handle(
+        &ctx,
+        "assistant.screen_answer",
+        |c, a: screen::AnswerArgs| async move { Ok(json!({"ok": service(&c).screen.answer(a)})) },
+    );
     r.handle(&ctx, "assistant.get", |c, _: NoArgs| async move {
         get(&c).await
     });
