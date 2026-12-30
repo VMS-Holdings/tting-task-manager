@@ -37,6 +37,8 @@ export interface Route {
   tab?: string
   /** rooms: 오른쪽 칸에 연 결과물 id (`preview.list` 의 id) */
   out?: string
+  /** plugin: 플러그인 안의 자리. 플러그인이 `place` 로 알린 글이고, 뜻은 그 플러그인만 안다. 없으면 첫 화면 */
+  at?: string
 }
 
 export interface ScreenProps {
@@ -104,13 +106,16 @@ export function forward(): void {
   emit()
 }
 
+/** 뒤로 가면 열릴 화면 */
+export const peekBack = (): Route | undefined => history.at(-1)
+
 /** 뒤로 · 앞으로 갈 곳이 있는가 (heading 단추) */
 export function useCanMove(): { back: boolean; forward: boolean } {
   useRoute()
   return { back: history.length > 0, forward: future.length > 0 }
 }
 
-const ROUTE_KEYS = ['task', 'run', 'session', 'seq', 'ref', 'date', 'key', 'doc', 'tab', 'out'] as const
+const ROUTE_KEYS = ['task', 'run', 'session', 'seq', 'ref', 'date', 'key', 'doc', 'tab', 'out', 'at'] as const
 
 export function toHash(r: Route): string {
   const q = new URLSearchParams()
@@ -178,7 +183,7 @@ export function fromTarget(t: unknown): Route | null {
   const o = t as Record<string, unknown>
   const r = baseOf(typeof o.screen === 'string' ? o.screen : '')
   if (!r) return null
-  for (const k of ['task', 'run', 'session', 'ref', 'date', 'key', 'doc', 'tab', 'out'] as const) {
+  for (const k of ['task', 'run', 'session', 'ref', 'date', 'key', 'doc', 'tab', 'out', 'at'] as const) {
     // 다른 화면 안으로 들어간 화면은 그 자리의 tab 이 이긴다
     if (typeof o[k] === 'string' && !(k === 'tab' && r.tab)) r[k] = o[k] as string
   }

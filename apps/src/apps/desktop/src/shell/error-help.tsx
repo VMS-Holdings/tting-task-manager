@@ -30,6 +30,9 @@ const clock = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.
 const stamp = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${clock(d)}`
 const oneLine = (s: string) => s.replace(/\s*\n\s*/g, ' · ').trim()
 
+/** 플러그인이 정한 제 안의 자리는 싣지 않는다: 무엇이 적혀 있는지 앱이 모른다 */
+const whereOf = ({ at: _, ...r }: Route) => toHash(r)
+
 /** 입력에 채워 둘 글. 고쳐 보낼 수 있게 앱 언어로 쓴다 */
 export function errorDraft(got: Pick<ResultOf<'chat.error_help'>, 'text' | 'failures' | 'log'>, at: { route: Route | null; time: Date }): string {
   const name = at.route && SCREEN_NAMES[at.route.screen]
@@ -37,7 +40,7 @@ export function errorDraft(got: Pick<ResultOf<'chat.error_help'>, 'text' | 'fail
     t('common.fix_error_ask'),
     '',
     `- ${t('common.fix_error_text')}: ${oneLine(got.text)}`,
-    at.route ? `- ${t('common.fix_error_screen')}: ${name ? `${t(name)} ` : ''}\`${toHash(at.route)}\`` : `- ${t('common.fix_error_screen')}: ${t('common.fix_error_desk')}`,
+    at.route ? `- ${t('common.fix_error_screen')}: ${name ? `${t(name)} ` : ''}\`${whereOf(at.route)}\`` : `- ${t('common.fix_error_screen')}: ${t('common.fix_error_desk')}`,
     `- ${t('common.fix_error_time')}: ${stamp(at.time)}`,
     ...got.failures.map((f) => `- ${t('common.fix_error_failed')}: \`${f.method}\` ${clock(new Date(f.at))} · ${oneLine(f.message)}`),
   ]

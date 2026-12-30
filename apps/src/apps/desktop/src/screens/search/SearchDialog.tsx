@@ -33,7 +33,8 @@ import { refLabel } from '../../parts/task-source'
 import { useLatest } from '../../shell/data'
 import { useComputers } from '../../shell/computers'
 import { useDebounced } from '../../shell/debounce'
-import { fromTarget, go, type Route } from '../../shell/nav'
+import { fromTarget, go, peekRoute, type Route } from '../../shell/nav'
+import { pluginRoute } from '../../shell/views'
 import { matchEntry, mergeEntries } from '../plugins/model'
 import { type Jump, JUMPS, matchJumps } from './jumps'
 
@@ -124,7 +125,7 @@ export default function SearchDialog({ open, onOpenChange }: { open: boolean; on
   const open_ = (r: Route | null) => {
     if (!r) return
     onOpenChange(false)
-    go(r)
+    go(r.screen === 'plugin' && r.key && !r.at ? pluginRoute(r.key, peekRoute()) : r)
   }
 
   const others = useComputers().items.length > 0
