@@ -47,6 +47,8 @@ test('a stopped run says why and signs in from its card, which can be cancelled 
 })
 
 test('settings and the work list say the sign-in expired', async ({ page }) => {
+  // 멈춘 Run 은 몇 시간 전 것이다: 새벽에 돌리면 어제 것이 되어 오늘 목록에서 빠진다
+  await page.clock.setFixedTime(new Date('2026-12-30T15:00:00'))
   await page.goto(`${APP}/?seed=expired#/work`)
   const work = page.locator('[data-screen="work"]')
   await expect(work).toContainText('Your Claude Code sign-in expired')
