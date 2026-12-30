@@ -44,6 +44,10 @@ struct Instance {
     events: bool,
     /// `activate` 가 선언한 도구 (MCP 모양 + `ask`)
     tools: Vec<Value>,
+    /// 비서가 화면을 눌러 부를 때마다 사람에게 물을 메서드. 플러그인이 정하지 않았으면 화면이 이름으로 가린다
+    asks: Option<Vec<String>>,
+    /// 띄울 때 본 `state::mark` (개발 폴더만)
+    mark: u64,
     /// 앱과 함께 묶여 나가는 `window`. 프로세스 · 데이터 폴더가 없고 문구는 앱 문구다.
     builtin: bool,
 }
@@ -90,6 +94,7 @@ pub struct PluginService {
     country: tting_task_manager_tting::CountryCache,
     builtin: Arc<Instance>,
     tools: tools::ToolTable,
+    dev: dev::DevWatch,
 }
 
 pub(crate) fn not_installed(id: &str) -> AppError {
@@ -164,9 +169,12 @@ impl PluginService {
                 page: false,
                 events: false,
                 tools: vec![],
+                asks: None,
+                mark: 0,
                 builtin: true,
             }),
             tools: Default::default(),
+            dev: Default::default(),
         })
     }
 
@@ -240,6 +248,7 @@ impl PluginService {
 
 mod about;
 mod catalog;
+mod dev;
 mod drops;
 mod grants;
 mod install;

@@ -20,6 +20,9 @@ Search matches words, so a match may be about something else: read the title and
 ## feedback_lookup.args.query
 2 to 4 short words of the problem in Korean, the language the team writes issues in, without particles (for example: `로그인 취소`). Matches with every word come first, then matches with any word. Qualifiers such as `repo:` or `is:` are dropped.
 
+## feedback_lookup.args.plugin
+Id of the plugin the problem is in (`current_screen` gives it when its screen is shown; otherwise the part after `plugin-` in the name of its MCP server). Searches the repository that plugin came from instead of the app's, and `released_in` and `installed_has_fix` are then about the plugin. Refused for a plugin put in from a folder or a file on this computer. Leave it out when the problem is in the app itself.
+
 ## feedback_report
 Sends one report to the tting-task-manager team through tting.ai; the team reads it in Slack. Without `images` it is sent right away, with no approval card. With `images` nothing is sent yet: the report waits in Today, where I look over the pictures, cover or take out parts, and send it myself. Then tell me it is waiting there for me; do not say it was sent, and do not call this again without `images` to get it out. The app version and OS are attached automatically. Secrets are masked, and the names the app knows as mine (people, workspaces, projects, connected accounts, mail addresses, my home folder) are swapped for placeholders such as `project-1` before sending — write invented names yourself so that nothing is left for that. The team takes fewer than 100 a day from everyone, and the same title is sent only once.
 
@@ -49,6 +52,9 @@ When `issue` is set, write only what that issue does not say yet.
 
 ## feedback_report.args.kind
 `bug` when something works wrongly, is slow or breaks; `enhancement` when something is missing or confusing.
+
+## feedback_report.args.plugin
+Id of the plugin the problem is in, as in `feedback_lookup`. Its version is attached automatically. Refused for a plugin that did not come from tting: the error says where to report or fix it.
 
 ## feedback_report.args.issue
 Number of an existing issue this report adds information to.

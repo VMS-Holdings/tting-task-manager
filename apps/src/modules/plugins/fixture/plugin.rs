@@ -120,7 +120,7 @@ fn main() {
                     .as_str()
                     .unwrap_or_default()
                     .into();
-                json!({"methods": ["greet", "secret", "set_secret", "account", "run", "env", "host", "other", "probe"], "tick": true, "page": true, "host": v["params"]["host"], "tools": tools()})
+                json!({"methods": ["greet", "secret", "set_secret", "account", "run", "env", "host", "other", "probe"], "tick": true, "page": true, "asks": ["host"], "host": v["params"]["host"], "tools": tools()})
             }
             // 끝낼 것을 허용받은 것보다 많이 끝내려 한다
             "tool" if v["params"]["args"]["id"] == "act" => {

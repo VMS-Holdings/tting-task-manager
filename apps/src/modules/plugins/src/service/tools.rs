@@ -9,8 +9,11 @@ use serde_json::{Value, json};
 use tting_task_manager_base::{AppError, AppResult};
 use tting_task_manager_mcp::{Tool, ToolCtx, ToolOutput, ToolRegistry};
 use tting_task_manager_runtime::{
-    Approved, Ask, Card, CardFuture, PluginServer, PluginTool, PluginTools,
+    Approved, Ask, Card, CardFuture, PluginAbout, PluginServer, PluginTool, PluginTools,
 };
+
+use crate::outside::Outside;
+use crate::state;
 
 use super::{CALL_TIMEOUT, Instance, PluginService, not_running};
 
@@ -32,6 +35,14 @@ pub(super) struct ToolTable {
 }
 
 impl ToolTable {
+    fn writes(&self, id: &str, tool: &str) -> bool {
+        let all = self.servers.read().expect("plugin tools");
+        let known = all
+            .get(id)
+            .and_then(|(s, _)| s.tools.iter().find(|t| t.name == tool));
+        known.is_some_and(|t| !t.read_only)
+    }
+
     fn asks(&self, id: &str, tool: &str, args: &Value) -> bool {
         let all = self.servers.read().expect("plugin tools");
         all.get(id)
@@ -179,6 +190,9 @@ impl PluginService {
         }
         let mut v = self.request(id, "tool", p, CALL_TIMEOUT).await?;
         self.hand_over(id, &mut v, self.downloads()).await?;
+        if self.tools.writes(id, tool) {
+            self.ctx.events.changed(&format!("plugin:{id}"));
+        }
         let summary = v["summary"].as_str().unwrap_or_default();
         Ok(ToolOutput::new(summary, &v["result"]))
     }
@@ -244,6 +258,24 @@ impl PluginTools for PluginService {
     fn approve(&self, call: Approved) {
         let mut all = self.tools.approved.lock().expect("approved calls");
         all.push((Instant::now(), call));
+    }
+
+    fn about(&self, plugin: &str) -> Option<PluginAbout> {
+        let (_, m, unpacked) = state::current_dir(&self.ctx.paths, plugin)?;
+        let from = state::read(&self.ctx.paths)
+            .remove(plugin)
+            .and_then(|s| s.from);
+        let repo = match from {
+            _ if unpacked => None,
+            Some(Outside::File(_)) => None,
+            Some(Outside::Repo(r)) => Some(r),
+            None => Some(self.repo()),
+        };
+        Some(PluginAbout {
+            id: m.id,
+            version: m.version,
+            repo,
+        })
     }
 }
 

@@ -17,6 +17,7 @@ use tting_task_manager_config::{AccountConfig, Config, Paths};
 use tting_task_manager_plugins::PluginService;
 use tting_task_manager_plugins::outside::Outside;
 use tting_task_manager_plugins::registry::Remote;
+use tting_task_manager_runtime::PluginTools;
 use tting_task_manager_secrets::{SecretKey, SecretString};
 
 const OFFICIAL: &str = "VMS-Holdings/tting-task-manager-plugin";
@@ -229,6 +230,10 @@ impl Fixture {
         assert_eq!(ask["status"], "consent_required");
         let (id, consent) = (ask["id"].as_str(), ask["consent"].as_str());
         self.svc.install_file(path, id, consent).await
+    }
+
+    fn repo_of(&self, id: &str) -> Option<String> {
+        PluginTools::about(&*self.svc, id).unwrap().repo
     }
 
     async fn item(&self, id: &str) -> Value {
@@ -525,6 +530,7 @@ async fn asking_again_reads_what_the_repository_has_now() {
     f.svc.catalog(true).await.unwrap();
     f.install("acme/tools", "mine").await.unwrap();
     assert_eq!(f.page("mine", "0.1.0"), "second");
+    assert_eq!(f.repo_of("mine").as_deref(), Some("acme/tools"));
 }
 
 #[tokio::test]
@@ -653,6 +659,7 @@ async fn a_zip_file_or_a_folder_is_installed_as_it_was_when_agreed() {
     std::fs::write(&zip, body).unwrap();
     f.install_file(&zip).await.unwrap();
     assert_eq!(f.item("tool").await["from"], json!({"file": name}));
+    assert_eq!(f.repo_of("tool"), None);
     f.svc.call("tool", "greet", json!({})).await.unwrap();
     let same = f.svc.update("tool", None).await.unwrap();
     assert_eq!(same["status"], "current");

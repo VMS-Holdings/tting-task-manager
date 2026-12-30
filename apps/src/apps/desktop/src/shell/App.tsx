@@ -2,7 +2,7 @@
 import { Banner, Button, ErrorLine, Toaster, TooltipProvider, TopStrip, toast } from '@tting-task-manager/ui'
 import * as React from 'react'
 import { watchFileDrag } from '../parts/plugin-drag'
-import { call, errorText, legacyDataNotice, onShellEvent, watchdogRestart, watchdogState } from '../api'
+import { errorText, legacyDataNotice, onShellEvent, watchdogRestart, watchdogState } from '../api'
 import type { WatchdogState } from '../api-types'
 import { tKey, useT, t as tt } from '../i18n'
 import { useSideLive } from '../parts/live'
@@ -46,6 +46,7 @@ import { UpdateBadge } from './UpdateBadge'
 import { useUsageScreen } from './usage'
 import { UsageAsk } from './UsageAsk'
 import { UsageRings } from './UsageRings'
+import { answerScreen, useTellScreen } from './screen-ask'
 import { goPlace, PLACES, remember } from './views'
 import { useTheme } from './theme'
 import { WorkspaceDialog } from './WorkspaceDialog'
@@ -128,6 +129,7 @@ function Shell() {
       if (to) go(to)
       return
     }
+    if (e.kind === 'screen_ask') return void answerScreen(e.data)
     // 앱 알림을 끈 종류는 토스트도 띄우지 않는다 (OS 알림은 데스크톱 메인이 따로 본다)
     if (e.kind !== 'notice' || e.data.app === false || e.data.quiet) return
     const { id, route } = e.data
@@ -150,8 +152,7 @@ function Shell() {
 
   React.useEffect(watchFileDrag, [])
 
-  // 대화가 `current_screen` 으로 지금 화면을 물을 수 있게 알려 둔다
-  React.useEffect(() => void call('assistant.screen', { screen: route }).catch((e: unknown) => console.debug('[assistant.screen]', e)), [route])
+  useTellScreen(route)
 
   useUsageScreen(route)
   const askUsage = settings?.telemetry.usage === null && !askLater

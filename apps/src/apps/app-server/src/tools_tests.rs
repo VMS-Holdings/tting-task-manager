@@ -338,6 +338,7 @@ const LEFT_OUT: &[(&str, &[&str])] = &[
             "app.starter",
             "app.starter_close",
             "assistant.screen",
+            "assistant.screen_answer",
             "chat.seen",
             "chat.set_layout",
             "folders.cell",

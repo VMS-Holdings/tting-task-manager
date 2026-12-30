@@ -10,9 +10,11 @@ import { runNames } from '../screens/rooms/runs'
 import { NO_OUTPUTS, NO_RUNS, useTaskRoom } from '../screens/rooms/TaskChat'
 import { SettingsProvider } from '../screens/settings/useSettings'
 import { CliReadyProvider } from './CliReady'
+import { useServerEvent } from './data'
 import { ErrorHelp, type ErrorHelpAsk } from './error-help'
 import { CLI_SETUP, outputRoute, taskRoute } from './nav'
 import { openInApp, type PopTarget } from './pop'
+import { answerScreen, useTellScreen } from './screen-ask'
 import { useTheme } from './theme'
 import { handleZoomKey } from './zoom-app'
 
@@ -31,7 +33,11 @@ const setupInApp = () => void openInApp(CLI_SETUP)
 
 export function PopWindow({ at }: { at: PopTarget }) {
   const { theme } = useTheme()
-  const home = at.run ? taskRoute(at.task, at.run) : outputRoute(at.task, at.out!)
+  const home = React.useMemo(() => (at.run ? taskRoute(at.task, at.run) : outputRoute(at.task, at.out!)), [at])
+  useTellScreen(home)
+  useServerEvent((e) => {
+    if (e.kind === 'screen_ask') void answerScreen(e.data)
+  })
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => void handleZoomKey(e)
     window.addEventListener('keydown', onKey)
@@ -46,7 +52,7 @@ export function PopWindow({ at }: { at: PopTarget }) {
       <ErrorHelp onHelp={(ask) => void help(ask)}>
         <SettingsProvider>
           <CliReadyProvider onSetup={setupInApp}>
-            <main data-testid="pop-window" className="h-screen w-screen overflow-hidden bg-bg text-ink">
+            <main data-testid="pop-window" data-screen={home.screen} className="h-screen w-screen overflow-hidden bg-bg text-ink">
               <Content at={at} onReturn={() => void openInApp(home).then(closeWindow)} />
             </main>
           </CliReadyProvider>

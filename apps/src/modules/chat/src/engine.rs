@@ -631,8 +631,21 @@ impl ChatEngine {
         self: &Arc<Self>,
         session_id: &str,
         text: &str,
+        meta: Value,
+        file_ids: &[String],
+    ) -> AppResult<()> {
+        self.send_beside(session_id, text, meta, file_ids, None)
+            .await
+    }
+
+    /// `beside` 는 모델에게만 가는 글이다. 대화에 보이지 않고 저장하지도 않는다.
+    pub async fn send_beside(
+        self: &Arc<Self>,
+        session_id: &str,
+        text: &str,
         mut meta: Value,
         file_ids: &[String],
+        beside: Option<&str>,
     ) -> AppResult<()> {
         let text = text.trim();
         if text.is_empty() && file_ids.is_empty() {
@@ -676,9 +689,12 @@ impl ChatEngine {
                 return Err(e);
             }
         };
-        let prompt = self
+        let mut prompt = self
             .prompt_for(&r, session_id, seq, text, &files, images)
             .await?;
+        if let Some(beside) = beside {
+            prompt.text = format!("{}\n\n{beside}", prompt.text);
+        }
         // 기다리는 사이 앞 턴이 끝나 지웠을 수 있다
         store::begin_turn(&pool, session_id, seq).await?;
         if !self.dispatch(&r, prompt) {

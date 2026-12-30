@@ -180,7 +180,8 @@ impl PluginService {
         self.grants_changed.notify_waiters();
         let after = access::grant_of(&self.grants(id), scope);
         if scope == access::NETWORK && before != after && self.instance(id).await.is_some() {
-            self.start(&dir, state::dev_dir(id).is_some()).await?;
+            self.start(&dir, state::dev_dir(&self.ctx.paths, id).is_some())
+                .await?;
         }
         self.changed();
         Ok(json!({"ok": true}))
