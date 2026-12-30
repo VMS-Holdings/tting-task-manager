@@ -106,8 +106,18 @@ export function forward(): void {
   emit()
 }
 
-/** 뒤로 가면 열릴 화면 */
-export const peekBack = (): Route | undefined => history.at(-1)
+/** 앞서 있던 `to` 로 되감는다. 그 사이에 `through` 가 아닌 자리가 있으면 그대로 두고 false */
+export function rewind(to: Route, through: (r: Route) => boolean): boolean {
+  const want = JSON.stringify(to)
+  const n = history.findLastIndex((r) => JSON.stringify(r) === want || !through(r))
+  if (n < 0 || JSON.stringify(history[n]) !== want) return false
+  const [, ...passed] = history.splice(n)
+  future.push(route, ...passed.reverse())
+  route = to
+  syncHash()
+  emit()
+  return true
+}
 
 /** 뒤로 · 앞으로 갈 곳이 있는가 (heading 단추) */
 export function useCanMove(): { back: boolean; forward: boolean } {
