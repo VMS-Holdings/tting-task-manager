@@ -81,5 +81,11 @@
   "turn_comment_to": "投稿先: {room}",
   "turn_comment_post": "投稿",
   "turn_comment_failed": "投稿できませんでした",
-  "turn_comment_uncertain": "コメントが投稿されたか確認できません。{service} でそのファイルを確認してから、ここで削除してください。"
+  "turn_comment_uncertain": "コメントが投稿されたか確認できません。{service} でそのファイルを確認してから、ここで削除してください。",
+  "turn_report": "tting-task-manager チームへのフィードバック",
+  "turn_report_title": "tting-task-manager チームにフィードバックを送りますか？",
+  "turn_report_hint": "画像は下に表示されているとおりに送られます。隠したい部分はドラッグして覆い、不要な画像は外してください。",
+  "turn_report_uncover": "覆いを消す",
+  "turn_report_unreadable": "この画像は開けないため、外して送ります。",
+  "turn_report_partly": "フィードバックは送信しましたが、添付できなかった画像があります。"
 }

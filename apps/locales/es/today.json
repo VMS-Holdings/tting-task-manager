@@ -81,5 +81,11 @@
   "turn_comment_to": "En: {room}",
   "turn_comment_post": "Publicar",
   "turn_comment_failed": "no publicado",
-  "turn_comment_uncertain": "No se sabe si el comentario se publicó. Compruébalo en el archivo de {service} y luego elimínalo aquí."
+  "turn_comment_uncertain": "No se sabe si el comentario se publicó. Compruébalo en el archivo de {service} y luego elimínalo aquí.",
+  "turn_report": "Comentarios para el equipo de tting-task-manager",
+  "turn_report_title": "¿Enviar estos comentarios al equipo de tting-task-manager?",
+  "turn_report_hint": "Las imágenes se envían tal como se ven abajo. Arrastra sobre lo que quieras ocultar y quita las que no quieras enviar.",
+  "turn_report_uncover": "Quitar esta tapa",
+  "turn_report_unreadable": "Esta imagen no se puede abrir, así que no se enviará.",
+  "turn_report_partly": "Los comentarios se enviaron, pero no se pudieron adjuntar todas las imágenes."
 }

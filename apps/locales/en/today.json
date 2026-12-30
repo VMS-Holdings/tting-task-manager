@@ -81,5 +81,11 @@
   "turn_comment_to": "On: {room}",
   "turn_comment_post": "Post",
   "turn_comment_failed": "not posted",
-  "turn_comment_uncertain": "It is not clear whether this comment was posted. Check the file in {service}, then delete it here."
+  "turn_comment_uncertain": "It is not clear whether this comment was posted. Check the file in {service}, then delete it here.",
+  "turn_report": "Feedback for the tting-task-manager team",
+  "turn_report_title": "Send this feedback to the tting-task-manager team?",
+  "turn_report_hint": "Pictures are sent exactly as shown below. Drag over anything you want to hide, and remove pictures you don’t want to send.",
+  "turn_report_uncover": "Remove this cover",
+  "turn_report_unreadable": "This picture can’t be opened, so it won’t be sent.",
+  "turn_report_partly": "The feedback was sent, but not every picture could be attached."
 }

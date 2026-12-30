@@ -3,8 +3,9 @@
 import { Button, Dialog, DialogContent, ErrorLine, SkeletonList } from '@tting-task-manager/ui'
 import * as React from 'react'
 import { tKey, useT } from '../../i18n'
-import { serviceOf, wordsOf } from '../../parts/turn'
+import { isReport, serviceOf, wordsOf } from '../../parts/turn'
 import { act, useLatest } from '../../shell/data'
+import { ReportDialog } from './ReportDialog'
 
 export function MessageDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const t = useT()
@@ -13,8 +14,11 @@ export function MessageDialog({ id, onClose }: { id: string; onClose: () => void
   const i = turn.data?.items.find((x) => x.kind === 'message' && x.subject.endsWith(`:${id}`))
   const service = i ? serviceOf(i) : ''
   const words = wordsOf(i)
+  // 보내는 동안에는 목록에서 빠진다. 그때 창이 바뀌지 않게 처음 본 것을 따른다
+  const report = React.useRef(false)
+  if (isReport(i)) report.current = true
   // 다른 곳에서 이미 보냈거나 지웠다
-  const gone = !!turn.data && !i
+  const gone = !!turn.data && !i && !report.current
   React.useEffect(() => {
     if (gone) onClose()
   }, [gone, onClose])
@@ -24,6 +28,7 @@ export function MessageDialog({ id, onClose }: { id: string; onClose: () => void
     setBusy(false)
     if (r !== undefined) onClose()
   }
+  if (report.current) return <ReportDialog id={id} onClose={onClose} />
   return (
     <Dialog open={!gone} onOpenChange={(o) => !o && onClose()}>
       <DialogContent

@@ -35,4 +35,4 @@ order: 4
 
 ## If it still does not work
 
-Settings → **Diagnostics** shows what is blocked. Tell AI “this is broken” and it passes your report to the team.
+Settings → **Diagnostics** shows what is blocked. Tell AI “this is broken” and it passes your report to the team. Attach a screenshot if it helps: before it goes out, you cover or remove pictures in **Today** and send it yourself.

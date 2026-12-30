@@ -81,5 +81,11 @@
   "turn_comment_to": "发布到：{room}",
   "turn_comment_post": "发布",
   "turn_comment_failed": "未发布",
-  "turn_comment_uncertain": "无法确定评论是否已发布。请在 {service} 中查看该文件，然后在此删除。"
+  "turn_comment_uncertain": "无法确定评论是否已发布。请在 {service} 中查看该文件，然后在此删除。",
+  "turn_report": "发给 tting-task-manager 团队的反馈",
+  "turn_report_title": "要把反馈发给 tting-task-manager 团队吗？",
+  "turn_report_hint": "图片会按下方所示原样发送。拖动即可遮住不想公开的部分，不需要的图片请移除。",
+  "turn_report_uncover": "取消遮挡",
+  "turn_report_unreadable": "无法打开这张图片，发送时会将其排除。",
+  "turn_report_partly": "反馈已发送，但有图片未能附上。"
 }
