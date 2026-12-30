@@ -1,6 +1,6 @@
 // heading 의 탭(할 일을 보는 세 가지 보기)과 숫자 키로 가는 자리 넷. 탭마다 보일 화면을 `on` 에 적는다: 다른 메뉴에서는 나오지 않는다.
 import type { MsgKey } from '../i18n'
-import { back, go, peekBack, peekRoute, replace, type Route, type ScreenId } from './nav'
+import { go, peekRoute, replace, rewind, type Route, type ScreenId } from './nav'
 
 export type ViewId = 'tasks' | 'chatting' | 'explorer'
 export type PlaceId = 'today' | ViewId
@@ -75,11 +75,11 @@ export function movePlugin(id: string, at: string, move: PlaceMove): boolean {
   const now = peekRoute()
   if (now.screen !== 'plugin' || now.key !== id) return (inPlugin.set(id, at), false)
   const to = placeRoute(id, at)
-  const same = (r?: Route) => JSON.stringify(r) === JSON.stringify(to)
-  if (same(now)) return false
-  // 고친 뒤 상세로 돌아오는 것처럼 바로 앞 자리로 가는 것은 되감는다: 바꿔 넣으면 같은 화면이 두 번 쌓인다
-  if (move !== 'push' && same(peekBack())) back()
-  else if (move === 'replace') replace(to)
+  if (JSON.stringify(to) === JSON.stringify(now)) return false
+  // 바꿔 넣거나 닫아서 앞서 있던 자리로 가는 것은 되감는다: 새로 쌓으면 같은 화면이 두 번 있고, 뒤로 가면 닫은 화면이 다시 열린다
+  const closed = (r: Route) => move === 'back' && r.screen === 'plugin' && r.key === id && !!r.at?.startsWith(`${at}/`)
+  if (move !== 'push' && rewind(to, closed)) return true
+  if (move === 'replace') replace(to)
   else go(to)
   return true
 }
