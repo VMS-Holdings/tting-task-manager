@@ -15,6 +15,9 @@ export default function PluginScreen({ route, active }: ScreenProps) {
   // `at` 은 이 플러그인이 알린 제 안의 자리다
   const frameRoute = React.useMemo(() => ({ screen: 'plugin', key: id, ...(route.at ? { at: route.at } : {}) }), [id, route.at])
   const frame = useLatest('plugins.frame', { id }, { active, skip: !id, scopes: ['plugins', 'settings'] })
+  // 다른 플러그인으로 옮기면 새 정보가 올 때까지 앞 칸이 남는다. 그 칸에 새 자리를 주면 보던 자리를 잃는다
+  const own = React.useRef(frameRoute)
+  if (frame.data?.id === id) own.current = frameRoute
   const body = !id ? (
     <EmptyState icon={<Puzzle />} title={t('plugins.frame_missing')} />
   ) : frame.error ? (
@@ -26,7 +29,7 @@ export default function PluginScreen({ route, active }: ScreenProps) {
   ) : fixtureMode ? (
     <EmptyState icon={<Puzzle />} title={frame.data.name} description={t('plugins.frame_fixture')} />
   ) : (
-    <PluginFrame info={frame.data} active={active} route={frameRoute} places />
+    <PluginFrame key={frame.data.id} info={frame.data} active={active} route={own.current} places />
   )
   if (frame.data?.header === 'own' && !frame.error)
     return (
