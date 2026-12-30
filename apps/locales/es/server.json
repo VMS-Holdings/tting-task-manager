@@ -89,6 +89,7 @@
   "error.plugin_manifest_invalid": "La descripción del complemento (plugin.json) no es válida: {reason}",
   "error.plugin_not_in_registry": "{id} no está en la lista de complementos.",
   "error.plugin_no_asset": "{id} no tiene una versión para este equipo ({platform}).",
+  "error.plugin_other_app": "{id} no funciona en tting-task-manager.",
   "error.plugin_needs_app": "{id} requiere tting-task-manager {version} o posterior. Actualiza primero la app.",
   "error.plugin_delisted": "{id} ya no se distribuye.",
   "error.agent_account_missing": "No hay una sesión guardada para esta cuenta. Añade la cuenta de nuevo.",

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import WINDOW from '../../../../../plugins/window/plugin.json'
 import type { PluginFrom } from '../../api-types'
-import { ACTION_SCOPES, asksPerson, type Entry, eventScope, frameSrc, installState, isShellKey, mergeEntries, openMethods, placeOf, SCOPE_METHODS, slotTabs } from './model'
+import { ACTION_SCOPES, appsOf, asksPerson, type Entry, eventScope, frameSrc, installState, isShellKey, mergeEntries, openMethods, placeOf, SCOPE_METHODS, slotTabs } from './model'
 
 describe('plugins', () => {
   it('builds the per-plugin origin for each OS', () => {
@@ -22,6 +22,14 @@ describe('plugins', () => {
     expect(asksPerson([], 'orders.delete')).toBe(false)
     for (const m of ['orders.delete', 'send', 'draftSend', 'bulk_remove', 'page.publish']) expect(asksPerson(null, m)).toBe(true)
     for (const m of ['orders.list', 'sender.get', 'draft.save', 'cleared_items']) expect(asksPerson(undefined, m)).toBe(false)
+  })
+
+  it('takes the apps of a plugin from the store first, then from what is installed', () => {
+    const e = (catalog?: string[], installed?: string[]) => ({ catalog: catalog && { apps: catalog }, installed: installed && { apps: installed } }) as unknown as Entry
+    expect(appsOf(e(['tting-os'], ['tting-os', 'tting-task-manager']))).toEqual(['tting-os'])
+    expect(appsOf(e([], ['tting-os']))).toEqual(['tting-os'])
+    expect(appsOf(e(undefined, ['tting-os']))).toEqual(['tting-os'])
+    expect(appsOf(e())).toEqual([])
   })
 
   it('adds views and swaps a replaced view only when chosen', () => {

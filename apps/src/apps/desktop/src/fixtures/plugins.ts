@@ -139,6 +139,8 @@ const CATALOG: PluginCatalog = {
       size: 3653749,
       available: true,
       platforms: PLATFORMS,
+      apps: ['tting-task-manager'],
+      short: true,
       installed: null,
     },
     {
@@ -153,6 +155,7 @@ const CATALOG: PluginCatalog = {
       size: 211423,
       available: true,
       platforms: PLATFORMS,
+      apps: ['tting-task-manager', 'tting-os'],
       installed: '0.1.1',
     },
   ],
@@ -192,6 +195,9 @@ const install = (id: string, name: string, description: string, version: string,
 /** 소개 그림 자리: 이름과 밝기를 적은 그림 */
 export const samplePicture = (label: string, hue: number): string =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600"><rect width="960" height="600" fill="hsl(${hue} 45% 62%)"/><text x="480" y="320" font-family="sans-serif" font-size="56" fill="white" text-anchor="middle">${label}</text></svg>`)}`
+
+/** 파란 화면 2초, 54 × 96 */
+const SHORT = 'GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAALiEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggLM7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjIuMy4xMDBXQYxMYXZmNjIuMy4xMDBEiYhAn0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WI9w5UJic3u9ucgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QL68IA4JCwgTa6gWCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYyLjMuMTAwc3PWY8CLY8WI9w5UJic3u9tnyKFFo4dFTkNPREVSRIeUTGF2YzYyLjExLjEwMCBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAyLjAwMDAwMDAwMAAfQ7Z1QSPngQCjxoEAAIAwBACdASo2AGAAAEcIhYWIhYSIAgICdaoD+AP6AgbybNPqHDhw4cOHDhkA/uns//7sKe6cZ//uwv/8jfx86N/5DICjloEAyADRAQABEBAAGAAYWC/0AAiP8ACjloEBkADRAQABEBAAGAAYWC/0AAiP8ACjloECWADRAQABEBAAGAAYWC/0AAiP8ACjloEDIADRAQABEBAAGAAYWC/0AAiP8ACjloED6ADRAQABEBAAGAAYWC/0AAiP8ACjloEEsADRAQABEBAAGAAYWC/0AAiP8ACjloEFeADRAQABEBAUYABhYL/QACI/wACjloEGQADRAQABEBAAGAAYWC/0AAiP8ACjloEHCADRAQABEBAAGAAYWC/0AAiP8AAcU7trkbuPs4EAt4r3gQHxggGj8IED'
 
 const ABOUT: Record<string, PluginAbout> = {
   hello: {
@@ -260,6 +266,7 @@ export default {
     return install(p.id, p.name, p.description, p.version, { file }, NONE, consent)
   },
   'plugins.about': ({ id }) => ABOUT[id] ?? null,
+  'plugins.about_short': () => ({ type: 'video/webm', data: SHORT }),
   'plugins.about_image': ({ id, name }) => ({ url: samplePicture(`${id} · ${name}`, name.endsWith('dark') ? 260 : 20) }),
   'plugins.install': ({ id, repo, consent }) => {
     const c = (repo ? TEAM_ITEMS : CATALOG.items).find((i) => i.id === id)

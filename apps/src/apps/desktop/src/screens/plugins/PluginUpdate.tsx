@@ -73,6 +73,7 @@ export function PluginChanges({ id }: { id: string }) {
             <h3 className="text-heading font-semibold text-ink tabular-nums">{c.version}</h3>
             {c.new ? <Badge tone="accent">{t('plugins.change_new')}</Badge> : null}
             {c.installed ? <Badge>{t('plugins.change_installed')}</Badge> : null}
+            {c.other_app ? <Badge tone="warn">{t('plugins.other_app')}</Badge> : null}
             {c.needs_app ? <Badge tone="warn">{t('plugins.needs_app', { version: c.needs_app })}</Badge> : null}
             {c.released_at ? (
               <time dateTime={c.released_at} className="text-meta text-ink2">

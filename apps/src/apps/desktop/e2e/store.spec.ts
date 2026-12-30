@@ -20,6 +20,28 @@ for (const scheme of ['light', 'dark'] as const) {
   })
 }
 
+test('every card says which apps the plugin works in', async ({ page }) => {
+  await page.goto(`${APP}/#/plugins`)
+  await expect(card(page, 'daily_article').getByTestId('plugin-apps')).toHaveText('tting-task-manager only')
+  await expect(card(page, 'hello').getByTestId('plugin-apps')).toHaveText('tting-task-manager · tting-os')
+  await card(page, 'daily_article').click()
+  await expect(screen(page, 'plugins').getByText('Works in')).toBeVisible()
+})
+
+test('the introduction opens with its video, which stops when pressed', async ({ page }) => {
+  await page.goto(`${APP}/#/plugins?key=daily_article`)
+  const video = screen(page, 'plugins').locator('video')
+  await expect(video).toHaveAttribute('src', /^blob:/)
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.muted && v.loop)).toBe(true)
+  await page.getByRole('button', { name: 'Pause video' }).click()
+  await expect(page.getByRole('button', { name: 'Play video' })).toBeVisible()
+
+  await page.goto(`${APP}/#/plugins?key=hello`)
+  await page.getByRole('tab', { name: 'About' }).click()
+  await expect(screen(page, 'plugins').getByRole('group', { name: 'Screens' })).toBeVisible()
+  await expect(video).toHaveCount(0)
+})
+
 test('before installing, the plugin page goes from its screens to how it works', async ({ page }) => {
   await page.goto(`${APP}/#/plugins`)
   await card(page, 'daily_article').click()

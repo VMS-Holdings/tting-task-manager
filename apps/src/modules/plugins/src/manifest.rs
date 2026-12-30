@@ -7,6 +7,8 @@ use regex::Regex;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
+use crate::apps::Apps;
+
 pub const MANIFEST_VERSIONS: [u64; 1] = [1];
 /// 플러그인 설정은 `config.yml` 의 `plugins.<id>` 에 있어서, 앱이 그 자리에 쓰는 이름은 id 가 될 수 없다.
 const RESERVED: [&str; 5] = [
@@ -116,6 +118,8 @@ pub struct Manifest {
     pub version: String,
     pub manifest_version: u64,
     pub min_app_version: Option<String>,
+    /// 되는 앱과 그 최소 버전. 비면 적지 않은 것이다
+    pub apps: Apps,
     pub name: String,
     pub description: Option<String>,
     pub category: String,
@@ -269,6 +273,22 @@ fn str_list(v: Option<&Value>, field: &str) -> Result<Vec<String>, String> {
     }
 }
 
+fn apps(v: Option<&Value>) -> Result<Apps, String> {
+    let Some(v) = v.filter(|v| !v.is_null()) else {
+        return Ok(Apps::new());
+    };
+    v.as_object()
+        .filter(|o| !o.is_empty())
+        .ok_or("apps: must name an app")?
+        .iter()
+        .map(|(app, min)| {
+            let min = min.as_str().filter(|v| VERSION.is_match(v));
+            let min = min.ok_or_else(|| format!("apps: bad version for {app}"))?;
+            Ok((app.clone(), min.to_string()))
+        })
+        .collect()
+}
+
 fn obj_list(v: Option<&Value>, field: &str) -> Result<Vec<Value>, String> {
     match v {
         None | Some(Value::Null) => Ok(vec![]),
@@ -310,6 +330,7 @@ fn validate(v: &Value) -> Result<Manifest, String> {
     {
         return Err(format!("bad minAppVersion: {v}"));
     }
+    let apps = apps(m.get("apps"))?;
     let name = s("name")
         .filter(|n| !n.trim().is_empty())
         .ok_or("name is missing")?;
@@ -446,6 +467,7 @@ fn validate(v: &Value) -> Result<Manifest, String> {
         version,
         manifest_version,
         min_app_version,
+        apps,
         name,
         description,
         category,
@@ -659,6 +681,26 @@ mod tests {
         assert_eq!(m.vault_access(), Some("read"));
         assert!(m.supports("macos-arm64") && !m.supports("windows-x64"));
         assert_eq!(m.server.as_ref().unwrap().bin, "bin/hello");
+    }
+
+    #[test]
+    fn apps_names_each_app_and_its_version() {
+        let with = |apps: Value| {
+            let mut v = base();
+            v["apps"] = apps;
+            validate(&v)
+        };
+        assert!(validate(&base()).unwrap().apps.is_empty());
+        let m = with(json!({"tting-os": "0.1.0", "tting-task-manager": "0.1.150"})).unwrap();
+        assert_eq!(m.apps["tting-task-manager"], "0.1.150");
+        for bad in [
+            json!({}),
+            json!(["tting-os"]),
+            json!({"tting-os": "new"}),
+            json!({"tting-os": 1}),
+        ] {
+            assert!(with(bad.clone()).is_err(), "{bad}");
+        }
     }
 
     #[test]

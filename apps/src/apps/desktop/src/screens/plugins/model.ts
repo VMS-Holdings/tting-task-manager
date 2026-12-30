@@ -30,6 +30,9 @@ export interface Entry {
 /** 온 곳의 이름: 저장소 `owner/name` 이나 파일 이름. 공식 저장소면 null */
 export const placeOf = (from: PluginFrom | null | undefined): string | null => from?.repo ?? from?.file ?? null
 
+/** 되는 앱. 저장소 목록이 더 새것이라 먼저 본다 */
+export const appsOf = (e: Entry): string[] => (e.catalog?.apps?.length ? e.catalog.apps : (e.installed?.apps ?? []))
+
 const samePlace = (a: PluginFrom | null | undefined, b: PluginFrom | null | undefined): boolean =>
   a?.file || b?.file ? false : (a?.repo ?? '').toLowerCase() === (b?.repo ?? '').toLowerCase()
 

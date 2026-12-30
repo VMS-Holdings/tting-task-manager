@@ -92,6 +92,7 @@ impl PluginService {
                 "permissions": m.permissions,
                 "requires": m.requires,
                 "platforms": m.platforms,
+                "apps": crate::apps::names(&m.apps, m.min_app_version.as_deref()),
             }));
         }
         Ok(json!({"items": items, "dev": !state::dev_dirs(&self.ctx.paths).is_empty()}))
