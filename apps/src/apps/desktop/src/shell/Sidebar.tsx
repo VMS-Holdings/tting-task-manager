@@ -1,6 +1,6 @@
 // side navigation: 창 전체 높이. 맨 위 창 단추 자리(macOS) → 오늘 → Explorer 묶음 → Extensions 묶음 → workspace · 도움말 · 설정 → 맨 아래 AI 비서 · 내 프로필.
 import { cn, ErrorLine, IconButton, Menu, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger, SidebarItem, SidebarRail, SidebarSection, Tooltip } from '@tting-task-manager/ui'
-import { ChevronsUpDown, CircleHelp, ListChecks, Mail, MessageSquare, Monitor, NotebookPen, PanelLeft, Plus, Puzzle, Settings, Sun, Users, Waypoints, Zap } from 'lucide-react'
+import { ChevronsUpDown, CircleHelp, Folder, ListChecks, Mail, MessageSquare, Monitor, NotebookPen, PanelLeft, Plus, Puzzle, Settings, Sun, Users, Waypoints, Zap } from 'lucide-react'
 import * as React from 'react'
 import { useT } from '../i18n'
 import type { SideLive } from '../parts/live'
@@ -23,6 +23,7 @@ const ICONS: Record<Item, React.ReactNode> = {
   tasks: <ListChecks />,
   chats: <MessageSquare />,
   note: <NotebookPen />,
+  disk: <Folder />,
   mail: <Mail />,
   people: <Users />,
   trigger: <Zap />,
@@ -60,7 +61,8 @@ export function Sidebar({ route, counts, live, windowButtons, hidden }: SidebarP
   const t = useT()
   const rail = useRail()
   const others = useComputers().items.length > 0
-  const at = SAME_ITEM[route.screen] ?? route.screen
+  // 파일을 연 플러그인은 파일 메뉴에 든 것으로 본다
+  const at = route.screen === 'plugin' && route.tab ? 'disk' : (SAME_ITEM[route.screen] ?? route.screen)
   const toggle = (
     <IconButton size="md" className="no-drag" label={t(rail ? 'shell.nav_unfold' : 'shell.nav_fold')} aria-expanded={!rail} onClick={() => setRail(!rail)} data-testid="nav-rail">
       <PanelLeft />
@@ -190,11 +192,11 @@ function ProfileItem({ rail }: { rail: boolean }) {
   )
 }
 
-/** 켜진 플러그인 중 메뉴가 있는 것 */
+/** 켜진 플러그인 중 메뉴가 있는 것. 앱에 든 플러그인 가운데 파일을 여는 것은 파일 화면에서 열려 빠진다 */
 function PluginMenus({ route }: { route: Route }) {
   const list = useLatest('plugins.list', {}, { scopes: ['plugins'] }).data?.items ?? []
   return list
-    .filter((p) => p.enabled && p.ui && p.menu)
+    .filter((p) => p.enabled && p.ui && p.menu && !(p.bundled && p.app?.files.length))
     .map((p) => (
       <SidebarItem key={p.id} icon={<Puzzle />} active={route.screen === 'plugin' && route.key === p.id} onClick={() => go({ screen: 'plugin', key: p.id })}>
         {p.menu?.label ?? p.name}

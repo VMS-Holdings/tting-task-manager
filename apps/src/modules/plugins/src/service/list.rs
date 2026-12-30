@@ -39,6 +39,7 @@ impl PluginService {
                 items.push(json!({"id": id, "name": id, "installed": true, "broken": true, "from": s.from, "error": s.error, "version": s.version}));
                 continue;
             };
+            let bundled = dev && state::is_bundled(&dir);
             let msgs = Messages::load(&dir, &lang);
             let reg = self.known(s.from.as_ref()).await;
             let update = reg.and_then(|r| self.newer_version(&r, &id, &s));
@@ -71,15 +72,23 @@ impl PluginService {
                 "publisher": m.publisher.as_ref().filter(|_| s.from.is_none()),
                 "version": m.version,
                 "installed": true,
-                "dev": dev,
+                "dev": dev && !bundled,
+                "bundled": bundled,
                 "active": inst.as_ref().is_some_and(|i| i.proc.as_ref().is_none_or(|p| p.is_alive())),
-                "enabled": dev || s.enabled,
+                "enabled": if bundled { !state::is_off(&self.ctx.paths, &id) } else { dev || s.enabled },
                 "update_plan": update.as_ref().and_then(|v| updates::plan(auto, &s, v)),
                 "update": update,
                 "update_error": s.update_error,
                 "error": if dev { self.dev_error(&id) } else { s.error },
                 "delisted": s.delisted,
                 "menu": m.menu.as_ref().map(|x| json!({"section": x.section, "label": msgs.text(&x.label)})),
+                "app": m.app.as_ref().map(|a| {
+                    let mut v = json!(a);
+                    for w in v["widgets"].as_array_mut().into_iter().flatten() {
+                        w["title"] = json!(msgs.text(w["title"].as_str().unwrap_or("")));
+                    }
+                    v
+                }),
                 "slots": m.slots,
                 "ui": m.ui,
                 "settings": m.settings.iter().map(|x| msgs.setting(x)).collect::<Vec<_>>(),
@@ -93,6 +102,6 @@ impl PluginService {
                 "platforms": m.platforms,
             }));
         }
-        Ok(json!({"items": items, "dev": !state::dev_dirs(&self.ctx.paths).is_empty()}))
+        Ok(json!({"items": items, "dev": !state::sideload_dirs(&self.ctx.paths).is_empty()}))
     }
 }

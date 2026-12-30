@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TSV Viewer</title>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      body { display: flex; flex-direction: column; }
+      header { display: flex; align-items: baseline; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+      header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      header span { color: var(--ink2); font-size: 12px; white-space: nowrap; }
+      main { flex: 1; overflow: auto; }
+      p { margin: 0; padding: 24px 16px; color: var(--ink2); }
+      table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+      th, td { padding: 6px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+      th { position: sticky; top: 0; background: var(--panel); font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <header><strong id="name"></strong><span id="size"></span></header>
+    <main id="body"></main>
+    <script src="__sdk/app.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

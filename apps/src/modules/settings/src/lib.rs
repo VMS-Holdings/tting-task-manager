@@ -167,7 +167,7 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
         |c, a: LanguageArgs| async move { set(&c, "language", Value::String(a.language), None) },
     );
     r.handle(&ctx, "settings.save_raw", |c, a: RawArgs| async move {
-        check_remote(&c, &a.raw)?;
+        check_by_person(&c, &a.raw)?;
         let rev = tting_task_manager_config::replace_config_file(
             &c.paths,
             a.revision.as_deref(),
@@ -202,11 +202,14 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     r
 }
 
-/// 폰의 버튼이 여는 프로그램과 터미널 승인은 사람이 화면에서만 바꾼다.
-fn check_remote(ctx: &Ctx, raw: &str) -> AppResult<()> {
-    let next = tting_task_manager_config::parse(raw)?.remote;
-    let now = &ctx.config().remote;
-    if next.terminal_approvals != now.terminal_approvals || next.buttons.apps != now.buttons.apps {
+/// 폰의 버튼이 여는 프로그램 · 터미널 승인 · 앱에 공유한 폴더는 사람이 화면에서만 바꾼다.
+fn check_by_person(ctx: &Ctx, raw: &str) -> AppResult<()> {
+    let next = tting_task_manager_config::parse(raw)?;
+    let now = ctx.config();
+    if next.remote.terminal_approvals != now.remote.terminal_approvals
+        || next.remote.buttons.apps != now.remote.buttons.apps
+        || next.folders != now.folders
+    {
         require_screen()?;
     }
     Ok(())
@@ -487,18 +490,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn raw_save_cannot_add_a_phone_button_from_outside_the_screen() {
+    async fn raw_save_cannot_open_the_computer_from_outside_the_screen() {
         let (_d, c) = ctx();
         let r = rpc(c.clone());
-        for remote in [
-            "{ terminal_approvals: true }",
-            "{ buttons: { apps: [{ id: x, name: Figma, path: /tmp/x }] } }",
+        for part in [
+            "remote: { terminal_approvals: true }",
+            "remote: { buttons: { apps: [{ id: x, name: Figma, path: /tmp/x }] } }",
+            "folders: [{ path: /tmp/x }]",
         ] {
-            let raw = json!({ "raw": format!("remote: {remote}\n") });
+            let raw = json!({ "raw": format!("{part}\n") });
             let e = r.call("settings.save_raw", raw.clone()).await.unwrap_err();
-            assert_eq!(e.key(), Some("server.error.screen_only"), "{remote}");
+            assert_eq!(e.key(), Some("server.error.screen_only"), "{part}");
             as_screen(r.call("settings.save_raw", raw)).await.unwrap();
-            let same = json!({ "raw": format!("language: fr\nremote: {remote}\n") });
+            let same = json!({ "raw": format!("language: fr\n{part}\n") });
             r.call("settings.save_raw", same).await.unwrap();
         }
     }

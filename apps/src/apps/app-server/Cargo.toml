@@ -47,6 +47,7 @@ tting-task-manager-slack.workspace = true
 tting-task-manager-figma.workspace = true
 tting-task-manager-calendar.workspace = true
 tting-task-manager-plugins.workspace = true
+tting-task-manager-disk.workspace = true
 tting-task-manager-processes.workspace = true
 tting-task-manager-platform.workspace = true
 tting-task-manager-tting.workspace = true

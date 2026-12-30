@@ -7,7 +7,7 @@ use regex::Regex;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-pub const MANIFEST_VERSIONS: [u64; 1] = [1];
+pub const MANIFEST_VERSIONS: [u64; 2] = [1, 2];
 /// 플러그인 설정은 `config.yml` 의 `plugins.<id>` 에 있어서, 앱이 그 자리에 쓰는 이름은 id 가 될 수 없다.
 const RESERVED: [&str; 5] = [
     "repo",
@@ -31,6 +31,14 @@ const VIEW_SLOTS: [&str; 6] = [
     "trigger.view",
 ];
 const DEFAULT_VIEW_ORDER: i64 = 100;
+/// 앱 아이콘 바탕색의 이름. 화면이 이 이름의 색을 안다.
+const APP_TILES: [&str; 8] = [
+    "amber", "coral", "green", "blue", "teal", "rose", "slate", "ink",
+];
+const APP_SIDE: std::ops::RangeInclusive<u64> = 320..=4000;
+const WIDGET_CELLS: std::ops::RangeInclusive<u64> = 1..=4;
+const MAX_WIDGETS: usize = 8;
+const MAX_FILE_TYPES: usize = 20;
 
 static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9_]{1,40}$").unwrap());
 static VERSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d+\.\d+\.\d+$").unwrap());
@@ -38,6 +46,9 @@ static RANGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\^(\d+)\.(\d+)$")
 static KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9_]{0,40}$").unwrap());
 static TIME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([01]\d|2[0-3]):[0-5]\d$").unwrap());
 static MCP_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9-]{0,40}$").unwrap());
+static APP_ICON: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9-]{0,40}$").unwrap());
+static FILE_EXT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[a-z0-9]{1,10}(\.[a-z0-9]{1,10})?$").unwrap());
 static VIEW_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9_]{0,40}$").unwrap());
 static VIEW_KEY: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9_]{1,40}\.[a-z][a-z0-9_]{0,40}$").unwrap());
@@ -106,6 +117,30 @@ pub struct Requires {
     pub mcp: Vec<Value>,
 }
 
+/// 앱으로 보이는 플러그인의 선언. 아이콘과 여는 파일을 쓰고, 창 크기 · 위젯은 받아 두기만 한다.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct App {
+    /// 아이콘 이름. 화면이 모르는 이름이면 기본 아이콘을 쓴다.
+    pub icon: String,
+    pub tile: String,
+    pub dock: bool,
+    pub width: Option<u64>,
+    pub height: Option<u64>,
+    pub widgets: Vec<AppWidget>,
+    /// 이 앱으로 여는 파일의 확장자 (앞의 점 없이, 소문자). `slides.md` 처럼 점이 들면 이름 끝으로 본다
+    pub files: Vec<String>,
+}
+
+/// 위젯 하나. 격자 칸 수로 크기를 적는다.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct AppWidget {
+    pub id: String,
+    pub title: String,
+    pub entry: String,
+    pub w: u64,
+    pub h: u64,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Manifest {
     pub id: String,
@@ -130,6 +165,7 @@ pub struct Manifest {
     pub permissions: Permissions,
     pub platforms: Vec<String>,
     pub views: Vec<View>,
+    pub app: Option<App>,
 }
 
 impl Manifest {
@@ -239,6 +275,87 @@ fn rel_path(field: &str, v: &Value) -> Result<Option<String>, String> {
         }
         _ => Err(format!("{field}: must be a string")),
     }
+}
+
+fn app(v: Option<&Value>) -> Result<Option<App>, String> {
+    let o = match v {
+        None | Some(Value::Null) => return Ok(None),
+        Some(Value::Object(o)) => o,
+        _ => return Err("app must be an object".into()),
+    };
+    let icon = o
+        .get("icon")
+        .and_then(Value::as_str)
+        .filter(|i| APP_ICON.is_match(i))
+        .ok_or("app.icon is missing or bad")?
+        .to_string();
+    let tile = match o.get("tile").and_then(Value::as_str) {
+        None => "slate".to_string(),
+        Some(t) if APP_TILES.contains(&t) => t.to_string(),
+        Some(t) => return Err(format!("app.tile: unknown color {t}")),
+    };
+    let side = |k: &str| match o.get("window").and_then(|w| w.get(k)) {
+        None | Some(Value::Null) => Ok(None),
+        Some(n) => n
+            .as_u64()
+            .filter(|n| APP_SIDE.contains(n))
+            .map(Some)
+            .ok_or(format!("app.window.{k}: out of range")),
+    };
+    Ok(Some(App {
+        icon,
+        tile,
+        dock: o.get("dock").and_then(Value::as_bool).unwrap_or(false),
+        width: side("width")?,
+        height: side("height")?,
+        widgets: app_widgets(o.get("widgets"))?,
+        files: app_files(o.get("files"))?,
+    }))
+}
+
+fn app_files(v: Option<&Value>) -> Result<Vec<String>, String> {
+    let exts = str_list(v, "app.files")?;
+    if exts.len() > MAX_FILE_TYPES || exts.iter().any(|e| !FILE_EXT.is_match(e)) {
+        return Err("app.files: a short list of lowercase extensions without the dot".into());
+    }
+    Ok(exts)
+}
+
+fn app_widgets(v: Option<&Value>) -> Result<Vec<AppWidget>, String> {
+    let list = match v {
+        None | Some(Value::Null) => return Ok(vec![]),
+        Some(Value::Array(a)) if a.len() <= MAX_WIDGETS => a,
+        _ => return Err("app.widgets must be a short list".into()),
+    };
+    let mut out: Vec<AppWidget> = Vec::new();
+    for w in list {
+        let id = w["id"]
+            .as_str()
+            .filter(|i| VIEW_ID.is_match(i))
+            .ok_or("app.widgets: bad id")?
+            .to_string();
+        if out.iter().any(|x| x.id == id) {
+            return Err(format!("app.widgets: {id} is listed twice"));
+        }
+        let cells = |k: &str| {
+            w[k].as_u64()
+                .filter(|n| WIDGET_CELLS.contains(n))
+                .ok_or(format!("app.widgets.{id}.{k}: out of range"))
+        };
+        out.push(AppWidget {
+            title: w["title"]
+                .as_str()
+                .filter(|t| !t.trim().is_empty())
+                .ok_or(format!("app.widgets.{id}: title is missing"))?
+                .to_string(),
+            entry: rel_path("app.widgets.entry", &w["entry"])?
+                .ok_or(format!("app.widgets.{id}: entry is missing"))?,
+            w: cells("w")?,
+            h: cells("h")?,
+            id,
+        });
+    }
+    Ok(out)
 }
 
 fn opt_str(m: &Map<String, Value>, k: &str) -> Result<Option<String>, String> {
@@ -431,6 +548,10 @@ fn validate(v: &Value) -> Result<Manifest, String> {
         return Err(format!("unknown platform: {p}"));
     }
     let views = views(m.get("contributes"))?;
+    let app = app(m.get("app"))?;
+    if app.is_some() && (ui.is_none() || menu.is_none()) {
+        return Err("app: needs ui and menu".into());
+    }
     Ok(Manifest {
         id,
         version,
@@ -452,6 +573,7 @@ fn validate(v: &Value) -> Result<Manifest, String> {
         permissions,
         platforms,
         views,
+        app,
     })
 }
 
@@ -657,7 +779,7 @@ mod tests {
             f(&mut v);
             validate(&v).is_err()
         };
-        assert!(bad(&|v| v["manifestVersion"] = json!(2)));
+        assert!(bad(&|v| v["manifestVersion"] = json!(3)));
         assert!(bad(&|v| v["id"] = json!("Bad-Id")));
         assert!(bad(&|v| v["id"] = json!("sources")));
         assert!(bad(&|v| v["version"] = json!("1.0")));
@@ -834,5 +956,50 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn an_app_declares_its_icon_and_needs_a_screen_to_show() {
+        let base = |app: &str| {
+            format!(
+                r#"{{"id":"calc","version":"1.0.0","manifestVersion":2,"name":"Calc","ui":"ui","menu":{{"section":"tools","label":"Calc"}},"app":{app}}}"#
+            )
+        };
+        let m = parse(&base(r#"{"icon":"calculator","tile":"teal","dock":true,"window":{"width":360,"height":520}}"#)).unwrap();
+        let a = m.app.unwrap();
+        assert_eq!(
+            (a.icon.as_str(), a.tile.as_str(), a.dock),
+            ("calculator", "teal", true)
+        );
+        assert_eq!((a.width, a.height), (Some(360), Some(520)));
+
+        let plain = parse(&base(r#"{"icon":"calculator"}"#))
+            .unwrap()
+            .app
+            .unwrap();
+        assert_eq!(
+            (plain.tile.as_str(), plain.dock, plain.width),
+            ("slate", false, None)
+        );
+
+        assert!(parse(&base(r#"{"icon":"Bad Icon"}"#)).is_err());
+        assert!(parse(&base(r#"{"icon":"calculator","tile":"neon"}"#)).is_err());
+        assert!(parse(&base(r#"{"icon":"calculator","window":{"width":10}}"#)).is_err());
+
+        let with = parse(&base(r#"{"icon":"calculator","widgets":[{"id":"quick","title":"Quick","entry":"ui/widget.html","w":2,"h":1}]}"#)).unwrap();
+        let w = &with.app.unwrap().widgets[0];
+        assert_eq!(
+            (w.id.as_str(), w.entry.as_str(), w.w, w.h),
+            ("quick", "ui/widget.html", 2, 1)
+        );
+        assert!(parse(&base(r#"{"icon":"calculator","widgets":[{"id":"quick","title":"Quick","entry":"../x.html","w":2,"h":1}]}"#)).is_err());
+        assert!(parse(&base(r#"{"icon":"calculator","widgets":[{"id":"quick","title":"Quick","entry":"ui/widget.html","w":9,"h":1}]}"#)).is_err());
+
+        let opens = parse(&base(r#"{"icon":"table","files":["tsv","tab"]}"#)).unwrap();
+        assert_eq!(opens.app.unwrap().files, vec!["tsv", "tab"]);
+        assert!(parse(&base(r#"{"icon":"table","files":[".TSV"]}"#)).is_err());
+        assert!(parse(&base(r#"{"icon":"table","files":["slides.md"]}"#)).is_ok());
+        let no_ui = r#"{"id":"calc","version":"1.0.0","manifestVersion":2,"name":"Calc","app":{"icon":"calculator"}}"#;
+        assert!(parse(no_ui).is_err());
     }
 }

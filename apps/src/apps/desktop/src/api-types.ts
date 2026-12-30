@@ -45,6 +45,41 @@ export interface ProjectInfo {
   work_dir: string
 }
 
+/** `disk.roots` 한 줄: 앱에 공유한 이 컴퓨터의 폴더 */
+export interface DiskRoot {
+  path: string
+  name: string
+  /** 옮기거나 지웠으면 false */
+  exists: boolean
+  /** 앱이 갖는 기본 폴더. 공유하지 않아도 늘 있고 거둘 수 없다 */
+  builtin: boolean
+}
+
+export interface DiskEntry {
+  name: string
+  kind: 'dir' | 'file'
+  size: number
+  /** 마지막으로 고친 때 (유닉스 밀리초). 알 수 없으면 0 */
+  modified_ms: number
+  hidden: boolean
+}
+
+/** `disk.list`: 공유한 폴더 아래 한 자리의 목록. `more` 면 앞부분만 왔다 */
+export interface DiskList {
+  root: string
+  dir: string
+  path: string
+  items: DiskEntry[]
+  more: boolean
+}
+
+/** `disk.read`: 글 파일의 내용. `modified_ms` 는 저장할 때 그대로 돌려준다 */
+export interface DiskText {
+  text: string
+  modified_ms: number
+  size: number
+}
+
 /** Run 이 일할 곳 (`runs.place`) */
 export interface WorkPlace {
   project: string | null
@@ -1896,6 +1931,14 @@ export interface PluginChange {
 }
 /** 공식 저장소 밖에서 온 곳: 등록한 GitHub 저장소(`owner/name`)나 고른 파일 · 폴더의 이름 */
 export type PluginFrom = { repo: string; file?: undefined } | { file: string; repo?: undefined }
+export interface PluginApp {
+  icon: string
+  tile: string
+  dock: boolean
+  width: number | null
+  height: number | null
+  files: string[]
+}
 export interface PluginItem {
   id: string
   /** 없으면 공식 저장소에서 왔다 */
@@ -1919,6 +1962,10 @@ export interface PluginItem {
   error?: string | null
   delisted?: string | null
   menu?: { section: string; label: string } | null
+  /** manifest 의 `app`. `files` 는 이 플러그인으로 여는 확장자 */
+  app?: PluginApp | null
+  /** 앱과 함께 나온 것. 끌 수는 있고 지울 수는 없다 */
+  bundled?: boolean
   slots?: string[]
   ui?: string | null
   settings?: PluginSetting[]

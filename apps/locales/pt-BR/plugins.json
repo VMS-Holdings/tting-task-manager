@@ -176,6 +176,8 @@
   "scope.jobs_run_now": "Executar agora um prompt agendado",
   "scope.runs_start_many": "Iniciar runs para várias tarefas",
   "scope.settings_set_loop": "Alterar a frequência dos ciclos do sistema",
+  "scope.disk_read": "Ler arquivos das pastas que você compartilhou",
+  "scope.disk_write": "Gravar arquivos nas pastas que você compartilhou",
   "scope.process_read": "Ver os processos, as portas abertas e os programas que usam um arquivo neste computador",
   "scope.process_end": "Encerrar processos",
   "scope.process_slow": "Deixar processos mais lentos",

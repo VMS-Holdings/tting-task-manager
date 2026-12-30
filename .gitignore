@@ -48,3 +48,8 @@ apps/.cache/
 **/e2e/.out/
 test-results/
 playwright-report/
+
+# 빌드 단계가 있는 앱의 산출물 (소스는 apps/src/apps/bundled/<id>/, `pnpm --filter @tting-task-manager/bundled build` 가 낸다)
+apps/bundled/doc/
+apps/bundled/slide/
+apps/bundled/sheet/

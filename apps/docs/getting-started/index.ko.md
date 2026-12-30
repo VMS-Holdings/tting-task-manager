@@ -19,7 +19,7 @@ order: 4
 | 자리 | 메뉴 |
 | --- | --- |
 | 맨 위 | 오늘 |
-| Explorer | 할 일, 일반 대화, 노트, 메일, 사람, 자동화, 그래프. [다른 컴퓨터](../computers/index.md)를 연결했으면 내 컴퓨터 |
+| Explorer | 할 일, 일반 대화, 노트, [파일](../files/index.md), 메일, 사람, 자동화, 그래프. [다른 컴퓨터](../computers/index.md)를 연결했으면 내 컴퓨터 |
 | Extensions | 플러그인, 켜 둔 플러그인의 메뉴 |
 | 아래 | workspace(둘 이상일 때), 도움말, 설정 |
 | 맨 아래 | [AI 비서](../assistant/index.md), 내 프로필 |

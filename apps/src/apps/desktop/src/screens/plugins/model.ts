@@ -121,6 +121,8 @@ export const SCOPE_METHODS: Record<string, readonly string[]> = {
   'models:read': ['agents.overview', 'agents.work'],
   'automations:read': ['schedules.list', 'watch.list', 'jobs.list', 'jobs.history', 'settings.loops'],
   'automations:write': ['schedules.delete', 'watch.add', 'watch.set', 'watch.check_now', 'jobs.delete'],
+  'disk:read': ['disk.roots', 'disk.list', 'disk.read'],
+  'disk:write': ['disk.write', 'disk.create', 'disk.rename'],
   'process:read': ['process.list', 'process.detail', 'process.ports', 'process.holders'],
 }
 

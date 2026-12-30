@@ -27,7 +27,7 @@ pub use rpc::{
     INTERNAL_PATH, LANG_HEADER, NoArgs, Observer, Rpc, Translator, internal_route, rpc_route,
 };
 pub use screen::{
-    SCREEN_ENV, SCREEN_HEADER, SCREEN_STDIN, as_remote, as_screen, read_screen_token,
+    SCREEN_ENV, SCREEN_HEADER, SCREEN_STDIN, as_remote, as_screen, read_screen_token, require_app,
     require_person, require_screen,
 };
 
