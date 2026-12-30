@@ -27,6 +27,15 @@ fn gone(repo: &str) -> AppError {
         .with_key("server.error.plugin_source_gone", vars(&[("repo", repo)]))
 }
 
+/// 볼 수 없는 저장소일 때만 다음 계정으로 넘어간다. 끝에 로그인 없이 읽다 난 오류(한도 등)는 계정이 들은 까닭을 덮지 않는다.
+fn next_account(last: &mut Option<AppError>, signed_in: bool, e: AppError) -> AppResult<()> {
+    if e.key() != Some(NO_ACCESS) && (signed_in || last.is_none()) {
+        return Err(e);
+    }
+    last.get_or_insert(e);
+    Ok(())
+}
+
 impl PluginService {
     fn shape(&self) -> Shape<'_> {
         Shape {
@@ -68,7 +77,7 @@ impl PluginService {
         out
     }
 
-    /// 읽을 수 있는 계정이 나올 때까지 해 본다. 볼 수 없는 저장소일 때만 다음 계정으로 넘어간다.
+    /// 읽을 수 있는 계정이 나올 때까지 해 본다.
     async fn read_repo(&self, repo: &str, branch: Option<&str>) -> AppResult<Shelf> {
         let home = self.source_home(repo);
         std::fs::create_dir_all(&home).map_err(AppError::internal)?;
@@ -81,8 +90,7 @@ impl PluginService {
             };
             match shelf::read(&r, branch, &home, &self.shape()).await {
                 Ok(s) => return Ok(s),
-                Err(e) if e.key() == Some(NO_ACCESS) => last = last.or(Some(e)),
-                Err(e) => return Err(e),
+                Err(e) => next_account(&mut last, token.is_some(), e)?,
             }
         }
         Err(last.unwrap_or_else(|| gone(repo)))
@@ -318,8 +326,7 @@ impl PluginService {
                     })
                     .await;
                 }
-                Err(e) if e.key() == Some(NO_ACCESS) => last = last.or(Some(e)),
-                Err(e) => return Err(e),
+                Err(e) => next_account(&mut last, token.is_some(), e)?,
             }
         }
         Err(last.unwrap_or_else(|| gone(repo)))
