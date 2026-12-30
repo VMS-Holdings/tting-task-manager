@@ -1,28 +1,16 @@
 // 대화 칸의 스크롤: 맨 아래를 보면 따라가고, 위로 올려 읽으면 새 줄이 와도 그 자리를 지킨다. WebKit 은 스크롤 앵커를 하지 않는다
 import { expect, test, type Page } from '@playwright/test'
+import { openPane, type Pane, PANES, viewport, work } from './chat-work'
 
-const APP = 'http://127.0.0.1:4803'
 /** 서버는 최근 200줄만 준다: 그보다 길면 새 줄이 올 때마다 맨 앞줄이 빠진다 */
 const LONG = { steps: 208, answers: 26 }
 const SHORT = { steps: 72, answers: 9 }
-const PANES = [
-  { name: 'Run', url: '#/rooms?task=%23T1001&run=R4001', session: 'S3101' },
-  { name: 'task chat', url: '#/rooms?task=%23T1001', session: 'S3001' },
-  { name: 'general chat', url: '#/chats?session=S3003', session: 'S3003' },
-]
 
-const work = (page: Page, detail: { session: string; steps?: number; answers?: number; text?: string }) =>
-  page.evaluate((d) => void window.dispatchEvent(new CustomEvent('tting-task-manager-fixture:work', { detail: d })), detail)
-const viewport = (page: Page) => page.locator('[data-radix-scroll-area-viewport]').filter({ has: page.getByRole('button', { name: /step \d+/ }) }).last()
 const gap = (page: Page) => viewport(page).evaluate((v) => Math.round(v.scrollHeight - v.scrollTop - v.clientHeight))
 const lastStep = (page: Page) => viewport(page).getByRole('button', { name: /step \d+/ }).last().innerText()
 
-async function open(page: Page, pane: (typeof PANES)[number], lines: { steps: number; answers: number }) {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto(`${APP}/${pane.url}`)
-  await expect(page.locator('[data-radix-scroll-area-viewport]').first()).toBeVisible()
-  await work(page, { session: pane.session, ...lines })
-  await expect(viewport(page)).toBeVisible()
+async function open(page: Page, pane: Pane, lines: { steps: number; answers: number }) {
+  await openPane(page, pane, lines)
   await expect.poll(() => gap(page)).toBeLessThanOrEqual(1)
 }
 
