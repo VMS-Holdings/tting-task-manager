@@ -113,7 +113,7 @@
   "discard": "Discard",
   "discarded": "Result discarded",
   "discard_title": "Discard the result?",
-  "discard_body": "The run becomes stopped and the draft is not sent.",
+  "discard_body": "The run becomes stopped and the draft is not sent. A working folder with uncommitted changes is kept.",
   "delete_run": "Delete Run",
   "delete_run_title": "Delete this Run?",
   "delete_run_body": "The task, its chat and the other Runs stay. A working folder with uncommitted changes is kept.",

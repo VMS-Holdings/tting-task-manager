@@ -114,7 +114,7 @@ impl RunService {
         self.ctx.events.changed("tasks");
         self.emit(&r);
         if state == "done" {
-            crate::workspace::cleanup_if_clean(&self.ctx, &r);
+            crate::workspace::cleanup(&self.ctx, &r);
         }
         Ok(r)
     }

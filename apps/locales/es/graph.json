@@ -20,7 +20,7 @@
   "results": "Resultados",
   "no_results": "Ningún concepto coincide",
   "empty": "Aún no hay conceptos",
-  "empty_hint": "La IA extrae conocimiento de los chats y de lo recopilado y lo muestra en Hoy, en «Conocimiento por revisar». Lo que marques allí como correcto se irá acumulando aquí como conceptos.",
+  "empty_hint": "La IA extrae conocimiento de los chats y de las novedades del trabajo y lo guarda; aquí se va acumulando como conceptos. Solo te pregunta, en Hoy, en «Conocimiento por revisar», cuando algo choca con lo guardado y no puede decidir.",
   "refresh": "Actualizar relaciones",
   "refreshed": "Relaciones actualizadas",
   "semantic_lines": "Líneas semánticas",

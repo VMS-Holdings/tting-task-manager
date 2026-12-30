@@ -1133,6 +1133,7 @@ async fn gone(dir: &Path) {
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+    panic!("{} 이 남아 있다", dir.display());
 }
 
 const PR: &str = "https://github.com/o/r/pull/49";
@@ -1247,6 +1248,35 @@ async fn a_commit_after_the_result_needs_a_new_result() {
     svc.on_chat_event(&turn_end(&sa)).await.unwrap();
     assert_eq!(nudged(&e, &sa), 1);
     assert_eq!(run(&e, &a.id).await.state, "working");
+}
+
+/// #458: 커밋하지 않은 변경은 PR 을 낸 뒤에도, 결과를 버려도 지우지 않는다. 커밋한 것은 브랜치에 남아 폴더를 치운다.
+#[tokio::test]
+async fn uncommitted_changes_outlive_the_pr_and_the_discard() {
+    let Some(e) = env().await else { return };
+    let t = task(&e.ctx, "전환").await;
+    let (a, _b) = two_runs(&e, &t).await;
+    let sa = a.session_id.clone().unwrap();
+    let place = json!({"run": a.id, "project": "acme/ads-api", "branch": "feat/x"});
+    let w = call(&e, "run_workspace", place, Some(&sa)).await.unwrap();
+    let wt = Path::new(w["worktree"].as_str().unwrap()).to_path_buf();
+    let note = wt.join("note.md");
+    std::fs::write(&note, "아직 커밋하지 않은 글").unwrap();
+
+    let pr = json!({"run": a.id, "pr_url": PR, "summary": "S1"});
+    call(&e, "run_pr", pr, Some(&sa)).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(note.exists(), "PR 을 낸 뒤");
+
+    let svc = service(&e.ctx);
+    svc.discard(&a.id).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(note.exists(), "버린 뒤");
+
+    git(&wt, &["add", "."]);
+    git(&wt, &["commit", "-q", "-m", "note"]);
+    svc.discard(&a.id).await.unwrap();
+    gone(&wt).await;
 }
 
 fn pr_urls(r: &model::Run) -> Vec<(&str, Option<&str>)> {
