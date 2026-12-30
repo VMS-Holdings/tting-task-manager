@@ -5,10 +5,12 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tting_task_manager_app::tasks;
+use tting_task_manager_base::chat_models::Engine;
 use tting_task_manager_base::{AppError, AppResult, ids::new_id, refs::to_ref};
 use tting_task_manager_db::rusqlite::types::Value as SqlValue;
 use tting_task_manager_db::rusqlite::{Connection, Row, Transaction, params, params_from_iter};
 use tting_task_manager_db::{Ms, Op, RowExt, Store, all, first, outbox, scalar};
+use tting_task_manager_model::login;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Run {
@@ -114,7 +116,14 @@ impl Run {
     pub fn to_json(&self) -> Value {
         let mut v = serde_json::to_value(self).unwrap_or(Value::Null);
         v["task_ref"] = json!(to_ref(&self.task_id));
+        v["sign_in"] = json!(self.signed_out());
         v
+    }
+
+    /// 로그인이 만료돼 멈췄으면 다시 로그인할 CLI.
+    pub fn signed_out(&self) -> Option<Engine> {
+        let stopped = matches!(self.state.as_str(), "failed" | "stopped");
+        login::expired(self.last_error.as_deref().filter(|_| stopped)?)
     }
 }
 
@@ -297,6 +306,24 @@ pub async fn interrupted(db: &Store) -> AppResult<Vec<Run>> {
             c,
             &format!("SELECT {COLS} FROM runs WHERE state IN ('planning','working') AND deleted_at IS NULL AND session_id IS NOT NULL ORDER BY started_at"),
             [],
+            Run::from_row,
+        )
+    })
+    .await
+}
+
+/// `since` 뒤에 실패한 채 있는 Run. 같은 할 일에 뒤이어 만든 Run 이 있으면 그쪽이 일을 이어받은 것이라 뺀다.
+pub(crate) async fn failed_since(db: &Store, since: DateTime<Utc>) -> AppResult<Vec<Run>> {
+    db.read(move |c| {
+        all(
+            c,
+            &format!(
+                "SELECT {COLS} FROM runs WHERE state = 'failed' AND finished_at >= ?1 AND deleted_at IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM runs later WHERE later.task_id = runs.task_id
+                                   AND later.deleted_at IS NULL AND later.started_at > runs.started_at)
+                 ORDER BY started_at"
+            ),
+            params![Ms(since)],
             Run::from_row,
         )
     })

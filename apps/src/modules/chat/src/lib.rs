@@ -48,7 +48,7 @@ pub use store::{NewSession, Session};
 /// 통합 시험이 가짜 키체인 · 임시 홈으로 바로 부르는 것.
 #[cfg(feature = "testing")]
 pub mod testing {
-    pub use crate::agents::{read_catalog, spawn_usage};
+    pub use crate::agents::{read_catalog, spawn_login_watch, spawn_usage};
     pub use crate::cli_accounts::{ClaudeWatch, Holder, providers_view};
 }
 
@@ -160,6 +160,13 @@ struct SwitchArgs {
 #[derive(Deserialize)]
 struct ProviderArgs {
     provider: String,
+}
+#[derive(Deserialize)]
+struct LoginArgs {
+    provider: String,
+    /// 계정을 더하는 것이 아니라 쓰는 로그인을 새로 한다.
+    #[serde(default)]
+    again: bool,
 }
 #[derive(Deserialize)]
 struct UsageArgs {
@@ -476,8 +483,8 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     r.handle(&ctx, "agents.switch", |c, a: SwitchArgs| async move {
         agents::switch(&c, &a.provider, &a.account).await
     });
-    r.handle(&ctx, "agents.login", |c, a: ProviderArgs| async move {
-        agents::login(&c, &a.provider)
+    r.handle(&ctx, "agents.login", |c, a: LoginArgs| async move {
+        agents::login(&c, &a.provider, a.again)
     });
     r.handle(
         &ctx,
@@ -612,6 +619,7 @@ pub fn spawn_loops(ctx: Arc<Ctx>, cut_off: Vec<String>) {
     if !tting_task_manager_runtime::loops_disabled() {
         agents::spawn_usage(&ctx, PollPlan::default());
     }
+    agents::spawn_login_watch(&ctx);
     let c = ctx.clone();
     let w = Arc::new(std::sync::Mutex::new(cli_accounts::ClaudeWatch::default()));
     tting_task_manager_runtime::every("chat.account_watch", Duration::from_secs(5), move || {

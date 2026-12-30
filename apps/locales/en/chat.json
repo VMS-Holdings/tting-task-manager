@@ -275,6 +275,7 @@
   "now": "Now: {text}",
   "now_output": "Made {name}",
   "auto_resume": "Picked up the answer that was cut off",
+  "sign_in_unanswered": "No answer: the {cli} sign-in had expired",
   "auto_delegated": "{n, plural, one {Got the answer from # delegated job} other {Got the answers from # delegated jobs}}",
   "auto_delegate": "Delegated request",
   "cut_title": "The answer was cut off here",

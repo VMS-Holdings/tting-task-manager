@@ -275,6 +275,7 @@
   "now": "当前：{text}",
   "now_output": "成果 {name}",
   "auto_resume": "正在继续中断的回复",
+  "sign_in_unanswered": "{cli} 登录已过期，未能回复",
   "auto_delegated": "已收到 {n} 项交办工作的回复",
   "auto_delegate": "交办的请求",
   "cut_title": "回复在此处中断",

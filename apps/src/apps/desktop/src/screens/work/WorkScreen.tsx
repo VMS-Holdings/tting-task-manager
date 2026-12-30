@@ -5,6 +5,7 @@ import * as React from 'react'
 import type { LiveGroup, LiveItem } from '../../api-types'
 import { localDay, type MsgKey, shortDate, useT } from '../../i18n'
 import { changesLive, useLive, useLiveKinds } from '../../parts/live'
+import { signInExpired } from '../../parts/providers'
 import { Screen } from '../../parts/screen'
 import { TurnActions, useOpenTurn } from '../../parts/turn'
 import { StateBadge, useOpenWork, WORK_SCOPES, workDetail, workNow, workTitle } from '../../parts/work'
@@ -213,7 +214,7 @@ function Detail({ item, active }: { item: LiveItem; active: boolean }) {
   ) : null
   if (route?.task) return <TaskSide task={route.task} run={item.run} active={active} tools={open} />
   if (route?.screen === 'chats' && item.session) return <ChatSide id={item.session} active={active} tools={open} />
-  return <EmptyState className="h-full" icon={<ListChecks />} title={workTitle(item)} description={item.group === 'working' ? t('shell.work_elsewhere') : (item.now ?? t('shell.work_elsewhere'))} action={open} />
+  return <EmptyState className="h-full" icon={<ListChecks />} title={workTitle(item)} description={item.group === 'working' ? t('shell.work_elsewhere') : (item.sign_in ? signInExpired(item.sign_in) : (item.now ?? t('shell.work_elsewhere')))} action={open} />
 }
 
 function TaskSide({ task, run, active, tools }: { task: string; run: string | null; active: boolean; tools: React.ReactNode }) {

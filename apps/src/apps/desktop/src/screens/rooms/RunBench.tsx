@@ -25,6 +25,7 @@ import { roleLabel, useRoles } from '../../parts/roles'
 import { LiveBadge } from '../../parts/task'
 import { WorkPlaceLine } from '../../parts/work-place'
 import { act } from '../../shell/data'
+import { SignInAgain } from '../../shell/SignInAgain'
 import { lastReport, resultPlace, seqAt } from './blocks'
 import { ChatPane } from './ChatPane'
 import { closeCard, stoppedCard, useCardClosed } from './closed-cards'
@@ -291,11 +292,13 @@ export function RunBench({
             ]}
           />
         )}
-        {stopped && !stoppedClosed ? (
+        {!stopped || stoppedClosed ? null : run.sign_in ? (
+          <SignInAgain cli={run.sign_in} onDismiss={() => closeCard(stoppedCard(run))} />
+        ) : (
           <Banner tone="danger" title={t('chat.run_stopped_title')} onDismiss={() => closeCard(stoppedCard(run))} dismissLabel={t('common.close')}>
             {stopped}
           </Banner>
-        ) : null}
+        )}
       </div>
 
       <div className="min-h-0 flex-1">

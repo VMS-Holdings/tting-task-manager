@@ -6,6 +6,7 @@ import type { BatchJob, BatchJobRun, JobRunState } from '../../api-types'
 import { ago, hhmm, shortDate, t, useT } from '../../i18n'
 import { ModelEffortPicker } from '../../parts/ModelEffortPicker'
 import { fromFields, joinModel, modelLabel, toFields } from '../../parts/models'
+import { signInExpired } from '../../parts/providers'
 import { useTargetRow } from '../../parts/target-row'
 import { act, useLatest } from '../../shell/data'
 import { go } from '../../shell/nav'
@@ -242,7 +243,7 @@ function HistoryDialog({ job, onClose }: { job: BatchJob; onClose: () => void })
                   <Badge tone="outline">{t(`batch.origin_${r.origin}`)}</Badge>
                   {r.cost_usd !== null ? <span className="font-mono">{t('batch.job_cost', { cost: r.cost_usd.toFixed(3) })}</span> : null}
                 </div>
-                {r.error ? r.state === 'skipped' ? <p className="text-meta text-ink2">{r.error}</p> : <ErrorLine>{r.error}</ErrorLine> : null}
+                {r.error ? r.state === 'skipped' ? <p className="text-meta text-ink2">{r.error}</p> : <ErrorLine>{r.sign_in ? signInExpired(r.sign_in) : r.error}</ErrorLine> : null}
                 {r.output ? (
                   <div className="rounded-md border border-line bg-panel px-3 py-2">
                     <Markdown compact>{r.output}</Markdown>

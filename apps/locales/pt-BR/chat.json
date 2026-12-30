@@ -275,6 +275,7 @@
   "now": "Agora: {text}",
   "now_output": "Resultado: {name}",
   "auto_resume": "Resposta interrompida retomada",
+  "sign_in_unanswered": "Sem resposta: o login no {cli} havia expirado",
   "auto_delegated": "{n, plural, one {Chegou a resposta de # trabalho delegado} other {Chegaram as respostas de # trabalhos delegados}}",
   "auto_delegate": "Pedido delegado",
   "cut_title": "A resposta foi interrompida aqui",

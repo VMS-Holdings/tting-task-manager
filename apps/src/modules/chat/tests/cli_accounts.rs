@@ -271,8 +271,15 @@ impl Kit {
         *self.fake.next.lock().unwrap() = Some(who);
         self.acc.begin_login(provider).unwrap();
         let kept = self.acc.sign_in(provider).await.unwrap().unwrap();
-        self.acc.finish_login(provider, &kept).await.unwrap();
+        self.acc.finish_login(provider, &kept, false).await.unwrap();
         kept.who.id
+    }
+    /// 쓰는 로그인을 새로 한다.
+    async fn sign_in_again(&self, provider: &'static str, who: &'static str) -> bool {
+        *self.fake.next.lock().unwrap() = Some(who);
+        self.acc.begin_login(provider).unwrap();
+        let kept = self.acc.sign_in(provider).await.unwrap().unwrap();
+        self.acc.finish_login(provider, &kept, true).await.unwrap()
     }
     async fn saved(&self, provider: &str, id: &str) -> Option<Value> {
         let k = SecretKey::parse(&format!("agents/{provider}/{id}")).unwrap();
@@ -549,6 +556,64 @@ async fn the_first_login_is_used_right_away() {
         k.fake.item(CLAUDE).unwrap()["claudeAiOauth"],
         claude_login("bob")
     );
+}
+
+#[tokio::test]
+async fn signing_in_again_as_the_same_account_replaces_the_expired_login() {
+    let k = Kit::new();
+    let mut old = k.fake.item(CLAUDE).unwrap();
+    old["claudeAiOauth"] = claude_login("expired");
+    k.fake.put(CLAUDE, old.to_string());
+    let ann = k.add("claude", "ann").await;
+    let now = k.fake.item(CLAUDE).unwrap();
+    assert_eq!(now["claudeAiOauth"], claude_login("ann"));
+    assert_eq!(now["mcpOAuth"]["linear"]["t"], "메모");
+    let kept = k.saved("claude", &ann).await.unwrap();
+    assert_eq!(
+        kept["login"],
+        json!({"claudeAiOauth": claude_login("ann")}).to_string(),
+        "보관한 것도 새 로그인이다"
+    );
+    assert_eq!(k.emails("claude"), [("ann@x.com".into(), true)]);
+}
+
+#[tokio::test]
+async fn signing_in_again_as_someone_else_uses_that_account() {
+    let k = Kit::new();
+    assert!(k.sign_in_again("claude", "bob").await);
+    assert_eq!(
+        k.fake.item(CLAUDE).unwrap()["claudeAiOauth"],
+        claude_login("bob")
+    );
+    assert_eq!(
+        k.emails("claude"),
+        [("ann@x.com".into(), false), ("bob@x.com".into(), true)]
+    );
+}
+
+#[tokio::test]
+async fn an_expired_login_is_told_once_until_it_is_renewed() {
+    let k = Kit::new();
+    let ready = async || k.acc.clis().await[0].signed_in;
+    assert!(ready().await);
+    assert!(k.acc.mark_expired("claude").await);
+    assert!(!k.acc.mark_expired("claude").await, "한 번만 알린다");
+    assert!(!ready().await);
+    assert_eq!(k.view("claude")["expired"], true);
+    // 터미널에서 다시 로그인했다
+    let mut item = k.fake.item(CLAUDE).unwrap();
+    item["claudeAiOauth"] = claude_login("ann2");
+    k.fake.put(CLAUDE, item.to_string());
+    assert!(ready().await);
+    assert!(!k.acc.still_expired("claude").await);
+    k.acc.mark_working("claude");
+    assert_eq!(k.view("claude")["expired"], false);
+    // 앱에서 다시 로그인했다. 지난 로그인으로 부른 것이 늦게 실패해도 만료로 보지 않는다
+    assert!(k.acc.mark_expired("claude").await);
+    k.acc.mark_renewed("claude");
+    assert!(ready().await);
+    assert!(!k.acc.mark_expired("claude").await);
+    assert!(ready().await);
 }
 
 #[tokio::test]

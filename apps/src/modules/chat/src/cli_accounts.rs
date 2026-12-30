@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tting_task_manager_platform::ClaudeHome;
 
 use async_trait::async_trait;
@@ -316,6 +316,10 @@ struct State {
     waiting: BTreeMap<&'static str, Waiting>,
     /// 앱이 마지막으로 바꿔 끼운 Claude 계정 ([`ClaudeWatch`] 가 바깥 전환과 가른다).
     switched_to: Option<String>,
+    /// CLI 가 다시 로그인하라고 한 제공자와 그때의 로그인. 로그인이 달라지면 만료된 것이 아니다.
+    expired: BTreeMap<&'static str, Option<String>>,
+    /// 앱에서 마지막으로 로그인하거나 전환한 때.
+    renewed: BTreeMap<&'static str, Instant>,
 }
 
 /// 계정 보관 · 전환 · 사용량의 바깥 경계 묶음.
@@ -449,6 +453,7 @@ impl Accounts {
             let installed = self.installed(provider);
             let asked = match engine {
                 _ if !installed => Ok(false),
+                _ if self.still_expired(provider).await => Ok(false),
                 _ if self.current(provider).is_some() => Ok(true),
                 Engine::Claude => self.claude_auth().await,
                 Engine::Agy => self.refresh_who(provider).await,
@@ -466,6 +471,46 @@ impl Accounts {
             });
         }
         out
+    }
+
+    pub fn expired(&self, provider: &str) -> bool {
+        self.state().expired.contains_key(provider)
+    }
+
+    /// CLI 가 로그인이 만료됐다고 했다. 이번에 처음 들었으면 `true`.
+    /// 막 다시 로그인했으면 그 전의 로그인으로 부른 것이 늦게 실패한 것이다.
+    pub async fn mark_expired(&self, provider: &'static str) -> bool {
+        let late = |t: &Instant| t.elapsed() < LATE_FAILURE;
+        if self.expired(provider) || self.state().renewed.get(provider).is_some_and(late) {
+            return false;
+        }
+        let login = self.login_mark(provider).await;
+        self.state().expired.insert(provider, login).is_none()
+    }
+
+    /// 로그인이 통했다. 만료로 적혀 있었으면 `true`.
+    pub fn mark_working(&self, provider: &str) -> bool {
+        self.state().expired.remove(provider).is_some()
+    }
+
+    /// 앱에서 로그인을 새로 했다.
+    pub fn mark_renewed(&self, provider: &'static str) {
+        self.state().renewed.insert(provider, Instant::now());
+        self.mark_working(provider);
+    }
+
+    /// 만료로 적은 뒤 터미널에서 다시 로그인하지 않았다.
+    pub async fn still_expired(&self, provider: &'static str) -> bool {
+        let Some(then) = self.state().expired.get(provider).cloned() else {
+            return false;
+        };
+        let now = self.login_mark(provider).await;
+        now.is_none() || now == then
+    }
+
+    async fn login_mark(&self, provider: &'static str) -> Option<String> {
+        let live = self.live(provider).await.ok()?;
+        Some(sha256_hex(&live::login_of(provider, &live)?))
     }
 
     pub(crate) fn installed(&self, provider: &str) -> bool {
@@ -552,6 +597,7 @@ impl Accounts {
     }
 }
 
+const LATE_FAILURE: Duration = Duration::from_secs(60);
 /// 되돌리기를 다시 해 보기까지 쉬는 시간.
 const BACK_AGAIN: [Duration; 2] = [Duration::from_millis(500), Duration::from_secs(2)];
 

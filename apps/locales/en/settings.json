@@ -52,6 +52,7 @@
   "switch_account": "Switch",
   "account_switched": "Switched to {name}",
   "account_add": "Add account",
+  "account_expired": "Sign-in expired",
   "account_add_hint": "Sign in with your browser and tting-task-manager keeps the login. Switching also changes {name} in your terminal.",
   "account_login_waiting": "Sign in with your browser",
   "account_login_hint": "To add another account, switch to it on the sign-in page. It appears here when you finish.",

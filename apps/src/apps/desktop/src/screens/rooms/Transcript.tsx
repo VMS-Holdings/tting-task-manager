@@ -7,13 +7,15 @@ import type { Approval, Message, SentComment, SentFile } from '../../api-types'
 import { openChatPath, SentFiles } from '../../parts/files'
 import { SentComments } from '../../parts/preview/cards'
 import { runRequestTask } from '../../parts/place'
+import { providerName } from '../../parts/providers'
 import { WorkPlaceLine } from '../../parts/work-place'
 import { hhmm, useT } from '../../i18n'
 import { roleLabel } from '../../parts/roles'
 import { useAct, useLatest } from '../../shell/data'
 import { useOnComputer } from '../../shell/on-computer'
+import { SignInAgain } from '../../shell/SignInAgain'
 import { approvalView } from './approval'
-import { autoOf, type Block, blocksOf, cardSlots, type Made } from './blocks'
+import { autoOf, type Block, blocksOf, cardSlots, type Made, signInOf } from './blocks'
 import { ProgressGap, ProgressLine } from './ProgressLine'
 import { stepOf, traceView } from './steps'
 import { useWrittenFiles } from './written-files'
@@ -100,6 +102,7 @@ export function Transcript<T extends Made>({
   highlightSeq,
   onAnswered,
   failure,
+  signIn = false,
   outputs,
   renderOutput,
   afterSteps,
@@ -111,6 +114,8 @@ export function Transcript<T extends Made>({
   running?: boolean
   approvals?: Approval[]
   failure?: string | null
+  /** 다시 로그인하면 서버가 이어 답하는 대화다: 마지막 말이 로그인 만료면 로그인 단추를 단다 */
+  signIn?: boolean
   session: string
   messages: Message[]
   live?: string
@@ -197,6 +202,14 @@ export function Transcript<T extends Made>({
           return (
             <ChatMessage role="system">
               {m.text}
+            </ChatMessage>
+          )
+        const cli = signInOf(m)
+        if (cli && signIn && !away && !busy && i === blocks.length - 1) return <SignInAgain cli={cli} />
+        if (cli)
+          return (
+            <ChatMessage role="system">
+              {t(away ? 'shell.sign_in_expired_away' : 'chat.sign_in_unanswered', { cli: providerName(cli) })}
             </ChatMessage>
           )
         if (m.role === 'assistant' && m.meta.is_error === true)

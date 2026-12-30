@@ -547,6 +547,7 @@ pub fn providers_view(acc: &Accounts, cache: &UsageCache) -> Vec<Value> {
                 "switchable": acc.switchable(p),
                 "accounts": accounts,
                 "primary": now.map(|w| w.name()),
+                "expired": acc.expired(p),
                 "usage": limits,
                 "usage_at": entry.filter(|_| limits.is_some()).map(|u| u["as_of"].clone()),
                 "keyring": *p == "codex" && acc.codex_keyring(),

@@ -5,7 +5,8 @@ import { joinModel } from '../parts/models'
 import { withDelegated } from '../screens/rooms/room-list'
 import { ANSWERING, APPROVALS, MESSAGES, push, simulateReply, stopReply, toolMeta, UNSEEN, WRITTEN } from './chat-data'
 import { cliOf, CLIS, signIn } from './clis'
-import { day, EMPTY, iso, newId, NO_CLI, NO_MODEL, SESSIONS, taskOf, workspaceOf } from './data'
+import { day, EMPTY, EXPIRED, iso, newId, NO_CLI, NO_MODEL, SESSIONS, taskOf, workspaceOf } from './data'
+import { signedIn } from './expired'
 import { sendFiles } from './files'
 import { NO_TOKENS } from './tokens'
 import { FixtureError, type Handlers } from './types'
@@ -43,6 +44,7 @@ export const AGENTS: AgentsOverview = {
       installed: true,
       primary: 'alex@acme.example',
       switchable: true,
+      expired: EXPIRED,
       accounts: [
         { id: 'c-work', name: 'alex@acme.example', org: 'Acme', primary: true, usage_cached_at: null },
         { id: 'c-home', name: 'alex@example.org', org: null, primary: false, usage_cached_at: iso(180) },
@@ -318,8 +320,12 @@ export default {
   },
   'agents.clis': () => ({ items: CLIS }),
   'agents.login': ({ provider }) => {
-    if (signIn(provider)) return { ok: true }
     const p = AGENTS.providers.find((x) => x.id === provider)
+    const done = () => {
+      if (p) p.expired = false
+      signedIn()
+    }
+    if (signIn(provider, done)) return { ok: true }
     if (p) p.login_since = new Date().toISOString()
     return { ok: true }
   },

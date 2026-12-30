@@ -2,7 +2,7 @@
 import type { Connection, Item, Person, Run, Session, TaskStatus } from '../api-types'
 import { NO_TOKENS, TOKEN_SEEDS } from './tokens'
 
-/** 고정 자료의 모양: `?seed=empty` 는 처음 켠 상태(할 일도 연결도 없음), `?seed=many` 는 지운 할 일과 대화 방이 더 있는 상태, `?seed=nomodel` 은 AI CLI 를 설치만 하고 로그인하지 않은 상태, `?seed=nocli` 는 할 일도 연결도 AI CLI 도 없는 상태, `?seed=desktop` 은 거기에 Claude 데스크탑 앱만 깔린 상태, `?seed=views` 는 플러그인이 화면마다 보기를 더한 상태, `?seed=kakaotalk` · `?seed=teams` · `?seed=slack` · `?seed=figma` 는 그 서비스를 연결하고 보낼 글이 기다리는 상태, `?seed=computers` 는 같은 계정의 다른 컴퓨터가 둘(하나는 꺼짐) 있는 상태, `?seed=agents` 는 Codex · Grok · Gemini CLI · Cursor 까지 깔린 상태 */
+/** 고정 자료의 모양: `?seed=empty` 는 처음 켠 상태(할 일도 연결도 없음), `?seed=many` 는 지운 할 일과 대화 방이 더 있는 상태, `?seed=nomodel` 은 AI CLI 를 설치만 하고 로그인하지 않은 상태, `?seed=expired` 는 Claude Code 의 로그인이 만료된 상태, `?seed=nocli` 는 할 일도 연결도 AI CLI 도 없는 상태, `?seed=desktop` 은 거기에 Claude 데스크탑 앱만 깔린 상태, `?seed=views` 는 플러그인이 화면마다 보기를 더한 상태, `?seed=kakaotalk` · `?seed=teams` · `?seed=slack` · `?seed=figma` 는 그 서비스를 연결하고 보낼 글이 기다리는 상태, `?seed=computers` 는 같은 계정의 다른 컴퓨터가 둘(하나는 꺼짐) 있는 상태, `?seed=agents` 는 Codex · Grok · Gemini CLI · Cursor 까지 깔린 상태 */
 const SEED = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('seed')
 export const DESKTOP_ONLY = SEED === 'desktop'
 export const NO_CLI = SEED === 'nocli' || DESKTOP_ONLY
@@ -13,6 +13,7 @@ export const MANY = SEED === 'many'
 /** 방금 실패한 로그인이 남아 있는 연결 화면 */
 export const LOGIN_FAILED = SEED === 'loginfail' || GUIDE_FAILED
 export const NO_MODEL = SEED === 'nomodel'
+export const EXPIRED = SEED === 'expired'
 export const PLUGIN_VIEWS = SEED === 'views'
 /** Daily Article 을 옛 버전으로 깔아 둔다. 첫 업데이트는 실패하고, 다시 하면 권한을 묻는다 */
 export const PLUGIN_UPDATE = SEED === 'plugin-update'

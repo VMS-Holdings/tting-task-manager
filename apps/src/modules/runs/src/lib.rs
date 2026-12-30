@@ -446,7 +446,7 @@ pub fn tools(ctx: Arc<Ctx>, reg: &mut ToolRegistry) -> AppResult<()> {
     handoffs::register(ctx, reg)
 }
 
-/// 주기 루프: chat 이벤트 감시(nudge·실패), 기동 복구, 15초 tick, 1분 예약.
+/// 주기 루프: chat 이벤트 감시(nudge·실패), 다시 로그인한 뒤 이어 가기, 기동 복구, 15초 tick, 1분 예약.
 pub fn spawn_loops(ctx: Arc<Ctx>) {
     let svc = service(&ctx);
     let mut rx = ctx.events.subscribe();
@@ -459,6 +459,17 @@ pub fn spawn_loops(ctx: Arc<Ctx>) {
                     tokio::spawn(async move {
                         if let Err(e) = s.on_chat_event(&ev.data).await {
                             tracing::warn!(error = %e, "handle chat event for run failed");
+                        }
+                    });
+                }
+                Ok(ev) if ev.kind == "changed" && ev.data.get("signed_in").is_some() => {
+                    let s = s.clone();
+                    tokio::spawn(async move {
+                        let Ok(cli) = serde_json::from_value(ev.data["signed_in"].clone()) else {
+                            return;
+                        };
+                        if let Err(e) = s.signed_in(cli).await {
+                            tracing::warn!(error = %e, "runs not resumed after sign-in");
                         }
                     });
                 }

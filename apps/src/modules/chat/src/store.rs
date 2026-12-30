@@ -960,6 +960,57 @@ pub async fn mark_answered(db: &Store, id: &str, failed: bool) -> AppResult<()> 
     Ok(())
 }
 
+/// 로그인이 만료돼 답하지 못했다. 그 말에 `meta.sign_in` 을 달아 화면은 로그인 단추를, 로그인 뒤에는 이어 갈 대화를 찾는다.
+pub(crate) async fn mark_signed_out(
+    db: &Store,
+    session_id: &str,
+    text: &str,
+    cli: Engine,
+    at: At,
+) -> AppResult<()> {
+    let meta = json!({"is_error": true, "sign_in": cli});
+    let args = (
+        session_id.to_owned(),
+        text.trim().to_owned(),
+        Json(meta.clone()),
+    );
+    let marked = update(
+        db,
+        "UPDATE chat_messages SET meta = json_patch(COALESCE(meta, '{}'), ?3)
+         WHERE session_id = ?1 AND role = 'assistant' AND trim(text) = ?2
+           AND seq = (SELECT max(seq) FROM chat_messages WHERE session_id = ?1)",
+        args,
+    )
+    .await?;
+    if marked == 0 {
+        add_message_at(db, session_id, "assistant", text, meta, at).await?;
+    }
+    Ok(())
+}
+
+/// 다시 로그인하면 이어 갈 대화: 로그인이 만료돼 답하지 못한 채 `since` 뒤로 새 말이 없다.
+/// 맡긴 대화는 실패한 답을 이미 전했으므로 맡긴 쪽이 다시 맡긴다. Run 은 runs 모듈이 잇는다.
+pub(crate) async fn signed_out(
+    db: &Store,
+    cli: Engine,
+    since: DateTime<Utc>,
+) -> AppResult<Vec<String>> {
+    let cli = json!(cli).as_str().unwrap_or_default().to_owned();
+    db.read(move |c| {
+        all(
+            c,
+            "SELECT s.id FROM chat_sessions s JOIN chat_messages m ON m.session_id = s.id
+             WHERE s.kind = 'app' AND s.deleted_at IS NULL AND s.parent_session_id IS NULL AND s.last_at >= ?2
+               AND m.meta ->> '$.sign_in' = ?1
+               AND m.seq = (SELECT max(seq) FROM chat_messages WHERE session_id = s.id)
+             ORDER BY s.last_at",
+            params![cli, Ms(since)],
+            |r| r.get(0),
+        )
+    })
+    .await
+}
+
 /// 방을 열었다 (`chat.seen`): 지금까지 온 답은 읽은 것이 된다. 안 읽은 답이 있었으면 `true`.
 pub async fn mark_seen(db: &Store, id: &str) -> AppResult<bool> {
     let id = id.to_owned();

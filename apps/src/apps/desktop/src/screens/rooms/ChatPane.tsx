@@ -5,7 +5,7 @@ import * as React from 'react'
 import { useT } from '../../i18n'
 import { useOnComputer } from '../../shell/on-computer'
 import { InterruptedCard } from './InterruptedCard'
-import type { Made } from './blocks'
+import { type Made, resumesAfterSignIn } from './blocks'
 import { Transcript } from './Transcript'
 import { useFollow } from './useFollow'
 import type { SessionView } from './useSession'
@@ -60,7 +60,7 @@ export function ChatPane<T extends Made>({
         {view.loading ? (
           <SkeletonList rows={3} />
         ) : session && (view.messages.length || view.live || view.busy || view.running || view.approvals.length) ? (
-          <Transcript session={session} answerer={answerer} messages={view.messages} live={view.live} busy={view.busy || view.running} since={view.since} queued={view.queued} running={view.busy || view.running || live} approvals={view.approvals} failure={view.failure} highlightSeq={highlightSeq} onAnswered={view.reload} outputs={outputs} renderOutput={renderOutput} afterSteps={afterSteps} openInApp={openInApp} />
+          <Transcript session={session} answerer={answerer} messages={view.messages} live={view.live} busy={view.busy || view.running} since={view.since} queued={view.queued} running={view.busy || view.running || live} approvals={view.approvals} failure={view.failure} signIn={resumesAfterSignIn(view.session)} highlightSeq={highlightSeq} onAnswered={view.reload} outputs={outputs} renderOutput={renderOutput} afterSteps={afterSteps} openInApp={openInApp} />
         ) : after ? null : (
           <EmptyState compact icon={<MessagesSquare />} title={emptyTitle ?? t('chat.empty_chat')} description={t('chat.empty_chat_hint')} />
         )}

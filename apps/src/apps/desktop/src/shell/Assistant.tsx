@@ -7,6 +7,7 @@ import * as React from 'react'
 import type { AssistantMoodId, SettingsView } from '../api-types'
 import { type MsgKey, t as tt, useLang, useT } from '../i18n'
 import { addFiles, AttachButton, DraftFiles, fileSize, takeFiles, uploadFiles, useDraftFiles } from '../parts/files'
+import { resumesAfterSignIn } from '../screens/rooms/blocks'
 import { Transcript } from '../screens/rooms/Transcript'
 import { useFollow } from '../screens/rooms/useFollow'
 import { useSession } from '../screens/rooms/useSession'
@@ -112,7 +113,7 @@ function Talk({ session, talk }: { session: string; talk: ReturnType<typeof useT
   return (
     <ScrollArea data-testid="assistant-talk" className="max-h-talk" viewportRef={vp}>
       <div ref={body} className="px-1.5 [overflow-anchor:none]">
-        <Transcript session={session} answerer={assistantName(settings)} messages={view.messages} live={view.live} busy={working} since={view.since} queued={view.queued} running={working} approvals={view.approvals} failure={view.failure} onAnswered={view.reload} />
+        <Transcript session={session} answerer={assistantName(settings)} messages={view.messages} live={view.live} busy={working} since={view.since} queued={view.queued} running={working} approvals={view.approvals} failure={view.failure} signIn={resumesAfterSignIn(view.session)} onAnswered={view.reload} />
       </div>
     </ScrollArea>
   )

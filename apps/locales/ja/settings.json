@@ -52,6 +52,7 @@
   "switch_account": "切り替え",
   "account_switched": "{name} に切り替えました",
   "account_add": "アカウントを追加",
+  "account_expired": "ログイン切れ",
   "account_add_hint": "ブラウザでログインすると、tting-task-manager がログインを保管します。切り替えるとターミナルの {name} も一緒に変わります。",
   "account_login_waiting": "ブラウザでログインしてください",
   "account_login_hint": "別のアカウントを追加するには、ログイン画面でそのアカウントに切り替えてください。終わるとここに表示されます。",

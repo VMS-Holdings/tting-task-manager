@@ -1,8 +1,14 @@
 // 대화 기록을 그릴 단위(말 · 도구 단계 묶음)와 결과물 카드 자리 (화면 없이 시험한다)
-import type { Message } from '../../api-types'
+import type { CliState, Message, Session } from '../../api-types'
 import { stepOf } from './steps'
 
 export type Block = { kind: 'msg'; m: Message } | { kind: 'steps'; items: Message[] }
+
+/** 로그인이 만료돼 답하지 못한 말이면 다시 로그인할 CLI */
+export const signInOf = (m: Message): CliState['id'] | null => (m.meta.sign_in === 'claude' || m.meta.sign_in === 'agy' ? m.meta.sign_in : null)
+
+/** 다시 로그인하면 서버가 이어 답하는 대화. Run 은 작업대의 띠가, 맡긴 대화는 맡긴 쪽이 맡는다 */
+export const resumesAfterSignIn = (s: Session | undefined): boolean => s?.kind === 'app' && !s.parent_session_id
 
 /** 내가 적지 않은 말: 끊긴 답 이어 가기(`resume`) · 맡긴 요청(`delegate`) · 맡긴 일의 답(`delegated`) */
 export function autoOf(m: Message): 'resume' | 'delegate' | 'delegated' | null {

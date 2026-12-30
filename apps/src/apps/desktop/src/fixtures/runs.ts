@@ -166,7 +166,7 @@ function endedWork(workspace: string | undefined, since: string): LiveItem[] {
     const failed = r.state === 'failed' || (r.state === 'stopped' && !!r.last_error)
     const l = { ref: `#${r.task_id}`, title: findTask(r.task_id)?.title ?? null, project: r.project, kind: 'answered' as const, at: r.finished_at!, since: null, model: r.model, run: r.id, session: r.session_id, approval: null }
     const seen = !!r.seen_at && r.seen_at >= r.finished_at!
-    out.push(lineOf('run', l, { state: failed ? 'failed' : 'finished', group: seen ? 'seen' : failed ? 'broken' : 'done', now: failed ? r.last_error : null, finished_at: r.finished_at }))
+    out.push(lineOf('run', l, { state: failed ? 'failed' : 'finished', group: seen ? 'seen' : failed ? 'broken' : 'done', now: failed ? r.last_error : null, sign_in: r.sign_in, finished_at: r.finished_at }))
   }
   return out
 }

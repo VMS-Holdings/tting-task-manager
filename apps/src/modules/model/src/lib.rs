@@ -2,6 +2,7 @@
 //! 빈 임시 폴더에서 돌려 저장소 파일을 못 보게 한다.
 
 pub mod catalog;
+pub mod login;
 pub mod retell;
 mod split;
 
@@ -162,8 +163,8 @@ pub async fn run_json_seeing(call: ModelCall<'_>, dir: &Path) -> AppResult<Model
         .args(claude_model_args(&model, ""))
         .args(["--system-prompt", &system_with(&call, SEE_RULE)])
         .args(["--json-schema", &schema]);
-    let stdout = collect(c, Some(call.input), call.timeout).await?;
-    parse_output(&stdout, Engine::Claude)
+    let out = collect(c, Some(call.input), call.timeout).await;
+    login::told(out.and_then(|o| parse_output(&o, Engine::Claude)))
 }
 
 /// `dir` 의 그림을 보고 답하는 모델. 시험은 [`JsonModel`] 가짜를 끼운다.
@@ -207,8 +208,8 @@ async fn json_with(call: ModelCall<'_>, flags: &[&str]) -> AppResult<ModelOutput
             c
         }
     };
-    let stdout = collect(cmd, stdin_for(engine, call.input), call.timeout).await?;
-    parse_output(&stdout, engine)
+    let out = collect(cmd, stdin_for(engine, call.input), call.timeout).await;
+    login::told(out.and_then(|o| parse_output(&o, engine)))
 }
 
 async fn run_text(call: TextCall<'_>) -> AppResult<String> {
@@ -232,8 +233,9 @@ async fn run_text(call: TextCall<'_>) -> AppResult<String> {
             c
         }
     };
-    let stdout = collect(cmd, stdin_for(engine, call.input), call.timeout).await?;
-    let text = result_text(&parse_result(&stdout)?).trim().to_string();
+    let out = collect(cmd, stdin_for(engine, call.input), call.timeout).await;
+    let out = login::told(out.and_then(|o| parse_result(&o)))?;
+    let text = result_text(&out).trim().to_string();
     if text.is_empty() {
         return Err(AppError::unavailable("the model returned an empty answer"));
     }
