@@ -21,7 +21,7 @@ When a new version of the Claude Code, Antigravity, Codex or Grok CLI is out, yo
 
 Settings → **Skills** has Roles, App instructions, My directories and From your CLIs, in that order.
 
-- **Roles** are what you pick when you delegate a Run: Developer, Designer, Planner, Manager, AI work, Marketing, Sales, HR, Learning, Legal and Personal life. Each role holds skills, and a Run opens only the ones that fit its task, from those you turned on.
+- **Roles** are what you pick when you delegate a Run: Developer, Designer, Planner, Manager, AI work, Marketing, Video, Sales, HR, Learning, Legal and Personal life. Each role holds skills, and a Run opens only the ones that fit its task, from those you turned on.
 - **App instructions** are the instructions tting-task-manager uses in chats, Runs and automations. Unfold a group and click an item to edit it or to go back to the original.
 - **My directories** holds your library and the directories you added with **Add directory**. Turn a switch on to add a skill to that CLI and off to take it out. A folder that is taken out is not deleted: it is moved to `~/.tting/skill-library/.removed`.
 - **From your CLIs** lists the skills and MCP servers of Claude, Antigravity, Codex, Grok, Gemini CLI and Cursor. It is folded at first; opened, it shows the least used first. Open a skill to see its use by day, its tokens, a quality check and, when you press **Review**, a model's review. **Save to library** keeps it in your library. For an MCP server you can **Sign in** or **Reconnect** here.

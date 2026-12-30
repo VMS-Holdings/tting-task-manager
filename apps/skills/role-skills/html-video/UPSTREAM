@@ -1,0 +1,17 @@
+repo=https://github.com/heygen-com/hyperframes.git
+commit=b503ec1da2a786c3a853b171f5b6b542101913e5
+take=LICENSE
+take=skills/hyperframes/SKILL.md kit/hyperframes/guide.md
+take=skills/hyperframes/references kit/hyperframes/references
+take=skills/hyperframes/scripts kit/hyperframes/scripts
+take=skills/hyperframes-cli/SKILL.md kit/hyperframes-cli/guide.md
+take=skills/hyperframes-cli/references kit/hyperframes-cli/references
+take=skills/hyperframes-registry/SKILL.md kit/hyperframes-registry/guide.md
+take=skills/hyperframes-registry/references kit/hyperframes-registry/references
+take=skills/hyperframes-registry/examples kit/hyperframes-registry/examples
+take=skills/media-use/SKILL.md kit/media-use/guide.md
+take=skills/media-use/references kit/media-use/references
+take=skills/media-use/scripts kit/media-use/scripts
+take=skills/media-use/luts kit/media-use/luts
+take=skills/media-use/audio/references kit/media-use/audio/references
+take=skills/media-use/audio/scripts kit/media-use/audio/scripts

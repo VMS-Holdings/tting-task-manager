@@ -385,7 +385,7 @@ mod tests {
             .ids()
             .filter_map(|id| id.strip_prefix("roles/role-").map(String::from))
             .collect();
-        assert_eq!(roles.len(), 11);
+        assert_eq!(roles.len(), 12);
         let mut used = BTreeSet::new();
         for r in &roles {
             let members = s.role_members(r, &BTreeMap::new());

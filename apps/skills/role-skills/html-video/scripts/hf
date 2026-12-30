@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# HyperFrames 실행기. 영상 프로젝트 폴더에서 부른다. 사용 기록은 보내지 않는다(보내려면 HYPERFRAMES_NO_TELEMETRY= 를 비워 부른다).
+export HYPERFRAMES_NO_TELEMETRY="${HYPERFRAMES_NO_TELEMETRY-1}"
+exec node "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/kit/hyperframes/scripts/plugin-cli.mjs" "$@"

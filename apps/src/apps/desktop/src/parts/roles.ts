@@ -3,7 +3,7 @@ import type { RoleSetting, RoleSkill } from '../api-types'
 import { type MsgKey, t } from '../i18n'
 import { useLatest } from '../shell/data'
 
-export const BUILTIN_ROLES = ['developer', 'designer', 'planner', 'manager', 'ai', 'marketing', 'sales', 'hr', 'learning', 'legal', 'life'] as const
+export const BUILTIN_ROLES = ['developer', 'designer', 'planner', 'manager', 'ai', 'marketing', 'video', 'sales', 'hr', 'learning', 'legal', 'life'] as const
 type Builtin = (typeof BUILTIN_ROLES)[number]
 /** 지난 Run 의 기록에만 남은 이름 */
 const PAST_ROLES = ['design', 'pm'] as const

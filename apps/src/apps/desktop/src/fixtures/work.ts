@@ -19,12 +19,13 @@ const AREAS: Record<WorkArea, AreaState> = {
 
 /** 앱이 역할마다 넣어 둔 스킬. `-` 로 시작하면 꺼 둔 것 */
 const DEFAULTS: Record<(typeof BUILTIN_ROLES)[number], string[]> = {
-  developer: ['pr-workflow', 'qa-report', 'tech-spec', 'evidence-verdicts', 'asis-tobe', 'mobile-web-inspect', '-paradev'],
-  designer: ['design-checks'],
-  planner: ['research-doc-review', 'scenario-playback'],
+  developer: ['pr-workflow', 'qa-report', 'tech-spec', 'bug-diagnosis', 'codebase-architecture', 'security-audit', 'open-source-review', 'evidence-verdicts', 'asis-tobe', 'mobile-web-inspect', '-paradev'],
+  designer: ['design-checks', 'motionsites-web-builder', 'motion-references'],
+  planner: ['research-doc-review', 'plan-to-tickets', 'scenario-playback'],
   manager: ['metric-analysis', 'recurring-briefing', 'knowledge-repo'],
-  ai: ['agent-contracts', 'agent-eval', 'fair-draw'],
-  marketing: ['copy-with-evidence'],
+  ai: ['agent-contracts', 'agent-eval', 'writing-for-agents', 'fair-draw'],
+  marketing: ['copy-with-evidence', 'revenue-blog'],
+  video: ['html-video', 'short-form-video', 'clip-edit', 'talking-head-edit', 'product-promo', 'cartoon-short', 'web-motion'],
   sales: ['customer-comms'],
   hr: ['work-records'],
   learning: ['writing'],

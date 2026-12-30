@@ -12,7 +12,7 @@ test('the section holds the tests and the service status as menus, with no tabs 
   await expect(nav.getByText('Experiments & Test')).toBeVisible()
   const screen = page.locator('[data-screen="settings"]')
   await expect(screen.getByRole('heading', { name: 'Prompt/Skill test', level: 1 })).toBeVisible()
-  await expect(page.getByTestId('lab-prompts').locator('[data-subject]')).toHaveCount(14)
+  await expect(page.getByTestId('lab-prompts').locator('[data-subject]')).toHaveCount(15)
   await expect(page.getByTestId('lab-skills')).toContainText('day-digest')
   await expect(page.getByTestId('lab-skills')).toContainText('~/work/skills')
   const planner = page.locator('[data-subject="role:planner"]')

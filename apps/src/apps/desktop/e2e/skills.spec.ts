@@ -55,7 +55,7 @@ test('Skills is a Settings menu with four layers: roles first, then the app inst
   await expect(page).toHaveURL(/#\/settings\?tab=skills$/)
   await expect(page.getByTestId('skills-scan')).toHaveText(/^Records read · /)
   expect(await screen(page).locator('[data-layer]').evaluateAll((els) => els.map((e) => e.getAttribute('data-layer')))).toEqual(['roles', 'own', 'mine', 'cli'])
-  await expect(counts(page, 'roles')).toHaveText('12 roles · 24 skills')
+  await expect(counts(page, 'roles')).toHaveText('13 roles · 40 skills')
   await expect(counts(page, 'own')).toHaveText('11 skills')
   await expect(fold(page, 'own')).toHaveAttribute('aria-expanded', 'false')
   await expect(counts(page, 'mine')).toHaveText('5 skills')
