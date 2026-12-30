@@ -5,26 +5,27 @@ group: auto
 order: 1
 ---
 
-The **Automations** screen in the side navigation has three tabs: Watch, Scheduler and System loops. They run while the app is open. Closing the window to the tray is fine; anything due while the app was closed is skipped.
+The **Automations** screen in the side navigation has the tabs Watch, Scheduler and System loops. They run while the app is open. Closing the window to the tray is fine. Anything due while the app was closed is skipped, except the jobs you turn on in [Assistant setup](../assistant-setup/index.md), which still run if you open the app a little late.
 
 ## Watch
 
-Checks whether the page behind a link has changed. When it has, a comment on the task says what is different, and you get a notification.
+Checks whether the source behind a link in a task has changed. When AI sees an important change, a comment on the task says what is different, and you get a notification.
 
-- Press **Add watch** and pick a task. If the task has a link to its source, it is filled in; if not, enter one yourself.
-- **Check now** checks right away. Pause or remove a watch from the menu on its row. When the task is done, the watch ends too.
+- A task with a link in its text is watched by itself. To add one yourself, press **Add watch** and pick a task. If the task has a link to its source, it is filled in; if not, enter one yourself.
+- **Check now** checks right away. Pause or remove a watch from the menu on its row. When the task is done, the watch ends too. If a check fails five times in a row, that link is turned off and you are told.
 - A watch never changes the task's status and never starts a run.
 
 ## Scheduler
 
 ![Scheduler in Automations: New schedule](shots/schedules.en.png)
 
-Creates a task and hands over a run at the times you set.
+Starts a run at the times you set. The task is made only the first time; after that a new run starts on the same task. If the last run is still working, that round is skipped.
 
 - In **New schedule**, write a title and what to do, then set how it repeats: days and time, every so many minutes, or cron. You can also pick a model and a role.
-- **Scheduled prompts** do not create tasks. They run the instruction you wrote on a model and keep the result in **History**. With tools set to **May read my tasks, chats and memory**, the job only reads. It does not change or send anything. Turn on **Only when there is something to tell** and a run where the AI answers that there is nothing to tell sends no notification. Ready-made jobs such as the morning briefing are in Settings → Assistant setup.
+- **Scheduled prompts** do not create tasks. They run the instruction you wrote on a model and keep the result in **History**. With tools set to **May read my tasks, chats and memory**, the job only reads and does not change or send anything. **Run now** tries it right away. With **Notify when done** and **Only when there is something to tell** both on, a run where the AI answers that there is nothing to tell sends no notification.
+- Ready-made jobs such as the morning briefing are in [Assistant setup](../assistant-setup/index.md).
 - **Start runs on many tasks** starts a run with the same instruction on every task you filter by status, topic or search, up to 20 at a time.
 
 ## System loops
 
-This is the recurring work the app does by itself. Turn each one on or off, change how often it runs and with which model, or limit it to weekdays. Longer intervals cost less model time.
+These jobs collect items from the services you connected and sort them. Turn each one on or off and change how often it runs. For the jobs that use AI, a longer interval uses less of your limit. **Enrich** can be set to run only on weekdays.

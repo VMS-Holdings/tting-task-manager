@@ -1,9 +1,12 @@
 //! project 작업 자료: `git/main` clone · 주기 fetch · fast-forward, Run 마다 `git/runs/{short_id}` worktree.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use serde::Serialize;
 use tokio::process::Command;
+use tokio::sync::OwnedMutexGuard;
 use tting_task_manager_base::{AppError, AppResult};
 use tting_task_manager_config::{Config, Paths, ProjectConfig, split_project_ref};
 
@@ -102,6 +105,19 @@ pub(crate) async fn outside_worktree(folder: &str) -> AppResult<(PathBuf, String
     Ok((path, branch))
 }
 
+/// 한 저장소의 worktree 는 한 번에 하나씩 만들고 지운다. 지울 때 폴더가 먼저 없어지고 등록이 나중에 없어져, 그 사이에는 다시 만들 수 없다.
+pub async fn worktree_turn(main: &Path) -> OwnedMutexGuard<()> {
+    static TURNS: LazyLock<Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>> =
+        LazyLock::new(Default::default);
+    let turn = TURNS
+        .lock()
+        .expect("worktree turns lock")
+        .entry(main.to_path_buf())
+        .or_default()
+        .clone();
+    turn.lock_owned().await
+}
+
 /// Run 의 worktree 를 만들거나(이미 있으면 그대로) 경로를 돌려준다. `git/main` 은 고치지 않는다.
 pub(crate) async fn ensure_worktree(
     paths: &Paths,
@@ -133,43 +149,44 @@ pub(crate) async fn ensure_worktree(
         });
     }
     let path = paths.project_run_dir(&w.name, &p.name, &short_id(run_id));
-    if path.join(".git").exists() {
+    let made = path.join(".git");
+    let turn = worktree_turn(&main).await;
+    if made.exists() {
         return Ok(path);
     }
+    drop(turn);
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(AppError::internal)?;
     }
-    let base = default_branch(&main, p).await;
-    let _ = git(&main, &["fetch", "--quiet", "origin", &base]).await;
-    let origin_ref = format!("origin/{base}");
-    let start = if git(&main, &["rev-parse", "--verify", "--quiet", &origin_ref])
-        .await?
-        .0
-    {
-        origin_ref
+    // 원격이 답하지 않으면 오래 걸리므로 차례를 잡지 않고 받는다. 있던 브랜치를 다시 쓸 때는 받을 것이 없다
+    let start = if has_ref(&main, &format!("refs/heads/{branch}")).await? {
+        None
     } else {
-        base
+        let base = default_branch(&main, p).await;
+        let _ = git(&main, &["fetch", "--quiet", "origin", &base]).await;
+        let origin_ref = format!("origin/{base}");
+        Some(if has_ref(&main, &origin_ref).await? {
+            origin_ref
+        } else {
+            base
+        })
     };
+    let _turn = worktree_turn(&main).await;
+    if made.exists() {
+        return Ok(path);
+    }
+    // 폴더만 없어지고 등록이 남아 있으면 같은 자리에 만들지 못한다
+    let _ = git(&main, &["worktree", "prune"]).await;
     let p_s = path.to_string_lossy().to_string();
-    let exists = git(
-        &main,
-        &[
-            "rev-parse",
-            "--verify",
-            "--quiet",
-            &format!("refs/heads/{branch}"),
-        ],
-    )
-    .await?
-    .0;
-    let (ok, out) = if exists {
-        git(&main, &["worktree", "add", &p_s, branch]).await?
-    } else {
-        git(
-            &main,
-            &["worktree", "add", "--no-track", "-b", branch, &p_s, &start],
-        )
-        .await?
+    let (ok, out) = match &start {
+        None => git(&main, &["worktree", "add", &p_s, branch]).await?,
+        Some(start) => {
+            git(
+                &main,
+                &["worktree", "add", "--no-track", "-b", branch, &p_s, start],
+            )
+            .await?
+        }
     };
     if !ok {
         return Err(AppError::conflict(format!(
@@ -178,6 +195,12 @@ pub(crate) async fn ensure_worktree(
         )));
     }
     Ok(path)
+}
+
+async fn has_ref(main: &Path, name: &str) -> AppResult<bool> {
+    Ok(git(main, &["rev-parse", "--verify", "--quiet", name])
+        .await?
+        .0)
 }
 
 /// Run 의 worktree 를 지운다 (브랜치는 남긴다). 커밋하지 않은 것도 지우므로 [`cleanup`] 을 거친다.
@@ -201,31 +224,49 @@ async fn remove_worktree(paths: &Paths, project: &str, run_id: &str) -> AppResul
 
 /// 끝난 뒤 치운 worktree 를 그 Run 이 다시 말할 때 같은 브랜치로 되살린다.
 pub(crate) async fn restore_worktree(ctx: &tting_task_manager_runtime::Ctx, run: &crate::Run) {
-    let (Some(project), Some(branch), Some(path)) = (&run.project, &run.branch, &run.worktree)
-    else {
+    let (Some(project), Some(branch), Some(_)) = (&run.project, &run.branch, &run.worktree) else {
         return;
     };
-    if Path::new(path).join(".git").exists() {
-        return;
-    }
     if let Err(e) = ensure_worktree(&ctx.paths, &ctx.config(), project, &run.id, branch).await {
         tracing::warn!(run = %run.id, error = %e, "worktree restore failed");
     }
 }
 
 /// 끝난 Run 의 worktree 에 커밋하지 않은 것이 없으면 뒤에서 지운다 (브랜치는 남는다). 있으면 그대로 둔다.
-pub(crate) fn cleanup(ctx: &std::sync::Arc<tting_task_manager_runtime::Ctx>, run: &crate::Run) {
+pub(crate) fn cleanup(ctx: &Arc<tting_task_manager_runtime::Ctx>, run: &crate::Run) {
     let (Some(project), Some(path)) = (run.project.clone(), run.worktree.clone()) else {
         return;
     };
-    let paths = ctx.paths.clone();
+    let ctx = ctx.clone();
     let id = run.id.clone();
     tokio::spawn(async move {
-        let clean = matches!(git(Path::new(&path), &["status", "--porcelain"]).await, Ok((true, out)) if out.is_empty());
-        if clean && let Err(e) = remove_worktree(&paths, &project, &id).await {
+        if let Err(e) = remove_if_done(&ctx, &project, &id, Path::new(&path)).await {
             tracing::warn!(run = %id, error = %e, "worktree cleanup failed");
         }
     });
+}
+
+async fn remove_if_done(
+    ctx: &tting_task_manager_runtime::Ctx,
+    project: &str,
+    run_id: &str,
+    path: &Path,
+) -> AppResult<()> {
+    let Some((ws, p)) = split_project_ref(project) else {
+        return Ok(());
+    };
+    let _turn = worktree_turn(&ctx.paths.project_git_main(ws, p)).await;
+    // 차례를 기다리는 사이 다시 말한 Run 은 이 폴더에서 일한다
+    match crate::model::get(ctx.app_sqlite()?, run_id).await {
+        Ok(run) if run.is_live() => return Ok(()),
+        Ok(_) | Err(AppError::NotFound(_)) => {}
+        Err(e) => return Err(e),
+    }
+    let (ok, changes) = git(path, &["status", "--porcelain"]).await?;
+    if ok && changes.is_empty() {
+        remove_worktree(&ctx.paths, project, run_id).await?;
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, Serialize)]
