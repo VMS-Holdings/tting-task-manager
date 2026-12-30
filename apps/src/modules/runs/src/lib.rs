@@ -52,6 +52,7 @@ pub mod testing {
     pub mod triggers {
         pub use crate::triggers::{Feed, get_cursor, tick};
     }
+    pub use crate::workspace::worktree_turn;
 }
 
 use std::sync::Arc;

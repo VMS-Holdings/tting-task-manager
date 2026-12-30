@@ -687,6 +687,7 @@ impl RunService {
                 if matches!(tasks::status_of(&task), "backlog" | "todo" | "in_review") {
                     tting_task_manager_app::finish::move_to(&pool, &task.id, "in_progress").await?;
                 }
+                crate::workspace::restore_worktree(&self.ctx, &r).await;
                 let slots = slots! {"run" => run.id.as_str()};
                 let msg = self.ctx.skills.get().render(skill, "message", &slots)?;
                 self.driver()
@@ -1045,6 +1046,8 @@ impl RunService {
             model::set_state(pool, &run.id, "working", None).await?
         };
         meta["run"] = json!(r.id);
+        // 답한 뒤에도 살아 있는 프로세스는 새로 띄우지 않으므로 여기서도 되살린다
+        crate::workspace::restore_worktree(&self.ctx, &r).await;
         self.driver().send_with(&sid, text, meta, files).await?;
         self.emit(&r);
         Ok(r)

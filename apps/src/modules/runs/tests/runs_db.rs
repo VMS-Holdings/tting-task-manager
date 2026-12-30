@@ -1279,6 +1279,75 @@ async fn uncommitted_changes_outlive_the_pr_and_the_discard() {
     gone(&wt).await;
 }
 
+/// #469: 지우는 차례를 기다리는 사이 다시 말한 Run 의 폴더는 지우지 않고, 지우는 중이면 끝날 때까지 기다렸다가 만든다.
+#[tokio::test]
+async fn worktrees_are_made_and_removed_in_turn() {
+    use tting_task_manager_runs::testing::worktree_turn;
+
+    let Some(e) = env().await else { return };
+    let t = task(&e.ctx, "전환").await;
+    let (a, _b) = two_runs(&e, &t).await;
+    let sa = a.session_id.clone().unwrap();
+    let main = e.ctx.paths.project_git_main("acme", "ads-api");
+    let place = json!({"run": a.id, "project": "acme/ads-api", "branch": "feat/x"});
+    let w = call(&e, "run_workspace", place, Some(&sa)).await.unwrap();
+    let wt = Path::new(w["worktree"].as_str().unwrap()).to_path_buf();
+    let done = || json!({"run": a.id, "summary": "S1"});
+    let pool = e.ctx.app_sqlite().unwrap();
+
+    let turn = worktree_turn(&main).await;
+    call(&e, "run_done", done(), Some(&sa)).await.unwrap();
+    model::set_state(pool, &a.id, "working", None)
+        .await
+        .unwrap();
+    drop(turn);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(wt.join(".git").exists(), "다시 일하는 Run 의 폴더");
+
+    call(&e, "run_done", done(), Some(&sa)).await.unwrap();
+    gone(&wt).await;
+    let turn = worktree_turn(&main).await;
+    let svc = service(&e.ctx);
+    let mut reply = Box::pin(svc.reply(&a.id, "한 줄 더 고쳐 줘"));
+    let early = tokio::time::timeout(Duration::from_millis(500), &mut reply).await;
+    assert!(early.is_err() && !wt.exists(), "지우는 중에 만들었다");
+    drop(turn);
+    reply.await.unwrap();
+    git(&wt, &["rev-parse", "HEAD"]);
+}
+
+/// #469: 끝난 Run 의 폴더를 지우는 동안 다시 말해도 폴더가 있고, 늦게 돈 정리가 일하는 폴더를 지우지 않는다.
+#[tokio::test]
+async fn a_reply_during_the_cleanup_keeps_the_worktree() {
+    let Some(e) = env().await else { return };
+    let t = task(&e.ctx, "전환").await;
+    let (a, _b) = two_runs(&e, &t).await;
+    let sa = a.session_id.clone().unwrap();
+    let svc = service(&e.ctx);
+    let place = json!({"run": a.id, "project": "acme/ads-api", "branch": "feat/x"});
+    let w = call(&e, "run_workspace", place, Some(&sa)).await.unwrap();
+    let wt = Path::new(w["worktree"].as_str().unwrap()).to_path_buf();
+    let done = || json!({"run": a.id, "summary": "S1"});
+
+    for wait in [0, 2, 5, 10, 20, 40, 80, 160] {
+        call(&e, "run_done", done(), Some(&sa)).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(wait)).await;
+        svc.reply(&a.id, "한 줄 더 고쳐 줘").await.unwrap();
+        git(&wt, &["rev-parse", "HEAD"]);
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(wt.join(".git").exists(), "{wait}ms 뒤에 말했다");
+        git(&wt, &["status", "--porcelain"]);
+    }
+
+    // 폴더만 없어지고 등록이 남아 있어도 다시 만든다
+    call(&e, "run_done", done(), Some(&sa)).await.unwrap();
+    gone(&wt).await;
+    svc.reply(&a.id, "다시").await.unwrap();
+    std::fs::remove_dir_all(&wt).unwrap();
+    svc.reply(&a.id, "또 다시").await.unwrap();
+    git(&wt, &["rev-parse", "HEAD"]);
+}
+
 fn pr_urls(r: &model::Run) -> Vec<(&str, Option<&str>)> {
     r.prs
         .iter()
