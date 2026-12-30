@@ -1,9 +1,0 @@
-{
-  "name": "TSV Viewer",
-  "description": "Opens tab-separated files from the folders you shared as a table.",
-  "home_desc": "Open a .tsv file from Files.",
-  "empty_file": "This file is empty.",
-  "loading": "Loading…",
-  "rows": "Rows: {n}",
-  "rows_of": "Rows: {n} of {total}"
-}

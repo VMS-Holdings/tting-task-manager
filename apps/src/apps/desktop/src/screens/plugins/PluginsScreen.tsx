@@ -20,24 +20,7 @@ import {
   TabsTrigger,
   cn,
 } from '@tting-task-manager/ui'
-import {
-  BookOpen,
-  Calculator,
-  ChartCandlestick,
-  FileText,
-  Hand,
-  Headset,
-  type LucideIcon,
-  Newspaper,
-  PenLine,
-  Plus,
-  Presentation,
-  Puzzle,
-  RefreshCw,
-  Search,
-  Store,
-  Table,
-} from 'lucide-react'
+import { BookOpen, ChartCandlestick, Hand, Headset, type LucideIcon, Newspaper, Plus, Puzzle, RefreshCw, Search, Store } from 'lucide-react'
 import { CoverCard, StorePicture } from '../../parts/store'
 import * as React from 'react'
 import { Screen } from '../../parts/screen'
@@ -161,25 +144,13 @@ function PluginGrid({ entries, actions }: { entries: Entry[]; actions: ReturnTyp
   )
 }
 
-const ICONS: Record<string, LucideIcon> = {
-  headset: Headset,
-  newspaper: Newspaper,
-  chart: ChartCandlestick,
-  hand: Hand,
-  store: Store,
-  calculator: Calculator,
-  'file-text': FileText,
-  'pen-line': PenLine,
-  presentation: Presentation,
-  table: Table,
-}
-const iconOf = (name: string | undefined): LucideIcon => ICONS[name ?? ''] ?? Puzzle
+const ICONS: Record<string, LucideIcon> = { headset: Headset, newspaper: Newspaper, chart: ChartCandlestick, hand: Hand, store: Store }
 
 /** 소개 꾸러미는 처음 볼 때 서버가 받는다. 소개가 없는 플러그인은 부르지 않는다 */
 export const usePluginAbout = (entry: Entry) => useLatest('plugins.about', { id: entry.id }, { skip: !entry.catalog?.about })
 
 export function PluginIcon({ name, large }: { name: string | undefined; large?: boolean }) {
-  const Icon = iconOf(name)
+  const Icon = ICONS[name ?? ''] ?? Puzzle
   return (
     <div
       aria-hidden
@@ -208,11 +179,9 @@ function PluginCard({ entry, actions }: { entry: Entry; actions: ReturnType<type
   const t = useT()
   const p = entry.installed
   const about = usePluginAbout(entry)
-  const icon = about.data?.icon ?? p?.app?.icon
-  const Plain = iconOf(icon)
   const plain = (
     <div className="flex size-full items-center justify-center text-ink2">
-      <Plain className="size-10" />
+      <Puzzle className="size-10" />
     </div>
   )
   return (
@@ -223,7 +192,7 @@ function PluginCard({ entry, actions }: { entry: Entry; actions: ReturnType<type
       onOpen={() => go({ screen: 'plugins', key: entry.key })}
     >
       <div className="flex flex-1 items-start gap-3 p-4">
-        <PluginIcon name={icon} />
+        <PluginIcon name={about.data?.icon} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <span className="truncate text-heading font-semibold text-ink">{entry.name}</span>

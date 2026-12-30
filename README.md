@@ -6,7 +6,6 @@ Tasks, chats, Runs, knowledge and its graph are kept on your own computer.
 - **Tasks from your tools**: Notion, Linear, GitHub, Slack, mail, calendars, KakaoTalk, Teams and more. Work assigned to you comes in as tasks.
 - **Chats and Runs**: AI plans in the task's chat and does the work in Runs. It asks before it sends or deletes anything.
 - **Mail and calendar**: read, answer and send mail in the app, and see your schedule on Today.
-- **Files**: share folders on your computer, edit documents, tables and slides in the app, and let AI read and change text files there.
 - **My other computers**: see the tasks on another computer of yours and give it work.
 - **Marketplace**: agents, skills and workflows from tting (`api.tting.ai`), run with your tting account.
 - **Plugins**: installed from signed GitHub releases of [`VMS-Holdings/tting-task-manager-plugin`](https://github.com/VMS-Holdings/tting-task-manager-plugin). You can also add other GitHub repositories, public or private, or install from a zip or tar.gz file or a folder.

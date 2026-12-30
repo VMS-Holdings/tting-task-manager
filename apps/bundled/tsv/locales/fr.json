@@ -1,9 +1,0 @@
-{
-  "name": "Visionneuse TSV",
-  "description": "Ouvre sous forme de tableau les fichiers séparés par des tabulations des dossiers que vous avez partagés.",
-  "home_desc": "Ouvrez un fichier .tsv depuis Fichiers.",
-  "empty_file": "Ce fichier est vide.",
-  "loading": "Chargement…",
-  "rows": "Lignes : {n}",
-  "rows_of": "Lignes : {n} sur {total}"
-}

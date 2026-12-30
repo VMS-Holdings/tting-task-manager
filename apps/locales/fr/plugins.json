@@ -176,8 +176,6 @@
   "scope.jobs_run_now": "Lancer maintenant un prompt planifié",
   "scope.runs_start_many": "Lancer des runs pour plusieurs tâches",
   "scope.settings_set_loop": "Changer la fréquence des cycles système",
-  "scope.disk_read": "Lire les fichiers des dossiers partagés",
-  "scope.disk_write": "Écrire des fichiers dans les dossiers partagés",
   "scope.process_read": "Voir les processus, les ports ouverts et les programmes utilisant un fichier sur cet ordinateur",
   "scope.process_end": "Mettre fin à des processus",
   "scope.process_slow": "Ralentir des processus",

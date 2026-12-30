@@ -225,6 +225,5 @@
   "cli_prepare_long": "AI CLI を準備する",
   "nav_unfinished": "{name}、未完了 {n}",
   "nav_unfinished_working": "{name}、未完了 {n}、作業中",
-  "nav_computers": "マイコンピューター",
-  "nav_disk": "ファイル"
+  "nav_computers": "マイコンピューター"
 }

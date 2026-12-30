@@ -2,6 +2,5 @@ packages:
   - src/modules/ui
   - src/modules/i18n-ts
   - src/apps/desktop
-  - src/apps/bundled
 onlyBuiltDependencies:
   - esbuild
