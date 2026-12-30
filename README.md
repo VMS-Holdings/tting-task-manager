@@ -4,7 +4,7 @@ tting-task-manager is a local-first AI work desktop app for **Windows, macOS and
 It runs tasks, chats, delegated runs, memory and a knowledge graph on your own computer, and adds:
 
 - **Marketplace** — agents, skills and workflows served by the tting service (`api.tting.ai`), installed locally or run in tting.
-- **Plugins** — tting-task-manager-only plugins, installed **only** from signed GitHub releases of [`VMS-Holdings/tting-task-manager-plugin`](https://github.com/VMS-Holdings/tting-task-manager-plugin).
+- **Plugins** — tting-task-manager-only plugins from signed GitHub releases of [`VMS-Holdings/tting-task-manager-plugin`](https://github.com/VMS-Holdings/tting-task-manager-plugin). You can also register other GitHub repositories, public or private, or install from a zip or tar.gz file or a folder.
 - **Browser sign-in for connections** — third-party MCP servers are connected by signing in with your browser (OAuth 2.1 with CIMD / DCR / PKCE / resource indicators; GitHub through `gh`). There are no API keys to paste and no OAuth apps to register.
 - **7 UI languages** — English, 日本語, 简体中文, 한국어, Español, Français, Português (Brasil).
 

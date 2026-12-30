@@ -14,21 +14,27 @@ pub const MAX_UNPACKED: u64 = 500 * 1024 * 1024;
 
 /// 받은 바이트. 레지스트리 SHA-256 과 다르면 아무것도 쓰지 않고 거절한다.
 pub async fn download(http: &reqwest::Client, id: &str, asset: &Asset) -> AppResult<Vec<u8>> {
-    let unavailable = |e: String| {
-        AppError::unavailable(format!("download {id}: {e}"))
-            .with_key("server.error.plugin_download_failed", vars(&[("id", id)]))
-    };
     let res = http
         .get(&asset.url)
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .map_err(|e| unavailable(e.to_string()))?;
+        .map_err(|e| unavailable(id, e))?;
+    receive(res, id, asset).await
+}
+
+fn unavailable(id: &str, e: reqwest::Error) -> AppError {
+    AppError::unavailable(format!("download {id}: {}", e.without_url()))
+        .with_key("server.error.plugin_download_failed", vars(&[("id", id)]))
+}
+
+/// 응답 본문을 받아 크기와 SHA-256 을 맞춰 본다.
+pub async fn receive(res: reqwest::Response, id: &str, asset: &Asset) -> AppResult<Vec<u8>> {
     let limit = asset.size.min(MAX_UNPACKED);
     let mut body = Vec::with_capacity(limit as usize);
     let mut stream = res.bytes_stream();
     while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|e| unavailable(e.to_string()))?;
+        let chunk = chunk.map_err(|e| unavailable(id, e))?;
         if (body.len() + chunk.len()) as u64 > limit {
             return Err(hash_mismatch(id));
         }
@@ -61,7 +67,7 @@ fn invalid(id: &str, why: impl std::fmt::Display) -> AppError {
 }
 
 /// `./a/b` · `a/b` → 안전한 상대 경로. 절대 경로 · `..` 는 None.
-fn clean(p: &Path) -> Option<PathBuf> {
+pub(crate) fn clean(p: &Path) -> Option<PathBuf> {
     let mut out = PathBuf::new();
     for c in p.components() {
         match c {

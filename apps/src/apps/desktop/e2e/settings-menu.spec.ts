@@ -4,9 +4,9 @@ const APP = 'http://127.0.0.1:4803'
 const tabs = (page: Page) => page.getByRole('radiogroup', { name: 'Views' }).getByRole('radio')
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Settings' })
 
-test('Settings has no Plugins, Marketplace, Batch or API keys menu, and the renamed menu says what it holds', async ({ page }) => {
+test('Settings has no Marketplace, Batch or API keys menu, and the renamed menu says what it holds', async ({ page }) => {
   await page.goto(`${APP}/#/settings`)
-  await expect(menu(page).locator('[data-menu]')).toHaveText(['Assistant setup', 'Account', 'Remote', 'Appearance', 'Notifications', 'AI assistant', 'General', 'Workspace', 'Models', 'Chats & Runs', 'Skills', 'Prompt/Skill test', 'Service status', 'Connections', 'Import & export', 'Command line', 'Diagnostics', 'Advanced'])
+  await expect(menu(page).locator('[data-menu]')).toHaveText(['Assistant setup', 'Account', 'Remote', 'Appearance', 'Notifications', 'AI assistant', 'General', 'Workspace', 'Models', 'Chats & Runs', 'Skills', 'Prompt/Skill test', 'Service status', 'Connections', 'Plugins', 'Import & export', 'Command line', 'Diagnostics', 'Advanced'])
   await menu(page).locator('[data-menu="tools"]').hover()
   await expect(page.getByRole('tooltip')).toContainText('Run tting-task-manager commands and open a terminal here')
   await menu(page).locator('[data-menu="tools"]').click()
@@ -14,8 +14,6 @@ test('Settings has no Plugins, Marketplace, Batch or API keys menu, and the rena
 })
 
 test('old settings addresses land where the settings moved', async ({ page }) => {
-  await page.goto(`${APP}/#/settings?tab=plugins`)
-  await expect(page).toHaveURL(/#\/plugins$/)
   await page.goto(`${APP}/#/settings?tab=marketplace`)
   await expect(page).toHaveURL(/#\/market$/)
   await page.goto(`${APP}/#/settings?tab=agents`)

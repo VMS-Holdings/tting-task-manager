@@ -204,9 +204,39 @@ pub fn symlink_file(target: &Path, link: &Path) -> std::io::Result<()> {
     }
 }
 
+/// OS 의 압축 파일(zip · tar.gz) 고르기 창. 고르지 않고 닫으면 `None`.
+pub fn pick_archive() -> Option<PathBuf> {
+    pick(if cfg!(target_os = "macos") {
+        (
+            "/usr/bin/osascript",
+            &[
+                "-e",
+                r#"POSIX path of (choose file of type {"public.zip-archive", "org.gnu.gnu-zip-archive", "zip", "gz", "tgz"})"#,
+            ],
+        )
+    } else if cfg!(windows) {
+        (
+            "powershell",
+            &[
+                "-NoProfile",
+                "-Command",
+                "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.OpenFileDialog; $d.Filter = 'zip, tar.gz|*.zip;*.tar.gz;*.tgz'; if ($d.ShowDialog() -eq 'OK') { $d.FileName }",
+            ],
+        )
+    } else {
+        (
+            "zenity",
+            &[
+                "--file-selection",
+                "--file-filter=zip, tar.gz | *.zip *.tar.gz *.tgz",
+            ],
+        )
+    })
+}
+
 /// OS 의 폴더 고르기 창을 띄운다. 고르지 않고 닫으면 `None`. 창이 없는 환경(Linux 에 zenity 없음)도 `None`.
 pub fn pick_folder() -> Option<PathBuf> {
-    let (bin, args): (&str, &[&str]) = if cfg!(target_os = "macos") {
+    pick(if cfg!(target_os = "macos") {
         (
             "/usr/bin/osascript",
             &["-e", "POSIX path of (choose folder)"],
@@ -222,7 +252,10 @@ pub fn pick_folder() -> Option<PathBuf> {
         )
     } else {
         ("zenity", &["--file-selection", "--directory"])
-    };
+    })
+}
+
+fn pick((bin, args): (&str, &[&str])) -> Option<PathBuf> {
     let out = std::process::Command::new(bin).args(args).output().ok()?;
     let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
     (out.status.success() && !path.is_empty()).then(|| PathBuf::from(path))

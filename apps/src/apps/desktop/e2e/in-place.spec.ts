@@ -14,7 +14,7 @@ const SCREENS: { hash: string; frame?: boolean; combine?: 'self' | 'window'; roo
   { hash: 'rooms', room: true, combine: 'window' },
   { hash: 'rooms?task=%23T1001', room: true, combine: 'window' },
   { hash: 'explorer?tab=archive', combine: 'window' },
-  ...['chats', 'note', 'mail', 'people', 'trigger', 'graph', 'plugins', 'market', 'plugin?key=hello', 'help', 'help?tab=docs', 'settings', 'settings?tab=models'].map((hash) => ({ hash })),
+  ...['chats', 'note', 'mail', 'people', 'trigger', 'graph', 'plugins', 'market', 'plugin?key=hello', 'help', 'help?tab=docs', 'settings', 'settings?tab=models', 'settings?tab=plugins'].map((hash) => ({ hash })),
 ]
 
 const here = (page: Page) => page.url().split('#')[1]

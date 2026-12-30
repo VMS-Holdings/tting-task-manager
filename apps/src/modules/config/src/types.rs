@@ -635,13 +635,25 @@ pub struct GitSource {
     pub branch: Option<String>,
 }
 
-/// 플러그인별 섹션은 `plugins.<id>` 아래 `sections` 로 남는다.
+/// 공식 저장소 말고 플러그인을 더 받는 GitHub 저장소.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PluginSource {
+    pub repo: String,
+    /// 없으면 저장소의 기본 브랜치
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+}
+
+/// 플러그인별 섹션은 `plugins.<id>` 아래 `sections` 로 남는다. 여기에 칸을 더하면 플러그인이 쓸 수 없는 id(`manifest::RESERVED`)에도 더한다.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PluginSettings {
     pub repo: String,
     pub channel: String,
     pub auto_update: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<PluginSource>,
     pub github_token_secret_ref: Option<String>,
     #[serde(flatten)]
     pub sections: BTreeMap<String, Value>,
@@ -653,6 +665,7 @@ impl Default for PluginSettings {
             repo: "VMS-Holdings/tting-task-manager-plugin".into(),
             channel: "stable".into(),
             auto_update: true,
+            sources: vec![],
             github_token_secret_ref: None,
             sections: BTreeMap::new(),
         }

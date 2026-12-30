@@ -17,6 +17,8 @@ export const EXPIRED = SEED === 'expired'
 export const PLUGIN_VIEWS = SEED === 'views'
 /** 자동 업데이트를 끄고 Daily Article 을 옛 버전으로 깔아 둔다. 첫 업데이트는 실패하고, 다시 하면 권한을 묻는다 */
 export const PLUGIN_UPDATE = SEED === 'plugin-update'
+/** 비공개 플러그인 저장소 하나를 등록해 둔다 */
+export const PLUGIN_SOURCES = SEED === 'plugin-sources'
 export const ALL_AGENTS = SEED === 'agents'
 export const KAKAOTALK = SEED === 'kakaotalk'
 export const TEAMS = SEED === 'teams'

@@ -18,6 +18,7 @@ import { GeneralPage } from './GeneralPage'
 import type { MenuId } from './menus'
 import { ModelsPage } from './ModelsPage'
 import { NotificationsPage } from './NotificationsPage'
+import { PluginsPage } from './PluginsPage'
 import { RemotePage } from './RemotePage'
 import { StarterPage } from './StarterPage'
 import { StatusPage } from './StatusPage'
@@ -43,6 +44,7 @@ const PAGES: Record<Exclude<MenuId, 'skills' | 'lab'>, Page> = {
   work: WorkPage,
   status: StatusPage,
   connections: ConnectionsPage,
+  plugins: PluginsPage,
   data: DataPage,
   tools: ToolsPage,
   diagnostics: DiagnosticsPage,

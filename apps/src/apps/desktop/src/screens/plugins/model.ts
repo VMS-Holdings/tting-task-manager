@@ -1,5 +1,5 @@
 // 플러그인 화면의 순수 계산 (화면 · 시험이 같이 쓴다)
-import type { PluginCatalog, PluginCatalogItem, PluginFrameInfo, PluginItem, PluginView, PluginViews } from '../../api-types'
+import type { PluginCatalog, PluginCatalogItem, PluginFrameInfo, PluginFrom, PluginItem, PluginView, PluginViews } from '../../api-types'
 
 const SCHEME = 'tting-task-manager-plugin'
 /** 개발 전용 VITE_TTING_TASK_MANAGER_LIVE=1 브라우저: Vite 가 plugins.ui_root 로 찾아 낸다 (vite.config.ts) */
@@ -15,7 +15,11 @@ export function frameSrc(f: Pick<PluginFrameInfo, 'id' | 'entry' | 'version' | '
 
 /** 카탈로그와 설치본을 한 줄로 합친 칸 */
 export interface Entry {
+  /** 칸마다 하나. 주소의 key 로도 쓴다. 설치한 것은 늘 id 와 같다 */
+  key: string
   id: string
+  /** 공식 저장소 밖에서 온 곳 */
+  from: PluginFrom | null
   name: string
   description: string
   category: string
@@ -23,15 +27,29 @@ export interface Entry {
   installed?: PluginItem
 }
 
+/** 온 곳의 이름: 저장소 `owner/name` 이나 파일 이름. 공식 저장소면 null */
+export const placeOf = (from: PluginFrom | null | undefined): string | null => from?.repo ?? from?.file ?? null
+
+const samePlace = (a: PluginFrom | null | undefined, b: PluginFrom | null | undefined): boolean =>
+  a?.file || b?.file ? false : (a?.repo ?? '').toLowerCase() === (b?.repo ?? '').toLowerCase()
+
+/** 같은 id 라도 온 곳이 다르면 다른 칸이다. 설치한 것은 그것이 온 곳의 칸에만 붙는다 */
 export function mergeEntries(list: PluginItem[], catalog: PluginCatalog | undefined): Entry[] {
+  const mine = new Map(list.map((p) => [p.id, p]))
   const out = new Map<string, Entry>()
   for (const c of catalog?.items ?? []) {
-    out.set(c.id, { id: c.id, name: c.name, description: c.description, category: c.category, catalog: c })
+    const from = c.from ?? null
+    const p = mine.get(c.id)
+    const here = !!p && samePlace(p.from, from)
+    const key = here || (!from && !p) ? c.id : `${c.id}@${from?.repo ?? catalog?.registry.repo ?? ''}`
+    out.set(key, { key, id: c.id, from, name: c.name, description: c.description, category: c.category, catalog: c })
   }
   for (const p of list) {
     const prev = out.get(p.id)
     out.set(p.id, {
+      key: p.id,
       id: p.id,
+      from: p.from ?? null,
       name: p.name || prev?.name || p.id,
       description: p.description ?? prev?.description ?? '',
       category: p.category ?? prev?.category ?? 'other',
@@ -45,11 +63,11 @@ export function mergeEntries(list: PluginItem[], catalog: PluginCatalog | undefi
 /** 설치 단추의 상태. 그 플러그인의 설치 요청에 답이 오기까지는 진행 중(installing), 이 컴퓨터에 깔 수 없으면 unavailable */
 export function installState(entry: Entry, busy: string | null): 'ready' | 'installing' | 'unavailable' {
   if (!entry.catalog?.available) return 'unavailable'
-  return busy === entry.id ? 'installing' : 'ready'
+  return busy === entry.key ? 'installing' : 'ready'
 }
 
 /** 플러그인 화면의 검색 칸과 ⌘K 가 같은 글로 찾는다 */
-export const matchEntry = (e: Entry, q: string): boolean => `${e.name} ${e.description} ${e.id}`.toLowerCase().includes(q.trim().toLowerCase())
+export const matchEntry = (e: Entry, q: string): boolean => `${e.name} ${e.description} ${e.id} ${placeOf(e.from) ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())
 
 /** 보기 자리에 보일 탭: 더한 보기는 붙이고, 교체 보기는 사용자가 고른 자리에서만 원래 보기 대신 보인다 */
 export function slotTabs(v: PluginViews | undefined): { tab: PluginView; base: PluginView; candidates: PluginView[] }[] {

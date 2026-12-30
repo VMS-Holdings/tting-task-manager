@@ -1,4 +1,4 @@
-// 플러그인 화면의 설정: 받는 곳(채널 · 자동 업데이트 · 저장소)과, 설치한 플러그인별 설정 · 비밀 · MCP 등록 명령 · 권한.
+// 플러그인 화면의 설정: 채널 · 자동 업데이트와, 설치한 플러그인별 설정 · 비밀 · MCP 등록 명령 · 권한.
 import { Button, IconButton, Input, Popover, PopoverContent, PopoverTrigger, Select, Switch } from '@tting-task-manager/ui'
 import { SlidersHorizontal } from 'lucide-react'
 import * as React from 'react'
@@ -9,11 +9,34 @@ import { act, useLatest } from '../../shell/data'
 import { SettingsRow, SettingsSection } from '../settings/parts'
 import { useSetter, useSettings } from '../settings/useSettings'
 
-/** 플러그인을 받는 곳: 릴리스 채널 · 자동 업데이트 · 저장소 (플러그인 화면 머리의 단추) */
-export function SourceSettings() {
+/** 릴리스 채널 · 자동 업데이트. 플러그인 화면 머리의 단추와 설정 → 플러그인이 같이 쓴다 */
+export function ReceiveRows() {
   const t = useT()
   const { data, set } = useSetter()
   if (!data) return null
+  return (
+    <>
+      <SettingsRow label={t('plugins.settings_channel')} hint={t('plugins.settings_channel_hint')}>
+        <Select
+          size="sm"
+          aria-label={t('plugins.settings_channel')}
+          value={data.plugins?.channel ?? 'stable'}
+          onValueChange={(v) => void set('plugins.channel', v)}
+          options={[
+            { value: 'stable', label: t('plugins.channel_stable') },
+            { value: 'beta', label: t('plugins.channel_beta') },
+          ]}
+        />
+      </SettingsRow>
+      <SettingsRow htmlFor="plugins-auto-update" label={t('plugins.settings_auto_update')} hint={t('plugins.settings_auto_update_hint')}>
+        <Switch id="plugins-auto-update" checked={data.plugins?.auto_update ?? true} onCheckedChange={(v) => void set('plugins.auto_update', v)} />
+      </SettingsRow>
+    </>
+  )
+}
+
+export function SourceSettings() {
+  const t = useT()
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -21,23 +44,8 @@ export function SourceSettings() {
           <SlidersHorizontal />
         </IconButton>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-popover p-0">
-        <SettingsRow label={t('plugins.settings_channel')} hint={t('plugins.settings_channel_hint')}>
-          <Select
-            size="sm"
-            aria-label={t('plugins.settings_channel')}
-            value={data.plugins?.channel ?? 'stable'}
-            onValueChange={(v) => void set('plugins.channel', v)}
-            options={[
-              { value: 'stable', label: t('plugins.channel_stable') },
-              { value: 'beta', label: t('plugins.channel_beta') },
-            ]}
-          />
-        </SettingsRow>
-        <SettingsRow htmlFor="plugins-auto-update" label={t('plugins.settings_auto_update')} hint={t('plugins.settings_auto_update_hint')} className="border-t border-line">
-          <Switch id="plugins-auto-update" checked={data.plugins?.auto_update ?? true} onCheckedChange={(v) => void set('plugins.auto_update', v)} />
-        </SettingsRow>
-        <SettingsRow label={t('plugins.settings_repo')} hint={data.plugins?.repo} className="border-t border-line" />
+      <PopoverContent align="end" className="w-popover divide-y divide-line p-0">
+        <ReceiveRows />
       </PopoverContent>
     </Popover>
   )

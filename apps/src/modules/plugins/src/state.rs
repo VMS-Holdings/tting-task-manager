@@ -9,9 +9,13 @@ use tting_task_manager_base::{AppError, AppResult};
 use tting_task_manager_config::Paths;
 
 use crate::manifest::{self, Manifest};
+use crate::outside::Outside;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct PluginState {
+    /// 공식 저장소 밖에서 왔으면 그곳. 새 버전은 온 곳에서만 찾는다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<Outside>,
     pub version: Option<String>,
     pub enabled: bool,
     pub error: Option<String>,

@@ -337,7 +337,10 @@ interface Methods {
   'plugins.catalog': [{ refresh?: boolean }, T.PluginCatalog]
   'plugins.about': [{ id: string }, T.PluginAbout | null]
   'plugins.about_image': [{ id: string; name: string }, { url: string }]
-  'plugins.install': [{ id: string; version?: string; consent?: string }, T.PluginInstallResult]
+  'plugins.install': [{ id: string; repo?: string; version?: string; consent?: string }, T.PluginInstallResult]
+  'plugins.install_file': [{ path: string; id?: string; consent?: string }, T.PluginInstallResult]
+  'plugins.add_source': [{ address: string }, { repo: string }]
+  'plugins.remove_source': [{ repo: string }, Ok]
   'plugins.update': [{ id: string; consent?: string }, T.PluginInstallResult]
   'plugins.toggle': [{ id: string; enabled: boolean }, Ok]
   'plugins.changes': [{ id: string }, { items: T.PluginChange[] }]
@@ -651,6 +654,11 @@ export async function updateRestart(): Promise<boolean> {
 /** OS 창으로 폴더를 고른다. 닫았거나 Tauri 밖이면 null (경로를 직접 적는다) */
 export async function pickFolder(): Promise<string | null> {
   return (await shell<string | null>('pick_folder')) ?? null
+}
+
+/** OS 창으로 zip · tar.gz 파일을 고른다. 닫았거나 Tauri 밖이면 null (경로를 직접 적는다) */
+export async function pickArchive(): Promise<string | null> {
+  return (await shell<string | null>('pick_archive')) ?? null
 }
 
 /** OS 창으로 프로그램을 고른다. 닫았거나 Tauri 밖이면 null (경로를 직접 적는다) */

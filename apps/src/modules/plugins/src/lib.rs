@@ -1,4 +1,4 @@
-//! 플러그인: 서명된 GitHub 레지스트리에서 설치 · 별도 프로세스 stdio JSON-RPC 로 실행 ·
+//! 플러그인: 서명된 공식 레지스트리 · 등록한 GitHub 저장소 · 고른 파일에서 설치 · 별도 프로세스 stdio JSON-RPC 로 실행 ·
 //! 페이지 서빙 · CLI 심(`tting-task-manager plugin-mcp <id>`).
 
 pub mod access;
@@ -6,18 +6,22 @@ mod activity;
 mod bundle;
 mod confine;
 mod db;
+mod github;
 mod host;
 pub mod keys;
 mod locale;
 mod manifest;
+pub mod outside;
 mod range;
 pub mod registry;
 mod router;
 mod service;
+mod shelf;
 pub mod shim;
 mod skills;
 pub mod state;
 mod storage;
+mod tree;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -27,7 +31,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tting_task_manager_runtime::{Ctx, PluginTools};
 use tting_task_manager_secrets::SecretString;
-use tting_task_manager_server_kit::{NoArgs, Rpc};
+use tting_task_manager_server_kit::{NoArgs, Rpc, require_screen};
 
 pub use service::PluginService;
 
@@ -138,8 +142,24 @@ struct CatalogArgs {
 #[derive(Deserialize)]
 struct InstallArgs {
     id: String,
+    /// 등록한 저장소. 없으면 공식 저장소
+    repo: Option<String>,
     version: Option<String>,
     consent: Option<String>,
+}
+#[derive(Deserialize)]
+struct FileArgs {
+    path: String,
+    id: Option<String>,
+    consent: Option<String>,
+}
+#[derive(Deserialize)]
+struct AddressArgs {
+    address: String,
+}
+#[derive(Deserialize)]
+struct RepoArgs {
+    repo: String,
 }
 #[derive(Deserialize)]
 struct UpdateArgs {
@@ -232,8 +252,31 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
         c.about_image(&a.id, &a.name).await
     });
     r.handle(&s, "plugins.install", |c, a: InstallArgs| async move {
-        c.install(&a.id, a.version.as_deref(), a.consent.as_deref())
+        let from = a.repo.map(outside::Outside::Repo);
+        if from.is_some() {
+            require_screen()?;
+        }
+        c.install(
+            from.as_ref(),
+            &a.id,
+            a.version.as_deref(),
+            a.consent.as_deref(),
+        )
+        .await
+    });
+    // 믿을 곳을 정하는 일은 사람이 화면에서만 한다.
+    r.handle(&s, "plugins.install_file", |c, a: FileArgs| async move {
+        require_screen()?;
+        c.install_file(&a.path, a.id.as_deref(), a.consent.as_deref())
             .await
+    });
+    r.handle(&s, "plugins.add_source", |c, a: AddressArgs| async move {
+        require_screen()?;
+        c.add_source(&a.address).await
+    });
+    r.handle(&s, "plugins.remove_source", |c, a: RepoArgs| async move {
+        require_screen()?;
+        c.remove_source(&a.repo).await
     });
     r.handle(&s, "plugins.update", |c, a: UpdateArgs| async move {
         c.update(&a.id, a.consent.as_deref()).await

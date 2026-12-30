@@ -103,9 +103,9 @@ async fn installs_and_runs_every_registry_plugin() {
         );
     }
     for id in &ids {
-        let ask = svc.install(id, None, None).await.unwrap();
+        let ask = svc.install(None, id, None, None).await.unwrap();
         let done = svc
-            .install(id, None, ask["consent"].as_str())
+            .install(None, id, None, ask["consent"].as_str())
             .await
             .unwrap();
         assert_eq!(done["status"], "installed", "{id}: {done}");
@@ -223,4 +223,76 @@ async fn installs_and_runs_every_registry_plugin() {
         assert!(paths.plugin_db_file(id).is_file(), "{id} storage file");
     }
     svc.shutdown_all().await;
+}
+
+/// 플러그인 저장소를 공식이 아닌 등록한 저장소로 두고 실제 GitHub 에서 읽는다. `GITHUB_TOKEN` 이 있으면 그 계정으로 읽고,
+/// `PRIVATE_REPO` 도 있으면 그 비공개 저장소를 여는 것까지 본다.
+#[tokio::test]
+#[ignore = "network"]
+async fn installs_from_a_registered_repository() {
+    const REPO: &str = "VMS-Holdings/tting-task-manager-plugin";
+    let home = tempfile::tempdir().unwrap();
+    let paths = Paths::at(home.path(), tting_task_manager_testkit::repo_root());
+    paths.ensure().unwrap();
+    let mut text = "plugins:\n  repo: VMS-Holdings/tting-task-manager\n".to_string();
+    let token = std::env::var("GITHUB_TOKEN").ok();
+    if token.is_some() {
+        text.push_str("accounts:\n  gh_me:\n    source: github\n");
+    }
+    std::fs::write(paths.config_file(), text).unwrap();
+    let ctx = tting_task_manager_runtime::Ctx::for_test(
+        paths.clone(),
+        Config::default(),
+        Default::default(),
+    );
+    ctx.reload_config().unwrap();
+    if let Some(t) = token {
+        let key = tting_task_manager_secrets::SecretKey::parse("accounts/gh_me/token").unwrap();
+        ctx.secrets
+            .set(&key, tting_task_manager_secrets::SecretString::new(t))
+            .await
+            .unwrap();
+    }
+    let svc: Arc<PluginService> = PluginService::new(ctx.clone(), Remote::github(), vec![]);
+
+    if let Ok(repo) = std::env::var("PRIVATE_REPO") {
+        let e = svc.add_source(&repo).await.unwrap_err();
+        eprintln!("{repo} → {:?}", e.key());
+        assert_eq!(e.key(), Some("server.error.plugin_none_found"));
+    }
+    svc.add_source(&format!(
+        "https://github.com/{REPO}/tree/docs/hello-engine-only"
+    ))
+    .await
+    .unwrap();
+    let sources = ctx.config().plugins.sources.clone();
+    assert_eq!(sources[0].branch.as_deref(), Some("docs/hello-engine-only"));
+    svc.remove_source(REPO).await.unwrap();
+
+    let start = Instant::now();
+    svc.add_source(&format!("https://github.com/{REPO}"))
+        .await
+        .unwrap();
+    let catalog = svc.catalog(false).await.unwrap();
+    let items = catalog["items"].as_array().unwrap();
+    eprintln!(
+        "{} plugins in {:?} · {}",
+        items.len(),
+        start.elapsed(),
+        catalog["sources"]
+    );
+    let hello = items.iter().find(|i| i["id"] == "hello").unwrap();
+    assert_eq!(hello["available"], true, "{hello}");
+    assert_eq!(hello["from"], json!({"repo": REPO}));
+    let from = tting_task_manager_plugins::outside::Outside::Repo(REPO.into());
+    let ask = svc.install(Some(&from), "hello", None, None).await.unwrap();
+    let done = svc
+        .install(Some(&from), "hello", None, ask["consent"].as_str())
+        .await
+        .unwrap();
+    assert_eq!(done["status"], "installed", "{done}");
+    let state = svc.call("hello", "state", json!({})).await.unwrap();
+    assert!(state.is_object(), "{state}");
+    let changes = svc.changes("hello").await.unwrap();
+    eprintln!("hello.changes → {changes}");
 }

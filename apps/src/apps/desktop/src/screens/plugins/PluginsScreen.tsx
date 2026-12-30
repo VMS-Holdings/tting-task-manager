@@ -5,6 +5,8 @@ import {
   Button,
   type ButtonProps,
   CopyBlock,
+  Dialog,
+  DialogContent,
   EmptyState,
   ErrorLine,
   IconButton,
@@ -18,7 +20,7 @@ import {
   TabsTrigger,
   cn,
 } from '@tting-task-manager/ui'
-import { BookOpen, ChartCandlestick, Hand, Headset, type LucideIcon, Newspaper, Puzzle, RefreshCw, Search, Store } from 'lucide-react'
+import { BookOpen, ChartCandlestick, Hand, Headset, type LucideIcon, Newspaper, Plus, Puzzle, RefreshCw, Search, Store } from 'lucide-react'
 import { CoverCard, StorePicture } from '../../parts/store'
 import * as React from 'react'
 import { Screen } from '../../parts/screen'
@@ -28,31 +30,25 @@ import { copyText } from '../../shell/clipboard'
 import { act, useLatest } from '../../shell/data'
 import { go, type ScreenProps } from '../../shell/nav'
 import { Installing, usePluginActions } from './actions'
-import { type Entry, installState, matchEntry, mergeEntries } from './model'
+import { type Entry, installState, matchEntry, placeOf } from './model'
 import { PluginDetail } from './PluginDetail'
 import { SourceSettings } from './PluginSettings'
+import { PluginSources } from './PluginSources'
 import { PluginSections } from './sections'
+import { usePluginData } from './usePluginData'
 
 const CLIENTS: McpClient[] = ['claude', 'codex', 'gemini', 'generic']
 
-function usePluginData(active: boolean) {
-  const list = useLatest('plugins.list', {}, { active, scopes: ['plugins', 'settings'] })
-  const catalog = useLatest('plugins.catalog', {}, { active, scopes: ['plugins'] })
-  const reload = () => {
-    list.reload()
-    catalog.reload()
-  }
-  return { list, catalog, reload }
-}
-
 export default function PluginsScreen({ route, active }: ScreenProps) {
   const t = useT()
-  const { list, catalog, reload } = usePluginData(active)
+  const { list, catalog, reload, entries } = usePluginData(active)
   const actions = usePluginActions(reload)
   const [tab, setTab] = React.useState<'plugins' | 'skills'>('plugins')
   const [q, setQ] = React.useState('')
   const [refreshing, setRefreshing] = React.useState(false)
-  const entries = mergeEntries(list.data?.items ?? [], catalog.data)
+  const [adding, setAdding] = React.useState(false)
+  // 추가 창에서 설치하거나 연결 화면으로 가면 창을 닫는다
+  React.useEffect(() => setAdding(false), [route.key, active])
 
   const refresh = async () => {
     setRefreshing(true)
@@ -62,7 +58,7 @@ export default function PluginsScreen({ route, active }: ScreenProps) {
     setRefreshing(false)
   }
 
-  const selected = route.key ? entries.find((e) => e.id === route.key) : undefined
+  const selected = route.key ? entries.find((e) => e.key === route.key) : undefined
   const detail = !!(route.key && selected)
   const needle = q.trim().toLowerCase()
   const shown = entries.filter((e) => matchEntry(e, q))
@@ -78,6 +74,10 @@ export default function PluginsScreen({ route, active }: ScreenProps) {
               <RefreshCw className={cn(refreshing && 'animate-spin')} />
             </IconButton>
             <SourceSettings />
+            <Button size="sm" onClick={() => setAdding(true)} data-testid="plugin-add">
+              <Plus />
+              {t('plugins.add')}
+            </Button>
             <PluginSections at="plugins" />
           </>
         )
@@ -94,7 +94,7 @@ export default function PluginsScreen({ route, active }: ScreenProps) {
       }
     >
       {selected && detail ? (
-        <PluginDetail key={selected.id} entry={selected} tab={route.tab} actions={actions} repo={catalog.data?.registry.repo} onSaved={list.reload} />
+        <PluginDetail key={selected.key} entry={selected} tab={route.tab} actions={actions} repo={catalog.data?.registry.repo} onSaved={list.reload} />
       ) : (
         <ScrollArea className="flex-1">
           <div className="mx-auto flex w-full max-w-page-wide flex-col gap-5 px-screen-x py-6">
@@ -121,6 +121,13 @@ export default function PluginsScreen({ route, active }: ScreenProps) {
         </ScrollArea>
       )}
       {actions.dialog}
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <DialogContent title={t('plugins.add')} closeLabel={t('plugins.close')} width="lg" data-testid="plugin-add-dialog">
+          <div className="flex flex-col gap-6">
+            <PluginSources />
+          </div>
+        </DialogContent>
+      </Dialog>
     </Screen>
   )
 }
@@ -131,7 +138,7 @@ function PluginGrid({ entries, actions }: { entries: Entry[]; actions: ReturnTyp
   return (
     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
       {entries.map((e) => (
-        <PluginCard key={e.id} entry={e} actions={actions} />
+        <PluginCard key={e.key} entry={e} actions={actions} />
       ))}
     </div>
   )
@@ -162,7 +169,7 @@ export function InstallButton({ entry, actions, label, size, variant }: { entry:
   const t = useT()
   const state = installState(entry, actions.busy)
   return (
-    <Button size={size} variant={variant} disabled={state !== 'ready'} aria-busy={state === 'installing' || undefined} onClick={() => void actions.install(entry.id)} data-testid="plugin-install">
+    <Button size={size} variant={variant} disabled={state !== 'ready'} aria-busy={state === 'installing' || undefined} onClick={() => void actions.install(entry)} data-testid="plugin-install">
       {state === 'installing' ? <Installing /> : state === 'ready' ? label : unavailableText(entry, t)}
     </Button>
   )
@@ -180,9 +187,9 @@ function PluginCard({ entry, actions }: { entry: Entry; actions: ReturnType<type
   return (
     <CoverCard
       ratio="aspect-[16/10]"
-      data-plugin={entry.id}
+      data-plugin={entry.key}
       cover={about.data ? <StorePicture of={{ plugin: entry.id, name: 'cover' }} fallback={plain} /> : about.loading ? null : plain}
-      onOpen={() => go({ screen: 'plugins', key: entry.id })}
+      onOpen={() => go({ screen: 'plugins', key: entry.key })}
     >
       <div className="flex flex-1 items-start gap-3 p-4">
         <PluginIcon name={about.data?.icon} />
@@ -193,10 +200,11 @@ function PluginCard({ entry, actions }: { entry: Entry; actions: ReturnType<type
             {p?.delisted ? <Badge tone="warn">{t('plugins.delisted')}</Badge> : null}
           </div>
           <p className="mt-0.5 line-clamp-2 text-sub text-ink2">{entry.description}</p>
+          {entry.from ? <p className="mt-1 truncate text-meta text-ink2">{placeOf(entry.from)}</p> : null}
         </div>
         <div className="flex h-10 shrink-0 items-center" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           {p ? (
-            <Switch checked={!!p.enabled} disabled={actions.busy === entry.id || p.dev} onCheckedChange={(on) => void actions.toggle(entry.id, on)} aria-label={t('plugins.enabled')} />
+            <Switch checked={!!p.enabled} disabled={actions.busy === entry.key || p.dev} onCheckedChange={(on) => void actions.toggle(entry.id, on)} aria-label={t('plugins.enabled')} />
           ) : (
             <InstallButton entry={entry} actions={actions} label={t('plugins.install')} />
           )}
@@ -251,8 +259,9 @@ function SkillList({ items }: { items: PluginItem[] }) {
   )
 }
 
-/** 못 까는 까닭: 앱이 낮으면 필요한 버전, 아니면 이 컴퓨터용 판 없음 */
+/** 못 까는 까닭: 앱이 낮으면 필요한 버전, 올린 묶음이 없으면 그 사실, 아니면 이 컴퓨터용 판 없음 */
 function unavailableText(entry: Entry, t: ReturnType<typeof useT>): string {
   const c = entry.catalog
+  if (c?.unavailable === 'no_build') return t('plugins.no_build')
   return c?.unavailable === 'app_version' && c.min_app_version ? t('plugins.needs_app', { version: c.min_app_version }) : t('plugins.unavailable')
 }
