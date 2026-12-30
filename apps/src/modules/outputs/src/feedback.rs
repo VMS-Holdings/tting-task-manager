@@ -43,6 +43,8 @@ const TITLE_CHARS: usize = 150;
 const BODY_CHARS: usize = 8_000;
 const RELATED_MAX: usize = 10;
 const EXCERPT_CHARS: usize = 240;
+/// 릴리스 목록이나 이슈의 타임라인을 읽지 못한 결과에 붙인다
+const UNREAD: &str = ". GitHub did not answer everything, so these may be further along than shown: `open` may already have a pull request, and `merged` may already be released. Say so when you tell me the status";
 const TIMEOUT: StdDuration = StdDuration::from_secs(20);
 
 static CLIENT: LazyLock<reqwest::Client> =
@@ -292,11 +294,18 @@ async fn lookup(ctx: &Ctx, query: &str) -> AppResult<ToolOutput> {
     let releases_path = format!("repos/{REPO}/releases");
     let all_q = [("q", q_all.as_str()), ("per_page", per_page.as_str())];
     let any_q = [("q", q_any.as_str()), ("per_page", per_page.as_str())];
-    let (all, any, rels) = tokio::try_join!(
-        github_get("search/issues", &all_q, tok),
-        github_get("search/issues", &any_q, tok),
+    // 로그인 없이 읽는 한도는 검색과 나머지가 따로라, 나머지를 다 써도 찾은 것은 알려 준다
+    let (found, rels) = tokio::join!(
+        async {
+            tokio::try_join!(
+                github_get("search/issues", &all_q, tok),
+                github_get("search/issues", &any_q, tok),
+            )
+        },
         github_get(&releases_path, &[("per_page", "100")], tok),
-    )?;
+    );
+    let (all, any) = found?;
+    let mut unread = rels.is_err();
     let items = merged_items(&all, &any);
     let mut linked: Vec<Vec<Pr>> = vec![Vec::new(); items.len()];
     for (i, n) in items
@@ -309,10 +318,13 @@ async fn lookup(ctx: &Ctx, query: &str) -> AppResult<ToolOutput> {
         let path = format!("repos/{REPO}/issues/{num}/timeline");
         match github_get(&path, &[("per_page", "100")], tok).await {
             Ok(t) => linked[i] = closing_prs(num, &t),
-            Err(e) => tracing::debug!(issue = num, error = %e, "timeline not read"),
+            Err(e) => {
+                unread = true;
+                tracing::debug!(issue = num, error = %e, "timeline not read");
+            }
         }
     }
-    let releases = releases(&rels);
+    let releases = releases(&rels.unwrap_or_default());
     let installed = installed();
     let hits: Vec<Hit> = items
         .iter()
@@ -330,7 +342,8 @@ async fn lookup(ctx: &Ctx, query: &str) -> AppResult<ToolOutput> {
     let summary = if hits.is_empty() {
         format!("nothing in {REPO} matches \"{words}\"")
     } else {
-        format!("{} matches in {REPO}: {}", hits.len(), listed.join(", "))
+        let list = format!("{} matches in {REPO}: {}", hits.len(), listed.join(", "));
+        format!("{list}{}", if unread { UNREAD } else { "" })
     };
     Ok(ToolOutput::new(
         summary,
