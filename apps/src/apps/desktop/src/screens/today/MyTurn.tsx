@@ -1,11 +1,11 @@
-import { Button, Card, Dot, EmptyState, ListRow, Section, SkeletonList } from '@tting-task-manager/ui'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { Button, Card, EmptyState, ListRow, Section, SkeletonList } from '@tting-task-manager/ui'
+import { ChevronDown, ChevronUp, CornerDownRight, Lightbulb } from 'lucide-react'
 import * as React from 'react'
 import type { TurnItem } from '../../api-types'
 import { useT } from '../../i18n'
 import { LiveBadge } from '../../parts/task'
-import { isLive, TurnActions, turnDetail, turnTitle, useOpenTurn } from '../../parts/turn'
-import { page, TURN_SHOWN } from './today'
+import { isLive, TurnActions, turnDetail, TurnIcon, turnTitle, useOpenTurn } from '../../parts/turn'
+import { byTask, page, TURN_SHOWN } from './today'
 
 export interface KnowledgeCount {
   total: number
@@ -16,22 +16,22 @@ export function MyTurnSection({ items, knowledge, onDone }: { items: TurnItem[] 
   const t = useT()
   const [all, setAll] = React.useState(false)
   const { open, dialog } = useOpenTurn(onDone)
-  const { head, rest } = page(items ?? [], all ? Number.MAX_SAFE_INTEGER : TURN_SHOWN)
+  const { head, rest } = page(byTask(items ?? []), all ? Number.MAX_SAFE_INTEGER : TURN_SHOWN)
   const count = (items?.length ?? 0) + (knowledge ? 1 : 0)
   return (
     <Section title={t('today.turn')} count={items ? count : undefined}>
       <Card className="p-1" data-tour="today-turn" data-testid="my-turn">
         {!items ? <SkeletonList rows={3} className="p-2" /> : null}
         {items && count === 0 ? <EmptyState compact title={t('today.turn_empty')} /> : null}
-        {head.map((i) => (
+        {head.map(({ item: i, more }, at) => (
           <ListRow
             key={i.subject}
             data-turn={i.kind}
-            leading={<Dot tone="accent" />}
-            title={turnTitle(i)}
-            subtitle={turnDetail(i)}
+            leading={more ? <CornerDownRight aria-hidden className="size-4 text-ink2" /> : <TurnIcon kind={i.kind} />}
+            title={more ? <span className="text-ink2">{`${t('today.turn_same')} · ${turnDetail(i)}`}</span> : turnTitle(i)}
+            subtitle={more ? undefined : turnDetail(i)}
             meta={isLive(i.kind) ? <LiveBadge kind={i.kind} /> : undefined}
-            actions={<TurnActions item={i} onOpen={() => open(i)} onDone={onDone} />}
+            actions={<TurnActions item={i} first={at === 0} onOpen={() => open(i)} onDone={onDone} />}
             onClick={() => open(i)}
           />
         ))}
@@ -44,7 +44,7 @@ export function MyTurnSection({ items, knowledge, onDone }: { items: TurnItem[] 
         {knowledge ? (
           <ListRow
             data-turn="knowledge"
-            leading={<Dot tone="accent" />}
+            leading={<Lightbulb aria-hidden className="size-4 text-ink2" />}
             title={t('today.turn_check', { n: knowledge.total })}
             subtitle={t('today.conflict')}
             actions={

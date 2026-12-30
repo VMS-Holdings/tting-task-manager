@@ -23,8 +23,10 @@ const has = async (l: Locator, titles: string[], yes = true) => {
   for (const x of titles) await expect(l.getByText(x)).toHaveCount(yes ? 1 : 0)
 }
 const count = async (page: Page, name: RegExp) => {
-  await page.locator('[data-tasks-bar]').getByRole('button', { name: 'Status' }).click()
+  await page.locator('[data-tasks-bar]').getByTestId('task-filters').click()
+  await page.getByRole('menuitem', { name: 'Status' }).click()
   const text = await page.getByRole('menuitemradio', { name }).innerText()
+  await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   return Number(text.match(/\d+/)![0])
 }

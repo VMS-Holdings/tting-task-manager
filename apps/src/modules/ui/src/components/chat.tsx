@@ -1,5 +1,5 @@
 // 대화 부품: 말 한 덩이 · 도구 단계(서브에이전트 트리) · 승인 카드 · 입력칸.
-import { ArrowUp, ChevronRight, File as FileIcon, FileArchive, FileAudio, FileSpreadsheet, FileText, FileVideo, Image as ImageIcon, Square, X } from 'lucide-react'
+import { ArrowUp, ChevronRight, File as FileIcon, FileArchive, FileAudio, FileSpreadsheet, FileText, FileVideo, Image as ImageIcon, Plus, Square, X } from 'lucide-react'
 import * as React from 'react'
 import { cn } from '../lib/cn'
 import { Dot, type Tone } from './basics'
@@ -269,6 +269,33 @@ function pasted(d: DataTransfer): File[] {
   return files.length && (!text || files.every((f) => text.includes(f.name))) ? files : []
 }
 
+const FLOATING = '[data-radix-popper-content-wrapper],[data-radix-focus-guard],[role=dialog]'
+
+/** 입력을 쓰는 중인가. 초점이 들어오면 켜지고, 입력과 입력이 띄운 메뉴 · 창의 바깥으로 가면 꺼진다 */
+function useUsed(box: React.RefObject<HTMLElement | null>, on: boolean) {
+  const [used, setUsed] = React.useState(false)
+  React.useEffect(() => {
+    if (!on) return
+    const at = (e: Event) => {
+      const el = e.target
+      if (!(el instanceof Element)) return
+      if (box.current?.contains(el)) e.type === 'focusin' && setUsed(true)
+      else if (!el.closest(FLOATING)) setUsed(false)
+    }
+    // 보기 칸(iframe)을 누르면 이 문서에는 누름도 초점도 오지 않는다
+    const away = () => document.activeElement instanceof HTMLIFrameElement && setUsed(false)
+    document.addEventListener('focusin', at)
+    document.addEventListener('pointerdown', at)
+    window.addEventListener('blur', away)
+    return () => {
+      document.removeEventListener('focusin', at)
+      document.removeEventListener('pointerdown', at)
+      window.removeEventListener('blur', away)
+    }
+  }, [on])
+  return [used, setUsed] as const
+}
+
 /**
  * 떠 있는 입력. 새 할 일과 방의 대화가 같은 이 부품을 쓴다 (`FloatDock` 안에 놓거나, `inline` 이면 칸 아래에 붙인다).
  * 글 칸은 내용만큼 위로 늘고 `float-text` 에서 스크롤한다. 아래 줄: 보낼 곳 · 도구(모델 · 담당자 …) · 단축키 안내 · 보내기.
@@ -293,6 +320,8 @@ export function FloatComposer({
   labels,
   disabled,
   inline,
+  rest,
+  held,
   className,
   ref,
   ...p
@@ -326,15 +355,27 @@ export function FloatComposer({
   disabled?: boolean
   /** 칸 아래에 붙여 놓는다 (떠 있지 않다) */
   inline?: boolean
+  /** 주면 비어 있고 초점이 없는 동안 한 줄로 접는다. 그 줄 끝에 보일 것 (부르는 단축키) */
+  rest?: React.ReactNode
+  /** 글이 없어도 고른 것이 있다: 접지 않는다 */
+  held?: boolean
   ref?: React.Ref<RichInputHandle>
 }) {
   const [over, setOver] = React.useState(false)
   const ready = !disabled && (filled || !!value.trim())
+  const box = React.useRef<HTMLDivElement>(null)
+  const input = React.useRef<RichInputHandle>(null)
+  React.useImperativeHandle(ref, () => input.current!)
+  const [used, setUsed] = useUsed(box, rest !== undefined)
+  const fold = rest !== undefined && !used && !over && !held && !filled && !value.trim()
   return (
     <div
+      ref={box}
       data-float-composer
+      data-fold={fold || undefined}
       data-drop={over || undefined}
-      className={cn('@container/float relative rounded-xl border border-input bg-panel focus-within:border-ring', !inline && 'shadow-pop', className)}
+      className={cn('@container/float relative rounded-xl border border-input bg-panel focus-within:border-ring', fold && 'flex h-11 cursor-text items-center gap-2 px-3.5', !inline && 'shadow-pop', className)}
+      onClick={() => fold && input.current?.focus()}
       onDragEnter={(e) => onFiles && hasFiles(e.dataTransfer) && (e.preventDefault(), setOver(true))}
       onDragOver={(e) => {
         if (!onFiles || !hasFiles(e.dataTransfer)) return
@@ -352,25 +393,29 @@ export function FloatComposer({
       {...p}
     >
       {over ? <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl border-2 border-accent bg-panel text-sub font-medium text-ink">{labels.drop}</div> : null}
-      {top ? <div className="flex min-h-0 flex-col gap-2 px-2 pt-2">{top}</div> : null}
+      {top && !fold ? <div className="flex min-h-0 flex-col gap-2 px-2 pt-2">{top}</div> : null}
       {files ? <div data-float-files className="flex max-h-float-files flex-wrap gap-2 overflow-y-auto px-2.5 pt-2.5">{files}</div> : null}
-      <RichInput
-        ref={ref}
-        value={value}
-        disabled={disabled}
-        placeholder={placeholder}
-        onChange={onChange}
-        onEscape={onEscape}
-        onEnter={(mod) => ready && onSubmit(mod)}
-        onPaste={(data) => {
-          const got = onFiles ? pasted(data) : []
-          if (!got.length) return false
-          onFiles?.({ files: got, folders: [] }, 'paste')
-          return true
-        }}
-        className="max-h-float-text min-h-float-line w-full shrink-0 overflow-y-auto px-3.5 pt-3 pb-1 text-sub text-ink"
-      />
-      <div data-float-row className="flex h-11 shrink-0 items-center gap-1.5 px-2 pb-1">
+      {fold ? <Plus aria-hidden className="size-4 shrink-0 text-ink2" /> : null}
+      <div className={fold ? 'min-w-0 flex-1' : undefined}>
+        <RichInput
+          ref={input}
+          value={value}
+          disabled={disabled}
+          placeholder={placeholder}
+          onChange={onChange}
+          onEscape={() => (setUsed(false), onEscape?.())}
+          onEnter={(mod) => ready && onSubmit(mod)}
+          onPaste={(data) => {
+            const got = onFiles ? pasted(data) : []
+            if (!got.length) return false
+            onFiles?.({ files: got, folders: [] }, 'paste')
+            return true
+          }}
+          className={fold ? 'truncate text-sub text-ink' : 'max-h-float-text min-h-float-line w-full shrink-0 overflow-y-auto px-3.5 pt-3 pb-1 text-sub text-ink'}
+        />
+      </div>
+      {fold ? <span className="shrink-0">{rest}</span> : null}
+      <div data-float-row className={cn('h-11 shrink-0 items-center gap-1.5 px-2 pb-1', fold ? 'hidden' : 'flex')}>
         {attach}
         {target}
         <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">{tools}</div>

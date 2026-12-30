@@ -20,7 +20,8 @@ order: 1
 
 ![Task: filters, views and the board](shots/tasks.en.png)
 
-- One row has the count, the filters (status, topic, assignee, due date, project, search) and the view switch: Board, List and plugin views. In a narrow window, assignee, due date and project sit behind one **Filter** button.
+- One row has the count, **Filter** (status, topic, assignee, due date, project), search and the view switch: Board, List and plugin views. Each filter you set shows next to the button; press `×` on it to remove it.
+- Click a card or a row to open that task beside the view. Read it, change it and answer its chat there. `Esc` or the close button puts it away, and **Open room** takes you to its room in Chatting.
 - Set the assignee, due date and project with the buttons in the input or from a card's `⋯` menu. Type `@name` in the title and, if that person is in People, the app offers them as the assignee.
 - Drag a card to change its status. **+ Task** under a column adds one there.
 - A task is marked Working, Needs approval, Question waiting or Review result. The same badge shows on the board and the list, in the room list and the room head of Chatting, on Today, in People, in Explorer and under the running work. While a task waits for your approval or for you to check a result, every screen shows it in In Review; once you answer, it goes back to its own column. If you drag the card meanwhile, it goes to that column after you answer. When a task's chat has a reply you haven't read, the task is marked New reply until you open its room.

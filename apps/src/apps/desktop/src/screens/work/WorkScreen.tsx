@@ -4,16 +4,15 @@ import { ArrowUpRight, ListChecks } from 'lucide-react'
 import * as React from 'react'
 import type { LiveGroup, LiveItem } from '../../api-types'
 import { localDay, type MsgKey, shortDate, useT } from '../../i18n'
-import { changesLive, useLive, useLiveKinds } from '../../parts/live'
+import { changesLive, useLiveKinds } from '../../parts/live'
 import { signInExpired } from '../../parts/providers'
 import { Screen } from '../../parts/screen'
 import { TurnActions, useOpenTurn } from '../../parts/turn'
 import { StateBadge, useOpenWork, WORK_SCOPES, workDetail, workNow, workTitle } from '../../parts/work'
 import { act, useLatest, useServerEvent } from '../../shell/data'
-import { chatRoute, fromTarget, go, outputRoute, type ScreenProps } from '../../shell/nav'
+import { chatRoute, fromTarget, go, type ScreenProps } from '../../shell/nav'
 import { ChatBox } from '../rooms/ChatBox'
-import { RunBench } from '../rooms/RunBench'
-import { NO_OUTPUTS, NO_RUNS, TaskChat, useTaskRoom } from '../rooms/TaskChat'
+import { TaskSide } from '../rooms/TaskSide'
 import { dayBefore, keyed, seenByDay } from './work-list'
 
 const POLL_MS = 30_000
@@ -215,18 +214,6 @@ function Detail({ item, active }: { item: LiveItem; active: boolean }) {
   if (route?.task) return <TaskSide task={route.task} run={item.run} active={active} tools={open} />
   if (route?.screen === 'chats' && item.session) return <ChatSide id={item.session} active={active} tools={open} />
   return <EmptyState className="h-full" icon={<ListChecks />} title={workTitle(item)} description={item.group === 'working' ? t('shell.work_elsewhere') : (item.sign_in ? signInExpired(item.sign_in) : (item.now ?? t('shell.work_elsewhere')))} action={open} />
-}
-
-function TaskSide({ task, run, active, tools }: { task: string; run: string | null; active: boolean; tools: React.ReactNode }) {
-  const { detail, runs, outputs } = useTaskRoom(task, active)
-  const { waits } = useLive(active)
-  const [at, setAt] = React.useState(run)
-  const list = runs.data?.items ?? NO_RUNS
-  const items = outputs.data?.items ?? NO_OUTPUTS
-  const current = at ? list.find((r) => r.id === at) : undefined
-  if (at && !runs.data) return <SkeletonList className="p-4" rows={6} />
-  if (current) return <RunBench key={current.id} taskRef={task} runs={list} run={current} outputs={items} active={active} reload={runs.reload} tools={tools} onRun={setAt} outputsOpen />
-  return <TaskChat taskRef={task} detail={detail} waits={waits.has(task)} outputs={items} active={active} seen={active} compact onOutput={(id) => go(outputRoute(task, id))} tools={tools} />
 }
 
 const FULL = { rect: { x: 0, y: 0, w: 0, h: 0 }, many: true, selected: true, shown: true, grip: () => ({}) }

@@ -25,7 +25,7 @@ describe('화면 틀', () => {
   })
   it('제목 줄 높이와 떠 있는 입력의 크기는 디자인 시스템의 이름으로만 정한다', () => {
     const theme = read('../../../../modules/ui/src/theme.css')
-    for (const name of ['screen-head', 'screen-x', 'float', 'float-gap', 'float-line', 'float-text', 'float-files', 'float-clear']) expect(theme, name).toContain(`--spacing-${name}:`)
+    for (const name of ['screen-head', 'screen-x', 'float', 'float-gap', 'float-line', 'float-text', 'float-files', 'float-clear', 'float-rest']) expect(theme, name).toContain(`--spacing-${name}:`)
     const frame = read('../../../../modules/ui/src/components/layout.tsx')
     expect(frame).toContain('h-screen-head')
     expect(frame).not.toMatch(/min-h-12 items-end/)

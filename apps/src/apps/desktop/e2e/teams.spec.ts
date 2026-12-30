@@ -42,7 +42,7 @@ test('a Teams message waits on Today and says why it could not be sent', async (
   await expect(turns(page)).toHaveCount(2)
   const first = turns(page).filter({ hasText: 'shared folder' })
   await expect(first).toContainText('Teams message · To: Mina Park · written by AI')
-  await first.getByRole('button', { name: 'Open' }).click()
+  await first.getByRole('button', { name: 'See draft' }).click()
   const dialog = page.getByTestId('waiting-message')
   await expect(dialog).toContainText('Could you look at page 3 before Friday?')
   await dialog.getByRole('button', { name: 'Send' }).click()

@@ -1,5 +1,5 @@
 // 오늘 화면의 계산: 「내 차례」 줄 수 · 확인할 지식 묶음 · 일정 시각 · 시작하기 단계.
-import type { AgendaItem, KnowledgeConflict, KnowledgePending, StartState, StartStep } from '../../api-types'
+import type { AgendaItem, KnowledgeConflict, KnowledgePending, StartState, StartStep, TurnItem } from '../../api-types'
 import { shellAction } from '../../shell/actions'
 import { CONNECTIONS, go } from '../../shell/nav'
 
@@ -22,6 +22,17 @@ export function sourceSite(source: string | null): string {
 
 export function page<T>(list: T[], shown: number): { head: T[]; rest: number } {
   return { head: list.slice(0, shown), rest: Math.max(0, list.length - shown) }
+}
+
+/** 같은 할 일의 차례를 맨 급한 것 바로 아래에 모은다. `more`: 앞줄과 같은 할 일이라 제목을 다시 적지 않는다 */
+export function byTask(items: TurnItem[]): { item: TurnItem; more: boolean }[] {
+  const seen = new Set<string>()
+  return items.flatMap((i) => {
+    if (!i.task) return [{ item: i, more: false }]
+    if (seen.has(i.task)) return []
+    seen.add(i.task)
+    return items.filter((x) => x.task === i.task).map((item) => ({ item, more: item !== i }))
+  })
 }
 
 /** 일정이 지났는가 (끝이 없으면 시작 시각) */

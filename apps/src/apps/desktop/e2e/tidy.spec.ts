@@ -20,8 +20,9 @@ test('the floating input: the card says it is being tidied, then shows the new t
   await expect(card).toHaveCount(0)
 
   await after.click()
-  await expect(room(page).getByRole('heading', { name: 'Tidied title' })).toBeVisible()
-  const details = room(page).locator('[data-task-head]')
+  const peek = page.getByTestId('task-peek')
+  await expect(peek.getByRole('heading', { name: 'Tidied title' })).toBeVisible()
+  const details = peek.locator('[data-task-head]')
   await expect(details.getByRole('heading', { name: 'Goal' })).toBeVisible()
   await expect(details.getByRole('heading', { name: 'What I wrote' })).toBeVisible()
   await expect(details.getByText('It started on Monday.')).toBeVisible()

@@ -55,9 +55,9 @@ test('a KakaoTalk message goes out only after its whole text is shown and confir
   await expect(turns(page)).toHaveCount(3)
   const first = turns(page).filter({ hasText: 'Thursday at 3' })
   await expect(first).toContainText('KakaoTalk message · To: Mina Park · written by AI')
-  await expect(first.getByRole('button')).toHaveText(['Open'])
+  await expect(first.getByRole('button')).toHaveText(['See draft'])
 
-  await first.getByRole('button', { name: 'Open' }).click()
+  await first.getByRole('button', { name: 'See draft' }).click()
   const dialog = page.getByTestId('waiting-message')
   await expect(dialog).toContainText('To: Mina Park')
   await expect(dialog).toContainText('I will bring the revised quote and the June numbers.')

@@ -115,7 +115,7 @@ export function WindowView({ view, context, tick }: { view: string | null; conte
     return (
       <div className="flex h-full min-h-0 flex-col">
         {bar}
-        <div className={cn('grid min-h-0 flex-1 gap-2 px-screen-x py-4', tab === 'all' ? 'grid-cols-[repeat(5,minmax(var(--spacing-board-col),1fr))] overflow-x-auto' : 'max-w-page-read grid-cols-1')}>
+        <div className={cn('grid min-h-0 flex-1 gap-1.5 px-board-x pt-3', tab === 'all' ? 'grid-cols-[repeat(5,minmax(var(--spacing-board-col),1fr))] overflow-x-auto' : 'max-w-page-read grid-cols-1')}>
           {(tab === 'all' ? BOARD_COLUMNS : [tab]).map((col) => {
             const list = inTab(shown, col, waits)
             return (
@@ -136,6 +136,7 @@ export function WindowView({ view, context, tick }: { view: string | null; conte
                     ops={ops}
                     live={live.get(it.ref)}
                     waits={waits.has(it.ref)}
+                    selected={context?.open === it.ref}
                   />
                 ))}
                 {merge.on || col === 'canceled' ? null : <AddTask onAdd={(title) => add(title, col)} />}
@@ -157,7 +158,7 @@ export function WindowView({ view, context, tick }: { view: string | null; conte
   return (
     <ScrollArea className="h-full">
       {bar}
-      <div className="mx-auto flex max-w-page-wide flex-col gap-4 px-screen-x pt-5 pb-float-clear">
+      <div className="mx-auto flex max-w-page-wide flex-col gap-4 px-screen-x pt-5 pb-float-rest">
         {(tab === 'all' ? TASK_STATUSES : [tab]).map((col) => {
           const list = inTab(shown, col, waits)
           if (!list.length) return null
@@ -178,6 +179,7 @@ export function WindowView({ view, context, tick }: { view: string | null; conte
                     }
                     merge={merge.cardProps(it)}
                     ops={ops}
+                    {...(context?.open === it.ref ? { selected: true } : null)}
                     {...(merge.on ? null : cardDragProps(it.ref))}
                   />
                 ))}

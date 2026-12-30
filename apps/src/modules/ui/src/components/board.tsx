@@ -53,7 +53,7 @@ export function KanbanColumn({
     <section
       ref={ref}
       className={cn(
-        'flex min-h-0 min-w-0 flex-col rounded-lg border bg-tertiary transition-colors',
+        'flex min-h-0 min-w-0 flex-col rounded-lg border transition-colors',
         over ? 'border-ring bg-selected' : 'border-transparent',
         className,
       )}
@@ -65,7 +65,7 @@ export function KanbanColumn({
         <div className="flex-1" />
         {actions}
       </header>
-      <div className={cn('flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1.5', underFloat ? 'pb-float-clear' : 'pb-1.5')}>
+      <div className={cn('flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1.5', underFloat ? 'pb-float-rest' : 'pb-1.5')}>
         {hasChildren ? children : empty ? <div className="px-1.5 py-3 text-meta text-ink2">{empty}</div> : null}
       </div>
       {footer ? <div className="shrink-0 px-1.5 pb-1.5">{footer}</div> : null}
@@ -82,6 +82,7 @@ export function KanbanCard({
   tone,
   selected,
   dimmed,
+  quiet,
   className,
   children,
   onKeyDown,
@@ -90,7 +91,7 @@ export function KanbanCard({
   /** 다른 칸으로 끌 수 있다 (`KanbanColumn` 의 `onDropRef` 가 받는 값) */
   dragRef?: string
   title: React.ReactNode
-  /** 제목 아래 한 줄 (출처 · 기한 · 담당) */
+  /** 제목 아래 한 줄. 넘기지 않으니 안에서 줄일 것을 정한다 */
   meta?: React.ReactNode
   /** 오른쪽 위 (⋯ 메뉴 등). 클릭은 카드로 번지지 않는다 */
   menu?: React.ReactNode
@@ -99,6 +100,8 @@ export function KanbanCard({
   tone?: Tone
   selected?: boolean
   dimmed?: boolean
+  /** 더 볼 일이 없는 카드 (완료): 제목을 옅게 적는다 */
+  quiet?: boolean
 }) {
   const dragging = usePaneDragging() === (dragRef && CARD + dragRef)
   return (
@@ -127,17 +130,17 @@ export function KanbanCard({
           {leading}
         </div>
       ) : null}
-      <div className="min-w-0 flex-1">
+      <div className="@container/card min-w-0 flex-1">
         <div className="flex items-start gap-1.5">
           {tone ? <Dot tone={tone} className="mt-1.5" /> : null}
-          <div className="line-clamp-2 min-w-0 flex-1 text-sub text-ink">{title}</div>
+          <div className={cn('line-clamp-2 min-w-0 flex-1 text-sub', quiet ? 'text-ink2' : 'font-medium text-ink')}>{title}</div>
         </div>
-        {meta ? <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-ink2">{meta}</div> : null}
+        {meta ? <div className="mt-1.5 flex h-5 min-w-0 items-center gap-2 text-meta text-ink2">{meta}</div> : null}
         {children}
       </div>
       {menu ? (
         <div
-          className="absolute top-1 right-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 has-[[data-state=open]]:opacity-100"
+          className="absolute top-1 right-1 rounded-md bg-panel opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 has-[[data-state=open]]:opacity-100"
           onClick={(e) => e.stopPropagation()}
         >
           {menu}

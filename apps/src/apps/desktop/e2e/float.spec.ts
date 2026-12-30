@@ -25,20 +25,31 @@ const settled = async (page: Page, hash: string) => {
   await expect(scope.locator('[data-screen-head]').first(), hash).toBeVisible()
 }
 
-const ALWAYS = ['today', 'tasks', 'rooms', 'chats?session=S3003', 'explorer', 'explorer?key=FP-acme-web', 'explorer?tab=archive']
+/** 쉬는 동안 한 줄로 접혀 떠 있는 화면. 초점이 가면 펼친다 */
+const ALWAYS = ['today', 'tasks', 'rooms', 'explorer', 'explorer?key=FP-acme-web', 'explorer?tab=archive']
 const CALLED = ['chats', 'note', 'mail', 'people', 'trigger', 'graph', 'plugins', 'market', 'plugin?key=hello', 'help', 'settings']
 
 for (const [width, height] of [[1024, 800], [1280, 800], [1440, 900], [960, 620]] as const)
   test(`the floating input is one part at one place on every screen (${width}×${height})`, async ({ page }) => {
     await page.setViewportSize({ width, height })
+    const folded: number[][] = []
     const seen: number[][] = []
-    for (const hash of ALWAYS) {
+    for (const hash of [...ALWAYS, 'chats?session=S3003']) {
       await page.goto(`${APP}/#/${hash}`)
       await settled(page, hash)
-      seen.push(await box(page))
+      if (ALWAYS.includes(hash)) {
+        await expect(float(page), hash).toHaveAttribute('data-fold', 'true')
+        await expect(float(page).getByRole('combobox', { name: 'Model' }), hash).toBeHidden()
+        folded.push(await box(page))
+        await float(page).click()
+        await expect(input(page), hash).toBeFocused()
+      }
+      await expect(float(page), hash).not.toHaveAttribute('data-fold')
       await expect(float(page).getByRole('combobox', { name: 'Model' }), hash).toBeVisible()
+      seen.push(await box(page))
       // 글 칸과 아래 줄이 입력 밖으로 넘치지 않는다
       expect(await float(page).evaluate((el) => el.scrollWidth <= el.clientWidth + 1), hash).toBe(true)
+      await page.keyboard.press('Escape')
     }
     for (const hash of CALLED) {
       await page.goto(`${APP}/#/${hash}`)
@@ -51,6 +62,10 @@ for (const [width, height] of [[1024, 800], [1280, 800], [1440, 900], [960, 620]
       await expect(float(page), hash).toHaveCount(0)
     }
     for (const b of seen) expect(b).toEqual(seen[0])
+    for (const b of folded) expect(b).toEqual(folded[0])
+    // 접힌 줄은 펼친 것의 절반도 안 되고, 아래 끝은 그대로다
+    expect(folded[0]![3]!).toBeLessThan(seen[0]![3]! / 2)
+    expect(folded[0]![1]! + folded[0]![3]!).toBe(seen[0]![1]! + seen[0]![3]!)
     // 본문 아래쪽 가운데에 떠 있다: 본문 가로 가운데, 아래에서 16px, 폭은 720px 까지
     await page.goto(`${APP}/#/explorer`)
     const body = (await page.locator('[data-screen="explorer"] [data-screen-body]').boundingBox())!
@@ -62,9 +77,15 @@ for (const [width, height] of [[1024, 800], [1280, 800], [1440, 900], [960, 620]
 
 test('the input is the same in dark and in Korean', async ({ page }) => {
   await page.goto(`${APP}/#/tasks`)
+  const folded = await box(page)
+  await float(page).click()
+  await expect(float(page)).not.toHaveAttribute('data-fold')
   const light = await box(page)
   await page.goto(`${APP}/?theme=dark&lang=ko#/tasks`)
   await expect(target(page)).toHaveText('새 할 일')
+  expect(await box(page)).toEqual(folded)
+  await float(page).click()
+  await expect(float(page)).not.toHaveAttribute('data-fold')
   expect(await box(page)).toEqual(light)
   await page.goto(`${APP}/?theme=dark&lang=ko#/chats?session=S3003`)
   await expect(target(page)).toContainText('Billing SQL question')
@@ -113,6 +134,8 @@ test('Enter sends, Shift+Enter breaks the line, an empty input and Enter while c
 
 test('the text area grows upward with what is written and scrolls past its limit; the bottom edge stays', async ({ page }) => {
   await page.goto(`${APP}/#/explorer`)
+  await float(page).click()
+  await expect(float(page)).not.toHaveAttribute('data-fold')
   const empty = await box(page)
   await input(page).fill(['one', 'two', 'three', 'four', 'five'].join('\n'))
   const five = await box(page)
@@ -125,6 +148,38 @@ test('the text area grows upward with what is written and scrolls past its limit
   expect(await input(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
   await refill(input(page), '')
   expect(await box(page)).toEqual(empty)
+})
+
+test('the folded input opens on focus and folds again only when nothing was written or picked', async ({ page }) => {
+  await page.goto(`${APP}/#/tasks`)
+  const folded = expect(float(page))
+  await expect(board(page).getByText('Conversion pixel fires twice')).toBeVisible()
+  await folded.toHaveAttribute('data-fold', 'true')
+  await page.keyboard.press('n')
+  await expect(input(page)).toBeFocused()
+  await folded.not.toHaveAttribute('data-fold')
+  // 입력이 띄운 메뉴를 쓰는 동안에는 접지 않는다
+  await float(page).getByRole('combobox', { name: 'Model' }).click()
+  await expect(page.getByRole('option').first()).toBeVisible()
+  await folded.not.toHaveAttribute('data-fold')
+  await page.keyboard.press('Escape')
+  // 보기 칸(iframe) 안을 눌러도 접힌다
+  await board(page).getByRole('heading', { name: 'Backlog' }).click()
+  await folded.toHaveAttribute('data-fold', 'true')
+
+  await float(page).click()
+  await input(page).fill('Half a thought')
+  await board(page).getByRole('heading', { name: 'Backlog' }).click()
+  await folded.not.toHaveAttribute('data-fold')
+  await refill(input(page), '')
+  await page.keyboard.press('Escape')
+  await folded.toHaveAttribute('data-fold', 'true')
+
+  await float(page).click()
+  await float(page).getByTestId('task-due').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Today', exact: true }).click()
+  await page.locator('[data-tasks-bar] h1').click()
+  await folded.not.toHaveAttribute('data-fold')
 })
 
 test('⌘Enter makes the task and opens its room', async ({ page }) => {

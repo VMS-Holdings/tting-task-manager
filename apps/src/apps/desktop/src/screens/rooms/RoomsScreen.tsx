@@ -148,7 +148,7 @@ function RoomList({
   return (
     <aside data-tour="rooms-list" className="flex h-full flex-col bg-bg">
       <ScrollArea className="flex-1">
-        <div className={cn('flex flex-col gap-2 px-2 pt-2', !route.task ? 'pb-float-clear' : 'pb-3')}>
+        <div className={cn('flex flex-col gap-2 px-2 pt-2', !route.task ? 'pb-float-rest' : 'pb-3')}>
           <ListRow
             data-testid="room-new-task"
             size="sm"

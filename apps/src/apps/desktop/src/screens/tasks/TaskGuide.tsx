@@ -98,7 +98,7 @@ export function TaskGuide({ active }: { active: boolean }) {
   }
 
   return (
-    <div data-testid="tasks-guide" data-state={state} className="min-h-0 flex-1 overflow-y-auto px-screen-x pt-6 pb-float-clear">
+    <div data-testid="tasks-guide" data-state={state} className="min-h-0 flex-1 overflow-y-auto px-screen-x pt-6 pb-float-rest">
       <div className="mx-auto flex max-w-page-read flex-col gap-4">
         {error && !loaded ? (
           <ErrorLine onRetry={reload} retryLabel={t('common.retry')}>

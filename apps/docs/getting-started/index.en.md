@@ -12,7 +12,7 @@ order: 4
 - **Side navigation** (left) stays on every screen except Settings. Today is at the top. Explorer lists Task, Free chats, Note, Mail, People, Automations and Graph, and Extensions lists Plugins and the menus of the plugins you turned on. Help and Settings are at the bottom. The button at the top shrinks it to icons. The number next to Task and Free chats counts what is not finished yet: the rows marked Working, Needs approval, Question waiting, Review result, Cut off or New reply in their lists. A spinner shows while something is working. When the navigation is shrunk, a dot takes their place.
 - **Heading** (top) has back and forward, and what is happening across the app: work in progress, AI usage and notifications. When you open Task, its three tabs (Task, Chatting, Explorer) appear here too.
 - **Title row**: it holds the buttons of that screen. Today and the three tabs (Task, Chatting, Explorer) also have Search and Combine tasks at the right end. The shortcuts for Search (`⌘K`) and New task (`N`) work on every screen.
-- **Task and chat input**: on Today and the three tabs an input floats at the bottom. Write new tasks here, and what you want to say in a room.
+- **Task and chat input**: on Today and the three tabs an input floats at the bottom as one line. Click it or press `N` to unfold it. Write new tasks here, and what you want to say in a room.
 
 ## Today and the three tabs
 

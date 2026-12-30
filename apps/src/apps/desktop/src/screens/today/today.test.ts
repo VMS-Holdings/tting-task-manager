@@ -3,7 +3,7 @@ import type { AgendaItem, KnowledgeCandidate, KnowledgeConflict, StartState, Tur
 import { handleShellActions } from '../../shell/actions'
 import { peekRoute } from '../../shell/nav'
 import { openTurns } from '../../parts/closed-turns'
-import { agendaDetail, isPast, openSetupStep, setupProgress, sourceSite, toCheck } from './today'
+import { agendaDetail, byTask, isPast, openSetupStep, setupProgress, sourceSite, toCheck } from './today'
 
 const candidate = (id: string) => ({ id, title: id }) as KnowledgeCandidate
 const conflict = (id: string) => ({ id }) as KnowledgeConflict
@@ -28,6 +28,12 @@ describe('today', () => {
     const turn = (subject: string) => ({ subject }) as TurnItem
     expect(openTurns([turn('task:T1:finish'), turn('mail:O1')], ['task:T1:finish@']).map((t) => t.subject)).toEqual(['mail:O1'])
     expect(openTurns(undefined, [])).toEqual([])
+  })
+
+  it('puts turns of the same task right under its first one and leaves the rest in order', () => {
+    const turn = (subject: string, task: string | null) => ({ subject, task }) as TurnItem
+    const rows = byTask([turn('a', '#T1'), turn('b', null), turn('c', '#T2'), turn('d', '#T1'), turn('e', null)])
+    expect(rows.map((r) => [r.item.subject, r.more])).toEqual([['a', false], ['d', true], ['b', false], ['c', false], ['e', false]])
   })
 
   it('dims events that are over and never an all-day one', () => {

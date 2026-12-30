@@ -1,6 +1,6 @@
 // 떠 있는 입력. 셸이 화면 자리 위에 한 번만 그린다: 오늘 · 할 일 · 대화 · Explorer 에는 늘 떠 있고, 그 밖의 화면에서는 N · 「새 할 일」로 불러낸다.
 // 새 할 일: 보내면 할 일이 생기고 적은 글이 그 할 일 대화의 첫 메시지로 고른 모델에게 간다. 일반 대화가 열려 있으면 그 대화에 보낸다.
-// 대화 탭에서 할 일 방을 열면 숨는다: 할 일 대화와 Run 은 저마다 칸 아래 입력이 있다 (RoomComposer).
+// 대화 탭이나 보드 옆에 할 일을 열면 숨는다: 할 일 대화와 Run 은 저마다 칸 아래 입력이 있다 (RoomComposer).
 import { Button, FloatComposer, FloatDock, FloatTarget, Kbd, Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger, type RichInputHandle, toast } from '@tting-task-manager/ui'
 import { ChevronDown, Plus } from 'lucide-react'
 import * as React from 'react'
@@ -31,8 +31,8 @@ export function FloatInput({ route }: { route: Route }) {
   const f = useFloat()
   const room = f.summoned ? null : f.room
   const always = FLOAT_SCREENS.includes(route.screen)
-  const inBench = route.screen === 'rooms' && !!route.task
-  const shown = !inBench && (!!room || always || f.summoned)
+  const inRoom = (route.screen === 'rooms' || route.screen === 'tasks') && !!route.task
+  const shown = !inRoom && (!!room || always || f.summoned)
   const input = React.useRef<RichInputHandle>(null)
   const draftKey = room ? room.key : DRAFT
   const [text, setText] = useDraft(draftKey)
@@ -233,6 +233,8 @@ export function FloatInput({ route }: { route: Route }) {
         onEscape={() => (input.current?.blur(), f.summoned ? (closeFloat(), true) : false)}
         busy={room?.busy}
         disabled={busy}
+        rest={always && !room && !none ? <Kbd>{keyText('N')}</Kbd> : undefined}
+        held={!!assignee || !!due || !!runOn || project !== (place?.project ?? null)}
         placeholder={room ? room.placeholder : place?.label ? t('shell.float_placeholder_in', { name: place.label }) : t('shell.float_placeholder')}
         labels={{ send: t('chat.send'), stop: t('chat.stop'), drop: t('shell.float_drop') }}
         attach={away ? undefined : <AttachButton disabled={busy} onPick={(list) => void addFiles(draftKey, { files: list, folders: [] }, 'pick').then(() => input.current?.focus())} />}

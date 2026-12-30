@@ -1360,7 +1360,12 @@
       "settings.account_expired",
       "server.notice.job_signed_out",
       "explorer.pr_closed",
-      "explorer.pr_closed_hint"
+      "explorer.pr_closed_hint",
+      "tasks.peek_room",
+      "tasks.filter_off",
+      "today.turn_draft",
+      "today.turn_sign_in",
+      "today.turn_same"
     ],
     "zh-Hans": [
       "server.error.skillhub_exists",
@@ -2719,7 +2724,12 @@
       "settings.account_expired",
       "server.notice.job_signed_out",
       "explorer.pr_closed",
-      "explorer.pr_closed_hint"
+      "explorer.pr_closed_hint",
+      "tasks.peek_room",
+      "tasks.filter_off",
+      "today.turn_draft",
+      "today.turn_sign_in",
+      "today.turn_same"
     ],
     "es": [
       "server.error.skillhub_exists",
@@ -4069,7 +4079,12 @@
       "settings.account_expired",
       "server.notice.job_signed_out",
       "explorer.pr_closed",
-      "explorer.pr_closed_hint"
+      "explorer.pr_closed_hint",
+      "tasks.peek_room",
+      "tasks.filter_off",
+      "today.turn_draft",
+      "today.turn_sign_in",
+      "today.turn_same"
     ],
     "fr": [
       "server.error.skillhub_exists",
@@ -5420,7 +5435,12 @@
       "settings.account_expired",
       "server.notice.job_signed_out",
       "explorer.pr_closed",
-      "explorer.pr_closed_hint"
+      "explorer.pr_closed_hint",
+      "tasks.peek_room",
+      "tasks.filter_off",
+      "today.turn_draft",
+      "today.turn_sign_in",
+      "today.turn_same"
     ],
     "pt-BR": [
       "server.error.skillhub_exists",
@@ -6771,7 +6791,12 @@
       "settings.account_expired",
       "server.notice.job_signed_out",
       "explorer.pr_closed",
-      "explorer.pr_closed_hint"
+      "explorer.pr_closed_hint",
+      "tasks.peek_room",
+      "tasks.filter_off",
+      "today.turn_draft",
+      "today.turn_sign_in",
+      "today.turn_same"
     ]
   }
 }

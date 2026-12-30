@@ -14,6 +14,7 @@ export interface FrameContext {
   me?: string | null
   due?: string | null
   project?: string | null
+  open?: string | null
   /** 화면 보기의 제목 줄에 둘 보기 전환 */
   views?: SlotViews | null
 }

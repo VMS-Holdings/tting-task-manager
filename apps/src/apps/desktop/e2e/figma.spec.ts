@@ -78,7 +78,7 @@ test('a Figma comment is posted only after its whole text is shown and confirmed
   const turns = today.locator('[data-turn="message"]')
   await expect(turns).toHaveCount(1)
   await expect(turns).toContainText('Figma comment · On: Billing page · Invoice table · written by AI')
-  await turns.getByRole('button', { name: 'Open' }).click()
+  await turns.getByRole('button', { name: 'See draft' }).click()
   const dialog = page.getByTestId('waiting-message')
   await expect(dialog).toContainText('Post this comment on Figma?')
   await expect(dialog).toContainText('Which one should we use?')

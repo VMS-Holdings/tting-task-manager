@@ -14,6 +14,7 @@ for (const [os, userAgent] of [['Windows', WINDOWS], ['Linux', LINUX]] as const)
     test('names the keys the way its keyboard does', async ({ page }) => {
       await page.goto(`${APP}/tasks`)
       await expect(page.locator('[data-tour=search] kbd')).toHaveText('Ctrl+K')
+      await page.keyboard.press('n')
       await expect(page.getByText('Ctrl+↵')).toBeVisible()
       for (const [name, keys] of [['Help', 'Ctrl+/'], ['Settings', 'Ctrl+,']] as const) {
         await page.getByRole('button', { name }).first().hover()
@@ -38,6 +39,7 @@ for (const [os, userAgent] of [['Windows', WINDOWS], ['Linux', LINUX]] as const)
 test('Mac keeps its symbols', async ({ page }) => {
   await page.goto(`${APP}/tasks`)
   await expect(page.locator('[data-tour=search] kbd')).toHaveText('⌘K')
+  await page.keyboard.press('n')
   await expect(page.getByText('⌘↵')).toBeVisible()
   await page.goto(`${APP}/help?tab=docs&doc=getting-started`)
   await expect(page.locator('article code', { hasText: '⌘⌫' })).toBeVisible()
