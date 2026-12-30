@@ -33,6 +33,8 @@ struct Fixture {
     svc: Arc<PluginService>,
     /// 소개 꾸러미 (언어 → 자산). 있으면 레지스트리에 싣는다
     about: Mutex<Option<Value>>,
+    shorts: Mutex<Value>,
+    apps: Mutex<Option<Value>>,
 }
 
 async fn releases(
@@ -184,6 +186,8 @@ impl Fixture {
             ctx,
             svc,
             about: Mutex::new(None),
+            shorts: Mutex::new(json!({})),
+            apps: Mutex::new(None),
         }
     }
 
@@ -232,7 +236,13 @@ impl Fixture {
         let mut plugin = json!({"id": ID, "channel": "stable", "category": "developer", "publisher": "tting official",
             "name": {"en": "Fixture", "ko": "픽스처"}, "description": {"en": "Test"}, "versions": vs});
         if let Some(packs) = self.about.lock().unwrap().clone() {
-            plugin["about"] = json!({"version": serial, "packs": packs});
+            plugin["about"] =
+                json!({"version": serial, "packs": packs, "shorts": *self.shorts.lock().unwrap()});
+        }
+        if let Some(apps) = self.apps.lock().unwrap().clone() {
+            for v in plugin["versions"].as_array_mut().unwrap() {
+                v["apps"] = apps.clone();
+            }
         }
         let reg = json!({"schema": 1, "serial": serial, "generated_at": "2026-12-14T00:00:00Z", "repo": REPO,
             "plugins": [plugin,
@@ -277,6 +287,15 @@ impl Fixture {
             self.put(&path, body);
         }
         *self.about.lock().unwrap() = Some(Value::Object(packs));
+    }
+
+    /// 그 언어의 영상을 올린다. 내용은 `<lang><n>`.
+    fn put_short(&self, lang: &str, n: u32) {
+        let body = format!("{lang}{n}").into_bytes();
+        let path = format!("{REPO}/releases/download/{ID}-about-v{n}/{ID}-short-{lang}.mp4");
+        self.shorts.lock().unwrap()[lang] = json!({"url": format!("{}/dl/{path}", self.base),
+            "sha256": tting_task_manager_base::hash::sha256_hex(&body), "size": body.len()});
+        self.put(&path, body);
     }
 
     fn ask_before_updating(&self) {
@@ -1248,6 +1267,76 @@ async fn about_comes_in_the_language_of_the_screen_and_is_kept() {
     );
 }
 
+/// 다른 앱의 플러그인은 앱을 올리라고 하지 않고 여기서 안 된다고 알린다. 어느 앱에서 되는지는 목록에 늘 있다.
+#[tokio::test]
+async fn the_list_says_which_apps_a_plugin_is_for() {
+    let f = Fixture::new().await;
+    let item = |c: Value| c["items"][0].clone();
+    f.publish(1, &[("0.1.0", bundle("0.1.0", &[]), None)], json!([]), None);
+    let it = item(f.svc.catalog(true).await.unwrap());
+    assert_eq!(it["apps"], json!(["tting-task-manager", "tting-os"]));
+
+    *f.apps.lock().unwrap() = Some(json!({"tting-os": "0.1.0", "tting-task-manager": "0.1.0"}));
+    f.publish(2, &[("0.1.0", bundle("0.1.0", &[]), None)], json!([]), None);
+    let it = item(f.svc.catalog(true).await.unwrap());
+    assert_eq!(it["apps"], json!(["tting-task-manager", "tting-os"]));
+    assert_eq!(it["available"], true);
+
+    *f.apps.lock().unwrap() = Some(json!({"tting-os": "0.1.0"}));
+    f.publish(3, &[("0.1.0", bundle("0.1.0", &[]), None)], json!([]), None);
+    let it = item(f.svc.catalog(true).await.unwrap());
+    assert_eq!(it["apps"], json!(["tting-os"]));
+    assert_eq!(it["unavailable"], "other_app");
+    let e = f.svc.install(None, ID, None, None).await.unwrap_err();
+    assert_eq!(e.key(), Some("server.error.plugin_other_app"));
+}
+
+/// 영상은 꾸러미와 따로 받아 두고, 둘은 서로의 것을 지우지 않는다.
+#[tokio::test]
+async fn the_video_of_an_introduction_is_kept_beside_its_pictures() {
+    use base64::Engine;
+    let f = Fixture::new().await;
+    let play = async || {
+        let v = f.svc.about_short(ID).await?;
+        assert_eq!(v["type"], "video/mp4");
+        let b = base64::engine::general_purpose::STANDARD.decode(v["data"].as_str().unwrap());
+        Ok::<_, tting_task_manager_base::AppError>(String::from_utf8(b.unwrap()).unwrap())
+    };
+    f.put_about(&["en"], None);
+    f.publish(1, &[("0.1.0", bundle("0.1.0", &[]), None)], json!([]), None);
+    assert_eq!(
+        f.svc.catalog(true).await.unwrap()["items"][0]["short"],
+        false
+    );
+    assert!(play().await.is_err());
+
+    f.put_short("en", 1);
+    f.publish(2, &[("0.1.0", bundle("0.1.0", &[]), None)], json!([]), None);
+    assert_eq!(
+        f.svc.catalog(true).await.unwrap()["items"][0]["short"],
+        true
+    );
+    assert_eq!(play().await.unwrap(), "en1");
+    f.svc.about(ID).await.unwrap();
+    f.files
+        .lock()
+        .unwrap()
+        .retain(|k, _| !k.contains("-about-v"));
+    assert_eq!(play().await.unwrap(), "en1", "받아 둔 것을 쓴다");
+
+    f.put_short("en", 2);
+    f.publish(3, &[("0.1.0", bundle("0.1.0", &[]), None)], json!([]), None);
+    f.svc.catalog(true).await.unwrap();
+    assert_eq!(play().await.unwrap(), "en2");
+    f.svc.about(ID).await.expect("그림 꾸러미는 그대로 있다");
+    let home = f.paths.plugins_dir().join(".about").join(ID);
+    assert_eq!(
+        std::fs::read_dir(home).unwrap().count(),
+        2,
+        "지난 영상은 지운다"
+    );
+}
+
 #[tokio::test]
 async fn about_falls_back_to_english_and_refuses_a_wrong_hash() {
     let f = Fixture::new().await;
@@ -1478,6 +1567,7 @@ async fn a_version_for_a_newer_app_is_listed_but_not_offered() {
     let c = svc.changes(ID).await.unwrap();
     assert_eq!(c["items"][0]["version"], NEEDS_NEWER_APP);
     assert_eq!(c["items"][0]["needs_app"], "9.0.0");
+    assert_eq!(c["items"][0]["other_app"], false);
     assert_eq!(c["items"][0]["new"], false);
     assert_eq!(c["items"][1]["needs_app"], Value::Null);
     f.svc.shutdown_all().await;

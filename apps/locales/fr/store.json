@@ -2,6 +2,8 @@
   "prev": "Image précédente",
   "next": "Image suivante",
   "zoom": "Agrandir",
+  "play": "Lire la vidéo",
+  "pause": "Mettre la vidéo en pause",
   "uses_ai": "IA",
   "flow_out": "Ce que vous recevez"
 }

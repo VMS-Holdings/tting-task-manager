@@ -89,6 +89,7 @@
   "error.plugin_manifest_invalid": "A descrição do plugin (plugin.json) não é válida: {reason}",
   "error.plugin_not_in_registry": "{id} não está na lista de plugins.",
   "error.plugin_no_asset": "{id} não tem versão para este computador ({platform}).",
+  "error.plugin_other_app": "{id} não funciona no tting-task-manager.",
   "error.plugin_needs_app": "{id} precisa do tting-task-manager {version} ou posterior. Atualize o app primeiro.",
   "error.plugin_delisted": "{id} não é mais distribuído.",
   "error.agent_account_missing": "Não há login guardado para esta conta. Adicione a conta de novo.",

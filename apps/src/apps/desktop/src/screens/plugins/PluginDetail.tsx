@@ -1,10 +1,10 @@
-// 플러그인 상세. 설치 전: 내부 화면 → 좋은 점 → 사용 방법 → 작동 흐름 → 정보. 설치한 뒤: 온보딩(사용 방법) · 소개 · 변경 사항 · 설정 탭, 온보딩이 먼저다.
+// 플러그인 상세. 설치 전: 소개 영상 · 내부 화면 → 좋은 점 → 사용 방법 → 작동 흐름 → 정보. 설치한 뒤: 온보딩(사용 방법) · 소개 · 변경 사항 · 설정 탭, 온보딩이 먼저다.
 import { AlertDialog, Badge, Banner, Button, ErrorLine, KeyValue, ListRow, ScrollArea, SkeletonList, Switch, Tabs, TabsContent, TabsList, TabsTrigger } from '@tting-task-manager/ui'
 import { BookOpen, PanelsTopLeft } from 'lucide-react'
 import * as React from 'react'
 import type { AboutCard, PluginAbout } from '../../api-types'
 import { tKey, useT } from '../../i18n'
-import { BackTo, Flow, Gallery, GoodCards, HowSteps, type PictureCard, StoreSection } from '../../parts/store'
+import { BackTo, Flow, Gallery, GoodCards, HowSteps, type PictureCard, ShortBeside, StoreSection } from '../../parts/store'
 import { go, replace } from '../../shell/nav'
 import { pluginRoute } from '../../shell/views'
 import { formatBytes } from '../skills/format'
@@ -12,7 +12,7 @@ import { PermissionList, type usePluginActions } from './actions'
 import { type Entry, placeOf } from './model'
 import { hasSettings, PluginSettings } from './PluginSettings'
 import { PluginChanges, UpdateBanner } from './PluginUpdate'
-import { InstallButton, McpCommands, PluginIcon, usePluginAbout } from './PluginsScreen'
+import { appsText, InstallButton, McpCommands, PluginIcon, usePluginAbout } from './PluginsScreen'
 
 type Actions = ReturnType<typeof usePluginActions>
 
@@ -120,7 +120,7 @@ function About({ entry, about: a, steps = [], repo }: { entry: Entry; about: Plu
   const p = entry.installed
   return (
     <div className="flex flex-col gap-12">
-      {a?.screens.length ? <Gallery items={cards(entry.id, a.screens)} label={t('plugins.sect_screens')} /> : null}
+      <ShortBeside plugin={entry.catalog?.short ? entry.id : null}>{a?.screens.length ? <Gallery items={cards(entry.id, a.screens)} label={t('plugins.sect_screens')} /> : null}</ShortBeside>
       {a?.good.length ? (
         <StoreSection title={t('plugins.sect_good')}>
           <GoodCards items={cards(entry.id, a.good)} />
@@ -153,6 +153,7 @@ function About({ entry, about: a, steps = [], repo }: { entry: Entry; about: Plu
             ...(entry.from ? [] : [{ k: t('plugins.info.publisher'), v: p?.publisher ?? entry.catalog?.publisher ?? '—' }]),
             { k: t('plugins.info.version'), v: p?.version ?? entry.catalog?.latest ?? '—' },
             { k: t('plugins.size'), v: entry.catalog?.size ? formatBytes(entry.catalog.size) : '—' },
+            { k: t('plugins.info.apps'), v: appsText(entry, t) || '—' },
             { k: t('plugins.info.platforms'), v: (p?.platforms ?? entry.catalog?.platforms ?? []).join(' · ') || '—' },
             { k: t('plugins.info.permissions'), v: p ? <PermissionList permissions={p.permissions} requires={p.requires} /> : t('plugins.info.permissions_later') },
             entry.from?.file ? { k: t('plugins.info.file'), v: entry.from.file } : { k: t('plugins.info.repository'), v: entry.from?.repo ?? repo ?? '—' },

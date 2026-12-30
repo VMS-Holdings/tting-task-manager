@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tting_task_manager_base::{AppError, AppResult, vars};
 
+use crate::apps::{Apps, Host};
 use crate::manifest::MANIFEST_VERSIONS;
 
 pub const DEFAULT_API: &str = "https://api.github.com";
@@ -53,6 +54,9 @@ pub struct RegAbout {
     /// 언어 → 그 언어의 글과 그림 꾸러미
     #[serde(default)]
     pub packs: BTreeMap<String, Asset>,
+    /// 언어 → 그 언어의 숏폼 영상(mp4)
+    #[serde(default)]
+    pub shorts: BTreeMap<String, Asset>,
 }
 
 fn stable() -> String {
@@ -66,6 +70,8 @@ pub struct RegVersion {
     pub manifest_version: u64,
     #[serde(rename = "minAppVersion", default)]
     pub min_app_version: Option<String>,
+    #[serde(default)]
+    pub apps: Apps,
     #[serde(rename = "releasedAt", default)]
     pub released_at: Option<String>,
     /// 그 버전의 변경 사항 (플러그인 저장소 CHANGELOG 의 마크다운)
@@ -178,11 +184,11 @@ fn sig_error() -> AppError {
         .with_key("server.error.plugin_registry_signature", Default::default())
 }
 
-/// 이 플랫폼 · 앱 버전 · 채널에서 깔 수 있는 버전. `want` 가 있으면 그 버전만.
+/// 이 플랫폼 · 앱 · 채널에서 깔 수 있는 버전. `host` 가 None 이면 앱은 보지 않는다. `want` 가 있으면 그 버전만.
 pub fn pick<'a>(
     p: &'a RegPlugin,
     platform: &str,
-    app_version: Option<&str>,
+    host: Option<Host<'_>>,
     beta: bool,
     want: Option<&str>,
 ) -> Option<(&'a RegVersion, &'a Asset)> {
@@ -193,10 +199,7 @@ pub fn pick<'a>(
         .iter()
         .filter(|v| want.is_none_or(|w| w == v.version))
         .filter(|v| MANIFEST_VERSIONS.contains(&v.manifest_version))
-        .filter(|v| {
-            let min = v.min_app_version.as_deref();
-            app_version.is_none_or(|app| min.is_none_or(|m| !newer(m, app)))
-        })
+        .filter(|v| host.is_none_or(|h| h.lacks(&v.apps, v.min_app_version.as_deref()).is_none()))
         .filter_map(|v| {
             v.assets
                 .get(platform)
@@ -415,7 +418,8 @@ mod tests {
     fn picks_newest_asset_for_platform() {
         let reg: Registry = serde_json::from_str(REAL).unwrap();
         let hello = reg.plugins.iter().find(|p| p.id == "hello").unwrap();
-        let (v, a) = pick(hello, "macos-arm64", Some("0.1.0"), false, None).unwrap();
+        let app = |v| Some(Host(Some(v)));
+        let (v, a) = pick(hello, "macos-arm64", app("0.1.0"), false, None).unwrap();
         assert!(
             hello
                 .versions
@@ -423,10 +427,10 @@ mod tests {
                 .all(|x| !newer(&x.version, &v.version))
         );
         assert!(a.url.ends_with("-macos-arm64.tar.gz"));
-        assert!(pick(hello, "beos-x64", Some("0.1.0"), false, None).is_none());
-        assert!(pick(hello, "macos-arm64", Some("0.0.1"), false, None).is_none());
+        assert!(pick(hello, "beos-x64", app("0.1.0"), false, None).is_none());
+        assert!(pick(hello, "macos-arm64", app("0.0.1"), false, None).is_none());
         assert!(pick(hello, "macos-arm64", None, false, None).is_some());
-        assert!(pick(hello, "macos-arm64", Some("9.0.0"), false, Some("0.0.9")).is_none());
+        assert!(pick(hello, "macos-arm64", app("9.0.0"), false, Some("0.0.9")).is_none());
     }
 
     #[test]

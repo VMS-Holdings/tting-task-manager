@@ -2,6 +2,8 @@
   "prev": "이전 그림",
   "next": "다음 그림",
   "zoom": "크게 보기",
+  "play": "영상 재생",
+  "pause": "영상 멈춤",
   "uses_ai": "AI",
   "flow_out": "받는 것"
 }

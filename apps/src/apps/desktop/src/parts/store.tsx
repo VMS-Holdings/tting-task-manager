@@ -1,6 +1,6 @@
-// 플러그인 · 마켓플레이스가 같이 쓰는 소개 부품: 그림 · 목록 칸 · 화면 갤러리 · 좋은 점 · 사용 방법 · 작동 흐름
+// 플러그인 · 마켓플레이스가 같이 쓰는 소개 부품: 그림 · 목록 칸 · 소개 영상 · 화면 갤러리 · 좋은 점 · 사용 방법 · 작동 흐름
 import { Badge, Button, Card, Dialog, DialogContent, IconButton, cn } from '@tting-task-manager/ui'
-import { ArrowDown, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Play } from 'lucide-react'
 import * as React from 'react'
 import { call } from '../api'
 import type { AboutStep } from '../api-types'
@@ -101,6 +101,66 @@ export function StoreSection({ title, children }: { title: string; children: Rea
       <h3 className="text-heading font-semibold text-ink">{title}</h3>
       {children}
     </section>
+  )
+}
+
+/** 영상 주소. 받는 중이면 undefined, 없거나 받지 못했으면 null. CSP 가 data: 영상을 막아 blob 으로 만든다 */
+function useShortUrl(plugin: string | null): string | null | undefined {
+  const lang = useLang()
+  const [url, setUrl] = React.useState<string | null | undefined>(plugin ? undefined : null)
+  React.useEffect(() => {
+    if (!plugin) return setUrl(null)
+    let made: string | null = null
+    let live = true
+    setUrl(undefined)
+    call('plugins.about_short', { id: plugin }).then(
+      ({ type, data }) => {
+        if (!live) return
+        made = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type }))
+        setUrl(made)
+      },
+      () => live && setUrl(null),
+    )
+    return () => {
+      live = false
+      if (made) URL.revokeObjectURL(made)
+    }
+  }, [lang, plugin])
+  return url
+}
+
+/** 세로 소개 영상을 화면 갤러리 옆에 둔다. 영상이 없으면 갤러리만 그대로 나온다 */
+export function ShortBeside({ plugin, children }: { plugin: string | null; children: React.ReactNode }) {
+  const url = useShortUrl(plugin)
+  const [broken, setBroken] = React.useState<string | null>(null)
+  if (url === null || (url && broken === url)) return children
+  return (
+    <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="aspect-[9/16] w-full max-w-72 overflow-hidden max-md:mx-auto rounded-xl border border-line bg-muted">{url ? <ShortVideo url={url} onBroken={() => setBroken(url)} /> : null}</div>
+      {children}
+    </div>
+  )
+}
+
+/** 소리 없이 저절로 되풀이되고 누르면 멈춘다. 움직임을 줄이라고 한 컴퓨터에서는 눌러야 돈다 */
+function ShortVideo({ url, onBroken }: { url: string; onBroken: () => void }) {
+  const t = useT()
+  const video = React.useRef<HTMLVideoElement>(null)
+  const [playing, setPlaying] = React.useState(false)
+  const [still] = React.useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const toggle = () => {
+    const v = video.current
+    if (v) void (v.paused ? v.play().catch(() => {}) : v.pause())
+  }
+  return (
+    <button type="button" onClick={toggle} aria-label={t(playing ? 'store.pause' : 'store.play')} className="relative block size-full">
+      <video ref={video} src={url} muted loop playsInline autoPlay={!still} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={onBroken} className="size-full object-cover" />
+      {playing ? null : (
+        <span aria-hidden className="absolute inset-0 m-auto flex size-12 items-center justify-center rounded-full border border-line bg-panel text-ink shadow-card [&_svg]:size-5">
+          <Play />
+        </span>
+      )}
+    </button>
   )
 }
 

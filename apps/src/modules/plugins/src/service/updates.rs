@@ -1,6 +1,7 @@
 //! 새 버전 확인과 알림, 자동 업데이트, 버전마다의 변경 사항 (`plugins.changes`).
 
 use super::*;
+use crate::apps::Lack;
 
 /// 변경 사항 하나가 화면으로 나가는 길이.
 const NOTES_MAX_CHARS: usize = 8000;
@@ -209,10 +210,11 @@ impl PluginService {
                     !registry::newer(&v.version, t)
                         && installed.is_some_and(|cur| registry::newer(&v.version, cur))
                 });
-                let needs_app = v.min_app_version.as_ref().filter(|min| {
-                    self.app_version
-                        .as_ref()
-                        .is_some_and(|app| registry::newer(min, app))
+                let lack = self.host().lacks(&v.apps, v.min_app_version.as_deref());
+                let other_app = lack == Some(Lack::App);
+                let needs_app = lack.and_then(|l| match l {
+                    Lack::Version(v) => Some(v),
+                    Lack::App => None,
                 });
                 json!({
                     "version": v.version,
@@ -222,6 +224,7 @@ impl PluginService {
                     "installed": installed == Some(v.version.as_str()),
                     "new": coming,
                     "needs_app": needs_app,
+                    "other_app": other_app,
                 })
             })
             .collect();

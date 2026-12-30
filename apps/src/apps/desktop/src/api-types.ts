@@ -1894,6 +1894,8 @@ export interface PluginChange {
   new: boolean
   /** 먼저 올려야 하는 앱 버전 */
   needs_app?: string | null
+  /** 이 앱에서 쓸 수 없는 버전 */
+  other_app?: boolean
 }
 /** 공식 저장소 밖에서 온 곳: 등록한 GitHub 저장소(`owner/name`)나 고른 파일 · 폴더의 이름 */
 export type PluginFrom = { repo: string; file?: undefined } | { file: string; repo?: undefined }
@@ -1932,6 +1934,8 @@ export interface PluginItem {
   permissions?: PluginPermissions
   requires?: PluginRequires
   platforms?: string[]
+  /** 되는 앱의 이름. tting-task-manager 가 앞에 온다 */
+  apps?: string[]
 }
 /** 소개 그림 하나와 그 글. `image` 는 소개 꾸러미 안의 이름 */
 export interface AboutCard {
@@ -1959,6 +1963,8 @@ export interface PluginCatalogItem {
   from?: PluginFrom | null
   /** 소개가 있다 (`plugins.about` 로 받는다) */
   about?: boolean
+  /** 소개 영상이 있다 (`plugins.about_short` 로 받는다) */
+  short?: boolean
   name: string
   description: string
   category: string
@@ -1967,10 +1973,12 @@ export interface PluginCatalogItem {
   latest: string | null
   size: number | null
   available: boolean
-  /** `no_build`: 저장소에 받을 묶음을 아직 올리지 않았다 */
-  unavailable?: 'app_version' | 'platform' | 'no_build' | null
+  /** `no_build`: 저장소에 받을 묶음을 아직 올리지 않았다. `other_app`: 다른 앱의 플러그인이다 */
+  unavailable?: 'app_version' | 'other_app' | 'platform' | 'no_build' | null
   min_app_version?: string | null
   platforms: string[]
+  /** 되는 앱의 이름. tting-task-manager 가 앞에 온다 */
+  apps?: string[]
   installed: string | null
 }
 /** 등록한 GitHub 저장소 하나 */

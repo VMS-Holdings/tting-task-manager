@@ -32,7 +32,7 @@ import { AppTile } from '../../shell/AppTile'
 import { act, useLatest } from '../../shell/data'
 import { go, type ScreenProps } from '../../shell/nav'
 import { Installing, usePluginActions } from './actions'
-import { type Entry, installState, matchEntry, placeOf } from './model'
+import { appsOf, type Entry, installState, matchEntry, placeOf } from './model'
 import { PluginDetail } from './PluginDetail'
 import { SourceSettings } from './PluginSettings'
 import { PluginSources } from './PluginSources'
@@ -197,6 +197,9 @@ function PluginCard({ entry, actions }: { entry: Entry; actions: ReturnType<type
           </div>
           <p className="mt-0.5 line-clamp-2 text-sub text-ink2">{entry.description}</p>
           {entry.from ? <p className="mt-1 truncate text-meta text-ink2">{placeOf(entry.from)}</p> : null}
+          <p className="mt-1 text-meta text-ink2" data-testid="plugin-apps">
+            {appsText(entry, t)}
+          </p>
         </div>
         <div className="flex h-10 shrink-0 items-center" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           {p ? (
@@ -255,9 +258,17 @@ function SkillList({ items }: { items: PluginItem[] }) {
   )
 }
 
-/** 못 까는 까닭: 앱이 낮으면 필요한 버전, 올린 묶음이 없으면 그 사실, 아니면 이 컴퓨터용 판 없음 */
+/** 되는 앱: 하나뿐이면 「tting-task-manager 전용」 */
+export function appsText(entry: Entry, t: ReturnType<typeof useT>): string {
+  const [app, ...more] = appsOf(entry)
+  if (!app) return ''
+  return more.length ? [app, ...more].join(' · ') : t('plugins.only_app', { app })
+}
+
+/** 못 까는 까닭: 앱이 낮으면 필요한 버전, 다른 앱의 것이거나 올린 묶음이 없으면 그 사실, 아니면 이 컴퓨터용 판 없음 */
 function unavailableText(entry: Entry, t: ReturnType<typeof useT>): string {
   const c = entry.catalog
   if (c?.unavailable === 'no_build') return t('plugins.no_build')
+  if (c?.unavailable === 'other_app') return t('plugins.other_app')
   return c?.unavailable === 'app_version' && c.min_app_version ? t('plugins.needs_app', { version: c.min_app_version }) : t('plugins.unavailable')
 }

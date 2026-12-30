@@ -3,6 +3,7 @@
 
 pub mod access;
 mod activity;
+pub mod apps;
 mod bundle;
 mod confine;
 mod db;
@@ -251,6 +252,9 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     });
     r.handle(&s, "plugins.about_image", |c, a: ImageArgs| async move {
         c.about_image(&a.id, &a.name).await
+    });
+    r.handle(&s, "plugins.about_short", |c, a: IdArgs| async move {
+        c.about_short(&a.id).await
     });
     r.handle(&s, "plugins.install", |c, a: InstallArgs| async move {
         let from = a.repo.map(outside::Outside::Repo);

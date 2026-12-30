@@ -340,6 +340,7 @@ interface Methods {
   'plugins.catalog': [{ refresh?: boolean }, T.PluginCatalog]
   'plugins.about': [{ id: string }, T.PluginAbout | null]
   'plugins.about_image': [{ id: string; name: string }, { url: string }]
+  'plugins.about_short': [{ id: string }, { type: string; data: string }]
   'plugins.install': [{ id: string; repo?: string; version?: string; consent?: string }, T.PluginInstallResult]
   'plugins.install_file': [{ path: string; id?: string; consent?: string }, T.PluginInstallResult]
   'plugins.add_source': [{ address: string }, { repo: string }]
