@@ -12,7 +12,8 @@ import { type ScreenProps } from '../../shell/nav'
 export default function PluginScreen({ route, active }: ScreenProps) {
   const t = useT()
   const id = route.key ?? ''
-  const frameRoute = React.useMemo(() => ({ screen: 'plugin', key: id }), [id])
+  // 파일 화면에서 열렸으면 공유한 폴더(`tab`)와 그 아래 파일(`doc`)이 온다
+  const frameRoute = React.useMemo(() => ({ screen: 'plugin', key: id, ...(route.tab && route.doc ? { file: { root: route.tab, path: route.doc }, seq: route.seq } : {}) }), [id, route.tab, route.doc, route.seq])
   const frame = useLatest('plugins.frame', { id }, { active, skip: !id, scopes: ['plugins', 'settings'] })
   const body = !id ? (
     <EmptyState icon={<Puzzle />} title={t('plugins.frame_missing')} />

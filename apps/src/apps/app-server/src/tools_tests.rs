@@ -408,6 +408,27 @@ const LEFT_OUT: &[(&str, &[&str])] = &[
             "work.run_control",
         ],
     ),
+    (
+        "공유한 폴더의 파일 도구(list_shared_folders · list_files · read_file · write_file)는 앱 안 대화와 Run 에만 싣는다. 바깥 에이전트 서버는 도구 상한에 닿아 있고, 바깥 에이전트는 이 컴퓨터의 파일을 직접 읽는다",
+        &[
+            "disk.create",
+            "disk.list",
+            "disk.read",
+            "disk.roots",
+            "disk.write",
+        ],
+    ),
+    (
+        "폴더를 공유하고 그만두는 일, 옮기기 · 이름 바꾸기 · 휴지통은 사람이 파일 화면에서 한다. AI 는 공유한 폴더 안에서 읽고 쓰기만 한다",
+        &[
+            "disk.grant",
+            "disk.path",
+            "disk.rename",
+            "disk.revoke",
+            "disk.transfer",
+            "disk.trash",
+        ],
+    ),
 ];
 
 /// Slack · Figma 도구는 따로 낸다. 읽기만 하는 것은 정해진 이름이고(앱 안 작업이 묻지 않고 쓴다), 나머지는 보내기 하나다.

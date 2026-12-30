@@ -193,7 +193,11 @@ impl PluginService {
             return Err(AppError::forbidden("built-in plugin")
                 .with_key("server.error.plugin_builtin", vars(&[("id", id)])));
         }
-        if state::dev_dir(&self.ctx.paths, id).is_some() {
+        if let Some((dir, _)) = state::dev_dir(&self.ctx.paths, id) {
+            if state::is_bundled(&dir) {
+                return Err(AppError::forbidden("built-in plugin")
+                    .with_key("server.error.plugin_builtin", vars(&[("id", id)])));
+            }
             return Err(
                 AppError::conflict(format!("{id} runs from a development folder"))
                     .with_key("server.error.plugin_dev", vars(&[("id", id)])),
@@ -418,6 +422,10 @@ impl PluginService {
                 self.start(&dir, true).await?
             } else {
                 self.deactivate(id).await
+            }
+            if state::is_bundled(&dir) {
+                state::set_off(&self.ctx.paths, id, !enabled)?;
+                self.changed();
             }
             return Ok(json!({"id": id, "enabled": enabled, "dev": true}));
         }

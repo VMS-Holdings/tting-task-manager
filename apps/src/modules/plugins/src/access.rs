@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 /// 범위 → 그 범위로 부를 수 있는 앱 RPC. 여기에 없는 RPC(설정 · 비밀 · 계정 · 플러그인)는 열지 않는다.
-const SCOPES: [(&str, &[&str]); 16] = [
+const SCOPES: [(&str, &[&str]); 18] = [
     (
         "tasks:read",
         &[
@@ -127,6 +127,9 @@ const SCOPES: [(&str, &[&str]); 16] = [
             "jobs.delete",
         ],
     ),
+    // 공유한 폴더의 파일. 옮기기 · 휴지통은 열지 않는다 (사람이 파일 화면에서 한다)
+    ("disk:read", &["disk.roots", "disk.list", "disk.read"]),
+    ("disk:write", &["disk.write", "disk.create", "disk.rename"]),
     (
         "process:read",
         &[

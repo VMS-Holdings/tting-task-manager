@@ -379,5 +379,12 @@
   "error.no_claude_code": "O Claude Code não foi encontrado neste computador. Execute-o uma vez e ative de novo.",
   "error.program_not_opened": "Não foi possível abrir {name}. Escolha de novo em Configurações → Remote.",
   "error.not_a_program": "Isso não é um programa, então não foi adicionado.",
-  "error.too_many_programs": "Você pode adicionar até {max} programas."
+  "error.too_many_programs": "Você pode adicionar até {max} programas.",
+  "error.disk_not_allowed": "O app não tem acesso a esta pasta: {path}",
+  "error.disk_exists": "Já existe algo chamado {name}.",
+  "error.disk_into_itself": "{name} não pode ser movida nem copiada para dentro de si mesma.",
+  "error.disk_not_text": "{name} não é um arquivo de texto que o app consiga abrir.",
+  "error.disk_changed": "{name} mudou no disco depois que você abriu. Abra de novo antes de salvar.",
+  "error.disk_name": "Este nome não pode ser usado: {name}",
+  "error.disk_too_big": "{name} tem mais de 1 MB, então o app não consegue abrir nem salvar."
 }

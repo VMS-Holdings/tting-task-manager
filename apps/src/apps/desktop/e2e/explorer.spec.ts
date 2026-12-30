@@ -124,7 +124,7 @@ test('Explorer and folders are basic features: the Plugins screen does not list 
   await expect(page.locator('[data-tasks-bar]').getByRole('radio')).toHaveText(['Board', 'List'])
   await open(page, 'plugins')
   await expect(page.locator('[data-screen="plugins"] [data-plugin="hello"]')).toBeVisible()
-  await expect(page.locator('[data-screen="plugins"] [data-plugin]')).toHaveCount(2)
+  await expect(page.locator('[data-screen="plugins"] :is([data-plugin="explorer"], [data-plugin="folders"])')).toHaveCount(0)
 })
 
 test('Help has the folder keys and the pictures of the folder screen', async ({ page }) => {

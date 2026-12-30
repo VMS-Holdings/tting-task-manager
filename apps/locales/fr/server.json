@@ -379,5 +379,12 @@
   "error.no_claude_code": "Claude Code est introuvable sur cet ordinateur. Lancez-le une fois, puis réactivez cette option.",
   "error.program_not_opened": "Impossible d’ouvrir {name}. Choisissez-le à nouveau dans Réglages → Remote.",
   "error.not_a_program": "Ce n’est pas un programme, il n’a donc pas été ajouté.",
-  "error.too_many_programs": "Vous pouvez ajouter jusqu’à {max} programmes."
+  "error.too_many_programs": "Vous pouvez ajouter jusqu’à {max} programmes.",
+  "error.disk_not_allowed": "L’app n’a pas accès à ce dossier : {path}",
+  "error.disk_exists": "Un élément nommé {name} existe déjà.",
+  "error.disk_into_itself": "{name} ne peut pas être déplacé ni copié dans lui-même.",
+  "error.disk_not_text": "{name} n’est pas un fichier texte que l’app peut ouvrir.",
+  "error.disk_changed": "{name} a changé sur le disque après son ouverture. Rouvrez-le avant d’enregistrer.",
+  "error.disk_name": "Ce nom ne peut pas être utilisé : {name}",
+  "error.disk_too_big": "{name} dépasse 1 Mo : l’app ne peut ni l’ouvrir ni l’enregistrer."
 }

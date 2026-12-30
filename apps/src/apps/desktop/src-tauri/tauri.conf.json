@@ -6,8 +6,8 @@
   "build": {
     "devUrl": "http://127.0.0.1:5373",
     "frontendDist": "../dist",
-    "beforeDevCommand": "pnpm dev",
-    "beforeBuildCommand": "pnpm build"
+    "beforeDevCommand": "pnpm --filter @tting-task-manager/bundled build && pnpm dev",
+    "beforeBuildCommand": "pnpm --filter @tting-task-manager/bundled build && pnpm build"
   },
   "app": {
     "windows": [

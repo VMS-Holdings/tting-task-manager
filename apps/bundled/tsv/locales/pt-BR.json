@@ -1,0 +1,9 @@
+{
+  "name": "Visualizador de TSV",
+  "description": "Abre como tabela os arquivos separados por tabulação das pastas que você compartilhou.",
+  "home_desc": "Abra um arquivo .tsv por Arquivos.",
+  "empty_file": "Este arquivo está vazio.",
+  "loading": "Carregando…",
+  "rows": "Linhas: {n}",
+  "rows_of": "Linhas: {n} de {total}"
+}

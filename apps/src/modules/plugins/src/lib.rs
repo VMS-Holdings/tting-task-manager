@@ -76,6 +76,11 @@ fn service(ctx: &Arc<Ctx>) -> Arc<PluginService> {
     s
 }
 
+/// 앱과 함께 나가는 플러그인의 폴더를 정한다. 앱 서버가 플러그인을 띄우기 전에 부른다.
+pub fn set_bundled_root(root: std::path::PathBuf) {
+    state::set_bundled_root(root);
+}
+
 /// 활동 기록에 붙이는 플러그인 표시 이름 (`Ctx::actor_name`).
 pub fn display_name(ctx: &Ctx, id: &str) -> Option<String> {
     let lang = ctx.lang();

@@ -216,6 +216,7 @@ fn an_approval_asked_while_away_can_be_answered() {
 fn a_denied_tool_still_gets_an_answer() {
     let mut b = Bench::start();
     let deny = |b: &Bench, work: &str| {
+        let answered = b.allowed().len();
         let r = b.room(bench::AGY);
         b.send(&r, work);
         b.until("asked", || b.approvals(&r).len() == 1);
@@ -224,6 +225,8 @@ fn a_denied_tool_still_gets_an_answer() {
             "chat.approve",
             json!({"session": r, "request_id": id, "allow": false}),
         );
+        // 답은 뒤에서 보낸다: CLI 에 닿기 전에 앱 서버를 끄면 카드가 다시 떠서 턴이 끝나지 않는다
+        b.until("the answer arrived", || b.allowed().len() > answered);
         r
     };
     let mut rooms = vec![deny(&b, "@@ask 0 0")];

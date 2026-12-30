@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use tting_task_manager_base::{AppError, AppResult};
 use tting_task_manager_config::Paths;
 
@@ -129,7 +130,7 @@ struct DevFile {
 }
 
 /// 개발 폴더: `TTING_TASK_MANAGER_PLUGIN_DEV=/abs/a:/abs/b` 와, 앱을 켜 둔 채 고치는 `plugins/dev.json` 의 `{"dirs": ["/abs/a"]}`.
-pub fn dev_dirs(paths: &Paths) -> Vec<PathBuf> {
+pub fn sideload_dirs(paths: &Paths) -> Vec<PathBuf> {
     let env = std::env::var_os("TTING_TASK_MANAGER_PLUGIN_DEV").unwrap_or_default();
     let mut dirs: Vec<PathBuf> = std::env::split_paths(&env).collect();
     let file: DevFile = strict(&paths.plugins_dir().join("dev.json")).unwrap_or_else(|e| {
@@ -140,6 +141,85 @@ pub fn dev_dirs(paths: &Paths) -> Vec<PathBuf> {
     let mut seen = std::collections::HashSet::new();
     dirs.retain(|d| d.is_absolute() && d.join("plugin.json").is_file() && seen.insert(d.clone()));
     dirs
+}
+
+static BUNDLED_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// 앱과 함께 나가는 플러그인들의 폴더. 앱 서버가 뜰 때 한 번 정한다 (시험은 정하지 않아 레포의 것을 싣지 않는다).
+pub fn set_bundled_root(root: PathBuf) {
+    let _ = BUNDLED_ROOT.set(root);
+}
+
+/// 앱과 함께 나가는 플러그인 폴더들 (`<root>/<id>/plugin.json`).
+pub fn bundled_dirs() -> Vec<PathBuf> {
+    let Some(root) = BUNDLED_ROOT.get() else {
+        return vec![];
+    };
+    let mut dirs: Vec<PathBuf> = std::fs::read_dir(root)
+        .map(|rd| rd.flatten().map(|e| e.path()).collect())
+        .unwrap_or_default();
+    dirs.retain(|d| d.join("plugin.json").is_file());
+    dirs.sort();
+    dirs
+}
+
+pub(crate) fn is_bundled(dir: &Path) -> bool {
+    bundled_dirs().iter().any(|d| d == dir)
+}
+
+fn id_of(dir: &Path) -> Option<String> {
+    read_manifest(dir).ok().map(|m| m.id)
+}
+
+/// 설치를 거치지 않고 폴더에서 바로 띄우는 것: 개발 폴더와, 앱과 함께 나가는 플러그인. 같은 id 면 개발 폴더가 앞선다.
+pub fn dev_dirs(paths: &Paths) -> Vec<PathBuf> {
+    let mut dirs = sideload_dirs(paths);
+    let mine: Vec<String> = dirs.iter().filter_map(|d| id_of(d)).collect();
+    dirs.extend(
+        bundled_dirs()
+            .into_iter()
+            .filter(|d| id_of(d).is_none_or(|id| !mine.contains(&id))),
+    );
+    dirs
+}
+
+/// 앱과 함께 나가는 플러그인은 설치 기록이 없어, 꺼 둔 것을 `<data>/os.json` 의 `disabled` 에 `plugin:<id>` 로 적는다.
+/// 이 파일에는 다른 값도 있을 수 있어 `disabled` 만 고친다.
+fn off_file(paths: &Paths) -> PathBuf {
+    paths.data_dir().join("os.json")
+}
+
+fn off_key(id: &str) -> String {
+    format!("plugin:{id}")
+}
+
+pub(crate) fn is_off(paths: &Paths, id: &str) -> bool {
+    let all: Value = lenient(&off_file(paths));
+    let key = off_key(id);
+    all["disabled"]
+        .as_array()
+        .is_some_and(|l| l.iter().any(|v| v == &key))
+}
+
+/// 앱과 함께 나가는 플러그인을 켜거나 끈 것을 남긴다. 다음에 앱을 켤 때도 그대로다.
+pub(crate) fn set_off(paths: &Paths, id: &str, off: bool) -> AppResult<()> {
+    let f = off_file(paths);
+    let mut all: serde_json::Map<String, Value> = strict(&f)?;
+    let key = off_key(id);
+    let mut list: Vec<Value> = all
+        .get("disabled")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    list.retain(|v| v != &key);
+    if off {
+        list.push(json!(key));
+    }
+    all.insert("disabled".into(), json!(list));
+    std::fs::create_dir_all(paths.data_dir()).map_err(AppError::internal)?;
+    let tmp = f.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_string_pretty(&all)?).map_err(AppError::internal)?;
+    std::fs::rename(tmp, f).map_err(AppError::internal)
 }
 
 /// 플러그인을 이루는 것. 나머지(소스 · 빌드 중간 파일)가 바뀌어도 다시 띄우지 않는다.
