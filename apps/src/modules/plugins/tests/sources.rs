@@ -28,6 +28,8 @@ struct Hub {
     files: HashMap<String, Vec<u8>>,
     /// 토큰이 있어야 보이는 저장소
     private: Vec<String>,
+    /// 로그인 없이 읽는 한도를 다 썼다
+    spent: bool,
     asked: Vec<String>,
 }
 type Shared = Arc<Mutex<Hub>>;
@@ -41,6 +43,9 @@ async fn github(
     hub.asked.push(path.clone());
     let repo = path.splitn(3, '/').take(2).collect::<Vec<_>>().join("/");
     let bearer = headers.get("authorization").and_then(|v| v.to_str().ok());
+    if hub.spent && bearer.is_none() {
+        return (StatusCode::FORBIDDEN, [("x-ratelimit-remaining", "0")]).into_response();
+    }
     if hub.private.contains(&repo) && bearer != Some(&format!("Bearer {TOKEN}")) {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -467,6 +472,29 @@ async fn several_repositories_and_what_cannot_be_added() {
     let before = copies();
     f.svc.catalog(true).await.unwrap();
     assert_eq!(copies(), before);
+}
+
+#[tokio::test]
+async fn the_limit_without_an_account_does_not_hide_what_the_account_was_told() {
+    let f = Fixture::new().await;
+    f.push("acme/two", "main", &[("README.md", "x".into())], &[]);
+    f.push(
+        "acme/two",
+        "team/next",
+        &screen_files("a/", "two", "1.0.0", "b"),
+        &[],
+    );
+    f.hub.lock().unwrap().spent = true;
+    let e = f.svc.add_source("acme/two").await.unwrap_err();
+    assert_eq!(e.key(), Some("server.error.plugin_source_limited"));
+
+    f.sign_in().await;
+    let e = f.svc.add_source("acme/none").await.unwrap_err();
+    assert_eq!(e.key(), Some("server.error.plugin_source_no_access"));
+    let next = "https://github.com/acme/two/tree/team/next/a";
+    f.svc.add_source(next).await.unwrap();
+    let saved = f.ctx.config().plugins.sources;
+    assert_eq!(saved[0].branch.as_deref(), Some("team/next"));
 }
 
 #[tokio::test]

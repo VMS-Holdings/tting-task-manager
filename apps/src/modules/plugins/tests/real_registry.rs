@@ -226,7 +226,7 @@ async fn installs_and_runs_every_registry_plugin() {
 }
 
 /// 플러그인 저장소를 공식이 아닌 등록한 저장소로 두고 실제 GitHub 에서 읽는다. `GITHUB_TOKEN` 이 있으면 그 계정으로 읽고,
-/// `PRIVATE_REPO` 도 있으면 그 비공개 저장소를 여는 것까지 본다.
+/// `PRIVATE_REPO` 도 있으면 그 비공개 저장소를 여는 것까지, `BRANCH` 가 있으면 그 브랜치 주소로 등록하는 것까지 본다.
 #[tokio::test]
 #[ignore = "network"]
 async fn installs_from_a_registered_repository() {
@@ -260,14 +260,14 @@ async fn installs_from_a_registered_repository() {
         eprintln!("{repo} → {:?}", e.key());
         assert_eq!(e.key(), Some("server.error.plugin_none_found"));
     }
-    svc.add_source(&format!(
-        "https://github.com/{REPO}/tree/docs/hello-engine-only"
-    ))
-    .await
-    .unwrap();
-    let sources = ctx.config().plugins.sources.clone();
-    assert_eq!(sources[0].branch.as_deref(), Some("docs/hello-engine-only"));
-    svc.remove_source(REPO).await.unwrap();
+    if let Ok(branch) = std::env::var("BRANCH") {
+        svc.add_source(&format!("https://github.com/{REPO}/tree/{branch}"))
+            .await
+            .unwrap();
+        let sources = ctx.config().plugins.sources.clone();
+        assert_eq!(sources[0].branch.as_deref(), Some(branch.as_str()));
+        svc.remove_source(REPO).await.unwrap();
+    }
 
     let start = Instant::now();
     svc.add_source(&format!("https://github.com/{REPO}"))
