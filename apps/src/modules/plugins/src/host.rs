@@ -16,6 +16,8 @@ use tokio::process::{Child, ChildStdin, Command};
 use tokio::sync::{Mutex, oneshot};
 use tting_task_manager_base::{AppError, AppResult};
 
+use crate::activity::Activity;
+
 /// 사용자에게 그대로 보여 줄 오류 코드.
 pub const USER_ERROR: i64 = -32000;
 
@@ -41,6 +43,7 @@ pub struct Proc {
     next: AtomicU64,
     child: Mutex<Option<Child>>,
     alive: Arc<AtomicBool>,
+    activity: Arc<Activity>,
 }
 
 async fn write_line(stdin: &Mutex<Option<ChildStdin>>, v: &Value) -> bool {
@@ -82,7 +85,12 @@ pub fn inherited_env() -> Vec<(String, String)> {
 const DISPOSE_GRACE: Duration = Duration::from_secs(30);
 
 impl Proc {
-    pub fn spawn(id: &str, spec: SpawnSpec, reverse: Reverse) -> AppResult<Arc<Self>> {
+    pub fn spawn(
+        id: &str,
+        spec: SpawnSpec,
+        reverse: Reverse,
+        activity: Arc<Activity>,
+    ) -> AppResult<Arc<Self>> {
         if let Some(d) = spec.log.parent() {
             let _ = std::fs::create_dir_all(d);
         }
@@ -123,6 +131,7 @@ impl Proc {
             next: AtomicU64::new(1),
             child: Mutex::new(Some(child)),
             alive: alive.clone(),
+            activity: activity.clone(),
         });
         let pid = id.to_string();
         let me = Arc::downgrade(&p);
@@ -146,7 +155,9 @@ impl Proc {
                     let params = msg.get("params").cloned().unwrap_or(Value::Null);
                     let rev = reverse.clone();
                     let stdin = stdin.clone();
+                    let busy = activity.reverse();
                     tokio::spawn(async move {
+                        let _busy = busy;
                         let resp = match rev(method, params).await {
                             Ok(r) => json!({"jsonrpc": "2.0", "id": rid, "result": r}),
                             Err((code, message)) => {
@@ -218,6 +229,7 @@ impl Proc {
         if !self.is_alive() {
             return Err(not_running(&self.id));
         }
+        let _busy = self.activity.request(method);
         let id = self.next.fetch_add(1, Ordering::SeqCst);
         let (tx, rx) = oneshot::channel();
         self.pending.lock().await.insert(id, tx);

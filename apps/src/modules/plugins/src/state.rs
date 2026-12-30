@@ -25,6 +25,9 @@ pub struct PluginState {
     /// 알림으로 알린 새 버전. 같은 버전은 한 번만 알린다.
     #[serde(default)]
     pub told: Option<String>,
+    /// 앱이 스스로 올리지 않는 버전: 권한을 더 청하거나, 켜지지 않아 되돌렸다. 사람이 누르면 올린다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<String>,
     /// 마지막 업데이트가 실패한 까닭 (`AppError::body`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update_error: Option<serde_json::Value>,

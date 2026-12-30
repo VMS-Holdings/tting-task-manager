@@ -4,6 +4,7 @@ import { getLang, t, type MsgKey } from '../i18n'
 import { ACTION_SCOPES, openMethods } from '../screens/plugins/model'
 import WINDOW_MANIFEST from '../../../../plugins/window/plugin.json'
 import { PLUGIN_UPDATE, PLUGIN_VIEWS } from './data'
+import { SETTINGS } from './system'
 import { FixtureError, type Handlers } from './types'
 import { changed } from './changed'
 
@@ -106,6 +107,11 @@ const changesOf = (id: string): PluginChange[] => {
 }
 const UPDATE_REFUSED = { code: 'unavailable', key: 'server.error.plugin_download_failed', vars: { id: 'daily_article' }, message: 'connection reset' }
 let updateTried = false
+let consentAsked = false
+const planOf = (p: PluginItem): PluginItem['update_plan'] => {
+  if (!p.update || !p.enabled || !SETTINGS.plugins?.auto_update) return null
+  return consentAsked ? 'consent' : 'auto'
+}
 
 /** `?seed=views`: Hello 가 화면마다 보기를 하나 더하고, 사람 화면은 원래 보기도 바꾸려 한다 */
 const addedViews = (slot: string): PluginView[] => {
@@ -193,7 +199,7 @@ const ABOUT: Record<string, PluginAbout> = {
 const consentOf = (id: string) => `consent-${id}`
 
 export default {
-  'plugins.list': () => ({ items: [...installed.values()], dev: false }),
+  'plugins.list': () => ({ items: [...installed.values()].map((p) => ({ ...p, update_plan: planOf(p) })), dev: false }),
   'plugins.catalog': () => ({
     ...CATALOG,
     items: CATALOG.items.map((i) => ({ ...i, installed: installed.get(i.id)?.version ?? null })),
@@ -223,6 +229,7 @@ export default {
       throw new FixtureError(UPDATE_REFUSED.code, UPDATE_REFUSED.message, UPDATE_REFUSED.key, UPDATE_REFUSED.vars)
     }
     installed.set(id, { ...p, update_error: null })
+    consentAsked = true
     changed('plugins')
     if (consent !== consentOf(id)) return { status: 'consent_required', id, version: p.update, name: p.name, permissions: DAILY, requires: { plugins: [], mcp: [] }, consent: consentOf(id) }
     installed.set(id, { ...p, version: p.update, update: null, update_error: null })

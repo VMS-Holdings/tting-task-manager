@@ -1,6 +1,7 @@
 //! 시험용 가짜 플러그인: hello 와 같은 규약(stdio JSON-RPC · `mcp` 인자면 stdio MCP)을 최소로 따른다.
 
 use std::io::{BufRead, Write};
+use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
@@ -82,7 +83,7 @@ fn main() {
     tting_task_manager_platform::sandbox::run_launcher_if_requested();
     let stdin = std::io::stdin();
     let mut lines = stdin.lock().lines().map_while(Result::ok);
-    let mut out = std::io::stdout().lock();
+    let mut out = std::io::stdout();
     if std::env::args().nth(1).as_deref() == Some("mcp") {
         for l in lines.by_ref() {
             let v: Value = serde_json::from_str(&l).unwrap_or_default();
@@ -105,6 +106,7 @@ fn main() {
         return;
     }
     let mut config = json!({});
+    let mut data = PathBuf::new();
     while let Some(l) = lines.next() {
         let v: Value = serde_json::from_str(&l).unwrap_or_default();
         let Some(method) = v["method"].as_str() else {
@@ -114,7 +116,11 @@ fn main() {
         let result = match method {
             "activate" => {
                 config = v["params"]["host"]["config"].clone();
-                json!({"methods": ["greet", "secret", "set_secret", "account", "run", "env", "host", "other", "probe"], "tick": false, "page": true, "host": v["params"]["host"], "tools": tools()})
+                data = v["params"]["host"]["data_dir"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .into();
+                json!({"methods": ["greet", "secret", "set_secret", "account", "run", "env", "host", "other", "probe"], "tick": true, "page": true, "host": v["params"]["host"], "tools": tools()})
             }
             // 끝낼 것을 허용받은 것보다 많이 끝내려 한다
             "tool" if v["params"]["args"]["id"] == "act" => {
@@ -190,6 +196,19 @@ fn main() {
                     continue;
                 }
             },
+            "tick" => {
+                let mark = data.join("tick");
+                let _ = std::fs::write(&mark, "began");
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(500));
+                    let _ = std::fs::write(&mark, "done");
+                    send(
+                        &mut std::io::stdout(),
+                        &json!({"jsonrpc": "2.0", "id": id, "result": null}),
+                    );
+                });
+                continue;
+            }
             "page" => json!({"status": 200, "html": "<p>page</p>"}),
             "config_changed" => {
                 config = v["params"]["config"].clone();

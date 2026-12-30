@@ -2,6 +2,7 @@
 //! 페이지 서빙 · CLI 심(`tting-task-manager plugin-mcp <id>`).
 
 pub mod access;
+mod activity;
 mod bundle;
 mod confine;
 mod db;
@@ -18,6 +19,7 @@ mod skills;
 pub mod state;
 mod storage;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -35,6 +37,8 @@ pub const BUILTIN_ID: &str = "window";
 pub const SUPERSEDED: [&str; 1] = ["folders"];
 const TICK_EVERY: Duration = Duration::from_secs(60);
 const UPDATES_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+/// 받아 둔 새 버전은 플러그인이 이만큼 쉬었을 때 바꾼다.
+const QUIET: Duration = Duration::from_secs(5 * 60);
 const BUILTIN_MANIFEST: &str = include_str!("../../../plugins/window/plugin.json");
 
 pub(crate) fn superseded(id: &str) -> bool {
@@ -293,15 +297,13 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     r
 }
 
-/// 기동 시 활성화 + 1분 tick + 새 버전 확인 + 언어 변경 전달.
+/// 기동 시 활성화 + 1분 tick + 새 버전 확인과 자동 업데이트 + 언어 변경 전달.
 pub fn spawn_loops(ctx: Arc<Ctx>) {
     let s = service(&ctx);
     let boot = s.clone();
-    tokio::spawn(async move { boot.load_all().await });
-    let updates = s.clone();
-    tting_task_manager_runtime::every("plugins.updates", UPDATES_EVERY, move || {
-        let s = updates.clone();
-        async move { s.check_updates().await }
+    tokio::spawn(async move {
+        boot.load_all().await;
+        spawn_updates(boot);
     });
     let on_change = s.clone();
     let mut rx = ctx.events.subscribe();
@@ -323,6 +325,32 @@ pub fn spawn_loops(ctx: Arc<Ctx>) {
         let s = s.clone();
         async move {
             s.tick_all().await;
+            Ok(())
+        }
+    });
+}
+
+/// 켤 때는 아직 쓰는 플러그인이 없어 바로 바꾸고, 그 뒤로는 1분마다 쉬는 것부터 바꾼다.
+fn spawn_updates(s: Arc<PluginService>) {
+    let starting = AtomicBool::new(true);
+    let checks = s.clone();
+    tting_task_manager_runtime::every("plugins.updates", UPDATES_EVERY, move || {
+        let s = checks.clone();
+        let quiet = if starting.swap(false, Ordering::SeqCst) {
+            Duration::ZERO
+        } else {
+            QUIET
+        };
+        async move {
+            s.check_updates().await?;
+            s.auto_update(quiet).await;
+            Ok(())
+        }
+    });
+    tting_task_manager_runtime::every("plugins.auto_update", TICK_EVERY, move || {
+        let s = s.clone();
+        async move {
+            s.auto_update(QUIET).await;
             Ok(())
         }
     });
