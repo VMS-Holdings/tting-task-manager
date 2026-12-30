@@ -354,3 +354,33 @@ test('the task guide shows a failed sign-in on that service row', async ({ page 
   await expect(notion.getByRole('button', { name: 'Retry' })).toBeVisible()
   await expect(guide.locator('[data-service="trello"]').getByRole('alert')).toHaveCount(0)
 })
+
+test('what Claude Code already has is shown before anything is connected twice', async ({ page }) => {
+  await page.goto(`${APP}/?seed=elsewhere#/settings?tab=connections`)
+  const row = page.locator('[data-elsewhere="claude"]')
+  await expect(row).toContainText(/Slack.*Google Gmail|Google Gmail.*Slack/)
+  await expect(page.getByText('Nothing connected yet')).toHaveCount(0)
+  await expect(service(page, 'slack.messenger')).toContainText('Connected in Claude Code')
+  await expect(service(page, 'google.mail')).toContainText('Connected in Claude Code')
+  // Claude Code 의 GitHub 서버는 붙지 못했다
+  await expect(service(page, 'github')).not.toContainText('Connected in')
+  await row.getByRole('button', { name: 'Show list' }).click()
+  await expect(page.locator('[data-mcp="claude:claude_ai_Slack"]')).toBeInViewport()
+})
+
+test('connectors in the tting account are listed apart, and managed on tting', async ({ page }) => {
+  await page.goto(`${APP}/#/settings?tab=connections`)
+  const team = page.locator('[data-tting-connection="tting-notion-team"]')
+  await expect(team).toContainText('NotionAcme handbook')
+  await expect(team).toContainText('Shared')
+  await expect(page.locator('[data-tting-connection="tting-calendar"]')).toContainText('Disconnected. Reconnect it on tting.')
+  await expect(service(page, 'notion')).toContainText('Connected in your tting account')
+  await expect(service(page, 'google.calendar')).not.toContainText('tting account')
+  await expect(page.getByRole('button', { name: 'Manage on tting' })).toBeVisible()
+
+  await page.goto(`${APP}/#/settings?tab=account`)
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.goto(`${APP}/#/settings?tab=connections`)
+  await expect(page.getByText('Sign in to tting to see the connectors in your account here.')).toBeVisible()
+  await expect(team).toHaveCount(0)
+})

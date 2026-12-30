@@ -43,11 +43,15 @@ pub const TASK_MANAGER_ACCOUNT: &str = "/v1/task-manager/account";
 pub const WEB_URL: &str = "https://app.tting.ai";
 pub const WEB_NOTIFICATIONS: &str = "https://app.tting.ai/notifications";
 
+/// 커넥터를 더하고 끊는 곳.
+pub const WEB_CONNECTORS: &str = "https://app.tting.ai/connectors";
+
 pub fn web_listing(sku_id: &str) -> String {
     format!("{WEB_URL}/market/{sku_id}")
 }
 
 /// 공개 MCP 도구. OAuth 토큰은 MCP 표면과 [`NOTIFICATIONS`] · 리모트 · [`TASK_MANAGER_ACCOUNT`] 경로에만 통한다 (다른 REST 보호 경로는 앱 세션 토큰만 받는다).
 pub const TOOL_LIST_WORKFLOWS: &str = "list_workflows";
+pub const TOOL_LIST_CONNECTORS: &str = "list_connectors";
 pub const TOOL_RUN_WORKFLOW: &str = "run_workflow";
 pub const TOOL_GET_WORKFLOW_RUN: &str = "get_workflow_run";

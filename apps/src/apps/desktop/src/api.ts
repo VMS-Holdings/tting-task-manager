@@ -304,6 +304,7 @@ interface Methods {
   'outputs.release': [{ id: string; revision?: string; again?: boolean }, Ok]
   'tting.status': [{}, T.TtingStatus]
   'tting.check': [{}, { items: T.TtingHealth[] }]
+  'tting.connectors': [{}, { items: T.TtingConnector[]; manage_url: string }]
   'tting.sign_in': [{}, T.ConnectOutcome]
   'tting.sign_out': [{}, { signed_in: false }]
   'remote.status': [{}, T.RemoteStatus]

@@ -1,6 +1,7 @@
 //! tting 서비스 어댑터: 로그인 · 마켓 · 클라우드 실행 · 알림. 로그인 토큰은 accounts 의 계정 `tting` 으로 둔다
 //! (키 저장소 `accounts/tting/oauth`, 갱신은 accounts 단일 갱신자).
 
+pub mod connectors;
 mod country;
 pub mod live;
 mod notices;
@@ -78,6 +79,10 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     });
     r.handle(&ctx, "tting.check", |c, _: NoArgs| async move {
         Ok(json!({ "items": adapter(&c).check().await }))
+    });
+    r.handle(&ctx, "tting.connectors", |c, _: NoArgs| async move {
+        let items = adapter(&c).connectors().await?;
+        Ok(json!({ "items": items, "manage_url": paths::WEB_CONNECTORS }))
     });
     r.handle(&ctx, "tting.sign_in", |c, _: NoArgs| async move {
         let target = Target::tting(&c.config().tting.mcp_url);

@@ -81,7 +81,7 @@ fn account_error(e: AppError) -> AppError {
 }
 
 /// MCP 도구가 업무 거절(`isError`)로 돌려준 코드를 화면 문구로.
-fn tool_error(e: AppError) -> AppError {
+pub(crate) fn tool_error(e: AppError) -> AppError {
     let text = e.to_string();
     if matches!(e, AppError::Forbidden(_)) {
         signed_out()
@@ -242,7 +242,7 @@ impl LiveTting {
         Ok(signed_out())
     }
 
-    async fn session(&self) -> AppResult<Session<'_>> {
+    pub(crate) async fn session(&self) -> AppResult<Session<'_>> {
         let token = self.token().await?;
         Session::open(self.http.as_ref(), &self.mcp_url, &token)
             .await

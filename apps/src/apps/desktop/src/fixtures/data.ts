@@ -22,6 +22,8 @@ export const TEAMS = SEED === 'teams'
 export const SLACK = SEED === 'slack'
 export const FIGMA = SEED === 'figma'
 export const COMPUTERS = SEED === 'computers'
+/** `?seed=elsewhere`: 앱에는 연결한 것이 없고 Claude Code 와 tting 계정에만 연결돼 있는 상태 */
+export const ELSEWHERE = SEED === 'elsewhere'
 /** `?seed=topics`: 주제로 묶은 일반 대화 · 맡긴 일 · 끊긴 답 · 대화가 만든 파일이 있는 상태 (topics.ts) */
 export const TOPICS_SEED = SEED === 'topics'
 /** `?seed=linked`: 일반 대화에서 할 일이 생겨 그 할 일에 붙은 대화가 있는 상태 */

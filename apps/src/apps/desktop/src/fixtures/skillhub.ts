@@ -3,7 +3,7 @@ import type { AgentProvider, HubCheck, HubCheckId, HubDay, HubDir, HubEvent, Hub
 import { getLang, hhmm } from '../i18n'
 import { AGENTS } from '../parts/agents'
 import { folderName, isKept, libraryKey, mcpTitle } from '../screens/skills/model'
-import { ALL_AGENTS, day, EMPTY, iso, MANY, NOW } from './data'
+import { ALL_AGENTS, day, ELSEWHERE, EMPTY, iso, MANY, NOW } from './data'
 import { SETTINGS } from './system'
 import { FixtureError, type Handlers } from './types'
 import { changed } from './changed'
@@ -159,6 +159,12 @@ const MCP: HubMcp[] = EMPTY
   ? []
   : [
       server('claude', 'claude_ai_Linear', { display: 'claude.ai Linear', transport: 'http', target: 'mcp.linear.app', scope: 'connector', status: 'connected', can_login: true, calls: [96, 412, 0], tokens: 2_100_000, tools: MCP_TOOLS['claude:claude_ai_Linear'] }),
+      ...(ELSEWHERE
+        ? [
+            server('claude', 'claude_ai_Slack', { display: 'claude.ai Slack', transport: 'http', target: 'mcp.slack.com', scope: 'connector', status: 'connected', can_login: true, calls: [40, 120, 0] }),
+            server('claude', 'claude_ai_Gmail', { display: 'claude.ai Gmail', transport: 'http', target: 'gmailmcp.googleapis.com', scope: 'connector', status: 'connected', can_login: true, calls: [12, 31, 0] }),
+          ]
+        : []),
       server('claude', 'github', { target: 'github-mcp-server', status: 'failed', issue: 'Connection closed: github-mcp-server exited with code 1', calls: [34, 150, 0], tokens: 700_000, tools: MCP_TOOLS['claude:github'] }),
       server('claude', 'db-readonly', { target: 'npx', scope: 'project', origin: 'acme-web', enabled: false, calls: [0, 8, 41], tokens: 61_000, tools: MCP_TOOLS['claude:db-readonly'] }),
       server('claude', 'plugin_design_figma', { display: 'Figma', transport: 'http', target: 'mcp.figma.com', scope: 'plugin', origin: 'design', status: 'unused' }),
