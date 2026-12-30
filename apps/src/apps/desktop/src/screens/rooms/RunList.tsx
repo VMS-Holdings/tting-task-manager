@@ -109,6 +109,7 @@ export function RunList({
                           {runPrs(r).map((p) => (
                             <PrBadge key={p.url} pr={p} />
                           ))}
+                          {r.pr_ask ? <Badge tone="warn" data-testid="pr-ask-badge">{t('chat.pr_ask_title')}</Badge> : null}
                         </>
                       }
                       error={stopError(r)}
@@ -184,7 +185,7 @@ function NewRunForm({ taskRef, active, onClose, onStarted }: { taskRef: string; 
           className="min-h-24 max-h-80"
         />
       </Field>
-      <WorkPlaceLine task={taskRef} active={active} />
+      <WorkPlaceLine task={taskRef} active={active} explain />
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={onClose}>
           {t('common.cancel')}

@@ -33,6 +33,14 @@ export function useTaskRoom(taskRef: string, active: boolean) {
   React.useEffect(() => {
     if (active) void call('runs.read_prs', { task: taskRef }).catch(() => undefined)
   }, [taskRef, active])
+  // 사용자가 GitHub 에서 PR 을 열고 돌아오면 찾아 붙인다
+  const asking = runs.data?.items.some((r) => r.pr_ask) ?? false
+  React.useEffect(() => {
+    if (!active || !asking) return
+    const read = () => void call('runs.read_prs', { task: taskRef }).catch(() => undefined)
+    window.addEventListener('focus', read)
+    return () => window.removeEventListener('focus', read)
+  }, [taskRef, active, asking])
   useServerEvent((e) => {
     // Run 의 도구 승인은 대화 이벤트로 온다
     if (e.kind === 'chat' && changesLive(e) && runs.data?.items.some((r) => r.session_id === e.data.sessionId)) runs.reload()

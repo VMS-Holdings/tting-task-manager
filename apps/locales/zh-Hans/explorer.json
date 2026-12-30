@@ -92,5 +92,7 @@
   "place": "工作位置",
   "place_none": "无项目",
   "place_new_branch": "从 {branch} 新建分支",
-  "place_branch": "分支 {branch}"
+  "place_branch": "分支 {branch}",
+  "pr_closed": "没有可打开 PR 的账号",
+  "pr_closed_hint": "这台电脑上的 GitHub 账号无法在 {repo} 中打开 PR。如果现在交给 Run，它会推送分支，PR 需要你点按钮自己打开。连接有写入权限的账号后，应用会替你打开。"
 }

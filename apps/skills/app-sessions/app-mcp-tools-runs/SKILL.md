@@ -8,7 +8,7 @@ Task Chat hands off work with `run_request`, and a Run session moves its own sta
 Pass the `run` id written in the start message to every `run_*` call. Always finish with one of the result tools (`run_draft` · `run_pr` · `run_done`). Once the result is delivered, answer follow-up questions in plain text and call a result tool again only for something new.
 
 ## run_request
-Hands one Run (work agent) to a task. The Run cannot see this chat, so `note` is its only spec. Rejected if the same task already has a live Run with the same spec — in that case, continue talking to that Run. For mutually independent topics, call once per topic (no limit on concurrent runs).
+Hands one Run (work agent) to a task. The Run cannot see this chat, so `note` is its only spec. Rejected if the same task already has a live Run with the same spec — in that case, continue talking to that Run. For mutually independent topics, call once per topic (no limit on concurrent runs). When the response says that no GitHub account can open a pull request in the task's repository, tell the user before the Run gets far.
 
 ## run_request.args.ref
 Reference of the task to hand off (`#<id>`).
@@ -65,7 +65,7 @@ Issue title.
 Issue body (goal · scope · done state). Do not include secrets.
 
 ## run_workspace
-Gets a code working folder: leaves the project's `git/main` original untouched and creates a `git/runs/<run>` worktree based on `origin/<default branch>`. Works only for projects registered in this app that have git. If this Run already started in that worktree (its task has the project), returns the same folder and renames its branch to `branch`. Do every edit·command in the returned path, using absolute paths. For a repository that is not registered, make a git worktree of its checkout yourself and pass it as `folder` instead of `project`: the folder and its branch go on this Run's record, and the app never deletes that folder.
+Gets a code working folder: leaves the project's `git/main` original untouched and creates a `git/runs/<run>` worktree based on `origin/<default branch>`. Works only for projects registered in this app that have git. If this Run already started in that worktree (its task has the project), returns the same folder and renames its branch to `branch`. Do every edit·command in the returned path, using absolute paths. For a repository that is not registered, make a git worktree of its checkout yourself and pass it as `folder` instead of `project`: the folder and its branch go on this Run's record, and the app never deletes that folder. When `gh` here cannot open a PR in that repository, the response says how to hand in the work.
 
 ## run_workspace.args.run
 This Run's id.
@@ -101,13 +101,22 @@ Absolute paths of the files a person should look at (document `.md`/`.txt`, `.ht
 Only questions a person must decide, `[{question, why, assumed}]`. `why` at least 40 characters (otherwise rejected); `assumed` is the value assumed if there is no answer.
 
 ## run_pr
-Finishes code work with a GitHub PR. If another Run of the same task is live, the result is held (pending_result); if it is the last Run, the task goes to In Review + 「Finish this task?」. Calling it again with the same PR when nothing new was made since the last result changes nothing. A Run that hands in another PR later keeps the earlier ones too.
+Finishes code work with a GitHub PR. If another Run of the same task is live, the result is held (pending_result); if it is the last Run, the task goes to In Review + 「Finish this task?」. Calling it again with the same PR when nothing new was made since the last result changes nothing. A Run that hands in another PR later keeps the earlier ones too. Pass `pr_url` when you opened the PR yourself. When your own `gh` cannot open one, push the branch and pass `title` and `body` instead: the app opens the PR with a connected GitHub account that may, and when there is none the user gets a button to open it. An already open PR of the branch is used as it is. When the user tells you the address of a PR they opened for this Run, pass it as `pr_url`.
 
 ## run_pr.args.run
 This Run's id.
 
 ## run_pr.args.pr_url
-PR address `https://github.com/<owner>/<repo>/pull/<n>`.
+Address of the PR you opened: `https://github.com/<owner>/<repo>/pull/<n>`. Leave it out when you pass `title` and `body`.
+
+## run_pr.args.title
+PR title, when the app should open the PR. The branch of this Run's working folder must be on GitHub with every commit.
+
+## run_pr.args.body
+PR body (Markdown) that goes with `title`. Follow the repository's PR template if it has one.
+
+## run_pr.args.base
+Branch the PR merges into, with `title`. Empty means the default branch.
 
 ## run_pr.args.summary
 What you changed and how you verified it (checks actually run and their results).

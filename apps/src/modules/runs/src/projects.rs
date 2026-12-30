@@ -483,7 +483,7 @@ pub(crate) struct Place {
     pub error: Option<String>,
 }
 
-fn project_of(cfg: &Config, task: &Item) -> Option<(String, ProjectConfig)> {
+pub(crate) fn project_of(cfg: &Config, task: &Item) -> Option<(String, ProjectConfig)> {
     let r = task.project.as_deref()?;
     let (w, p) = cfg.project(r)?;
     (crate::rules::check_project(r).is_ok()).then(|| (w.name.clone(), p.clone()))

@@ -16,6 +16,7 @@ use tting_task_manager_runtime::Ctx;
 use tting_task_manager_server_kit::NoticeLevel;
 use tting_task_manager_skills::slots;
 
+use crate::github::{Handed, Opened};
 use crate::model::{self, NewRun, Run};
 use crate::preview;
 use crate::rules;
@@ -161,8 +162,11 @@ pub(crate) fn tools(ctx: Arc<Ctx>, reg: &mut ToolRegistry) -> AppResult<()> {
         "run_pr",
         vec![
             req("run", string()),
-            req("pr_url", string()),
             req("summary", string()),
+            arg("pr_url", string()),
+            arg("title", string()),
+            arg("body", string()),
+            arg("base", string()),
             arg("questions", questions_schema()),
         ],
         run_pr,
@@ -344,10 +348,15 @@ async fn run_request(c: Arc<Ctx>, a: Value, tc: ToolCtx) -> AppResult<ToolOutput
     {
         tracing::warn!(session = %s, task = %task_id, error = %e, "link chat to task failed");
     }
-    Ok(ToolOutput::new(
-        format!("Run {} queued for {}", run.id, to_ref(&task_id)),
-        json!({"run": run.id, "task": to_ref(&task_id), "state": run.state}),
-    ))
+    let mut text = format!("Run {} queued for {}", run.id, to_ref(&task_id));
+    let mut out = json!({"run": run.id, "task": to_ref(&task_id), "state": run.state});
+    if let Ok(Some(repo)) = crate::github::closed_repo(&c, &to_ref(&task_id)).await {
+        text.push_str(&format!(
+            ". No GitHub account on this computer can open a pull request in {repo}. If this is code work, tell the user now: the Run pushes the branch and they open the pull request with a button, unless they connect an account that can write there in Settings → Connections"
+        ));
+        out["cannot_open_pr"] = json!(repo);
+    }
+    Ok(ToolOutput::new(text, out))
 }
 
 async fn list_runs(c: Arc<Ctx>, a: Value) -> AppResult<ToolOutput> {
@@ -530,12 +539,15 @@ async fn run_workspace(c: Arc<Ctx>, a: Value, tc: ToolCtx) -> AppResult<ToolOutp
     )
     .await?;
     service(&c).emit(&run);
-    Ok(ToolOutput::new(
-        format!(
-            "Work folder: {path_s} (branch {branch}). Make every change in this folder with absolute paths"
-        ),
-        json!({"worktree": path_s, "project": project, "branch": branch}),
-    ))
+    let mut text = format!(
+        "Work folder: {path_s} (branch {branch}). Make every change in this folder with absolute paths"
+    );
+    let mut out = json!({"worktree": path_s, "project": project, "branch": branch});
+    if let Some(how) = crate::github::how_to_hand_in(&c, &path).await {
+        text.push_str(&format!(". {how}"));
+        out["pull_request"] = json!(how);
+    }
+    Ok(ToolOutput::new(text, out))
 }
 
 async fn run_draft(c: Arc<Ctx>, a: Value, tc: ToolCtx) -> AppResult<ToolOutput> {
@@ -575,12 +587,30 @@ async fn run_draft(c: Arc<Ctx>, a: Value, tc: ToolCtx) -> AppResult<ToolOutput> 
 async fn run_pr(c: Arc<Ctx>, a: Value, tc: ToolCtx) -> AppResult<ToolOutput> {
     let run = run_of(&c, &a, &tc).await?;
     let qs = rules::check_questions(a.get("questions"))?;
-    let url = require_str(&a, "pr_url")?.trim();
-    rules::check_pr_url(url)?;
-    let pool = c.app_sqlite()?;
+    let summary = require_str(&a, "summary")?;
+    let handed = match str_arg(&a, "pr_url").map(str::trim) {
+        Some(url) => {
+            rules::check_pr_url(url)?;
+            Handed::Pr(Opened {
+                url: url.to_string(),
+                account: None,
+            })
+        }
+        None => crate::github::hand_in(&c, &run, &a).await?,
+    };
+    let same = match &handed {
+        Handed::Pr(o) => {
+            run.pr_url.as_deref().map(|u| u.trim_end_matches('/'))
+                == Some(o.url.trim_end_matches('/'))
+        }
+        Handed::Ask(n) => run
+            .pr_ask
+            .as_ref()
+            .is_some_and(|p| (&p.repo, &p.branch) == (&n.repo, &n.branch)),
+    };
     // 새로 한 일 없이 같은 PR 을 다시 냈다: 새 결과가 아니다
-    if let Some(before) = &run.before_reply
-        && run.pr_url.as_deref().map(|u| u.trim_end_matches('/')) == Some(url.trim_end_matches('/'))
+    if same
+        && let Some(before) = &run.before_reply
         && !crate::follow::worked_since(&c, &run, before).await?
     {
         let run = service(&c).back_to_result(&run, before).await?;
@@ -589,18 +619,41 @@ async fn run_pr(c: Arc<Ctx>, a: Value, tc: ToolCtx) -> AppResult<ToolOutput> {
             json!({"run": run.id, "state": run.state, "pending_result": run.pending_result, "repeated": true}),
         ));
     }
-    let summary = require_str(&a, "summary")?;
-    crate::prs::add(pool, &run.id, url).await?;
-    model::patch(
-        pool,
-        &run.id,
-        &json!({"pr_url": url, "summary": summary, "questions": qs, "before_reply": null}),
-    )
-    .await?;
+    let pool = c.app_sqlite()?;
+    let mut patch = json!({"summary": summary, "questions": qs, "before_reply": null});
+    match &handed {
+        Handed::Pr(o) => {
+            crate::prs::add(pool, &run.id, &o.url).await?;
+            patch["pr_url"] = json!(o.url);
+            patch["pr_ask"] = Value::Null;
+        }
+        Handed::Ask(ask) => patch["pr_ask"] = json!(ask),
+    }
+    model::patch(pool, &run.id, &patch).await?;
     model::set_state(pool, &run.id, "done", None).await?;
     let run = service(&c).settle(&run.id).await?;
-    crate::workspace::cleanup(&c, &run);
-    Ok(done_output(&run))
+    let mut out = done_output(&run);
+    match &handed {
+        Handed::Pr(o) => {
+            crate::workspace::cleanup(&c, &run);
+            out.result["pr_url"] = json!(o.url);
+            if let Some(account) = &o.account {
+                out.summary = format!(
+                    "Opened {} with the connected GitHub account {account}. {}",
+                    o.url, out.summary
+                );
+            }
+        }
+        Handed::Ask(ask) => {
+            crate::workspace::cleanup_if_clean(&c, &run);
+            out.result["pull_request"] = json!("user");
+            out.summary = format!(
+                "No GitHub account on this computer can open a pull request in {}, so the user got a button to open it with your title and body. {}",
+                ask.repo, out.summary
+            );
+        }
+    }
+    Ok(out)
 }
 
 async fn run_done(c: Arc<Ctx>, a: Value, tc: ToolCtx) -> AppResult<ToolOutput> {

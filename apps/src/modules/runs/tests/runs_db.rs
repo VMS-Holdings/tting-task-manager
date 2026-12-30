@@ -10,7 +10,8 @@ use tting_task_manager_base::{AppError, AppResult};
 use tting_task_manager_db::Op;
 use tting_task_manager_mcp::{ToolCtx, ToolRegistry};
 use tting_task_manager_runs::fake::FakeDriver;
-use tting_task_manager_runs::{model, service, service_with};
+use tting_task_manager_runs::github::GitHub;
+use tting_task_manager_runs::{model, service, service_on};
 use tting_task_manager_runtime::Ctx;
 use tting_task_manager_testkit::TestCtx;
 
@@ -42,6 +43,10 @@ struct Env {
 }
 
 async fn env() -> Option<Env> {
+    env_on(None).await
+}
+
+async fn env_on(github: Option<Arc<GitHub>>) -> Option<Env> {
     let t = TestCtx::sqlite("workspaces:\n  - name: acme\n    projects:\n      - name: ads-api\n        git: { url: 'https://github.com/acme/ads-api', branch: main }\n      - name: docs\n        tting: true\n").await;
     let paths = t.paths();
     // project `acme/ads-api` 는 git 이 있고 이미 내려받았다. `acme/docs` 는 git 이 없다.
@@ -53,7 +58,7 @@ async fn env() -> Option<Env> {
     git(&main, &["commit", "-q", "-m", "init"]);
     let ctx = t.ctx.clone();
     let fake = Arc::new(FakeDriver::default());
-    service_with(&ctx, fake.clone(), Duration::from_millis(200));
+    service_on(&ctx, fake.clone(), Duration::from_millis(200), github);
     let mut reg = ToolRegistry::new("tting-task-manager", &["app-sessions/app-mcp-tools-runs"]);
     tting_task_manager_runs::tools(ctx.clone(), &mut reg).unwrap();
     Some(Env {
@@ -1364,6 +1369,263 @@ async fn every_pr_of_a_run_is_kept_and_its_state_is_read() {
         .await
         .unwrap();
     assert!(!gone.calls.lock().unwrap().join("\n").contains("/pulls/49"));
+}
+
+const ADS: &str = "https://github.com/acme/ads-api";
+const SHOP: &str = "https://github.com/acme/shop";
+
+/// `at` 의 GitHub 저장소를 이 컴퓨터의 빈 저장소로 대신한다. 주소는 그대로 두고 git 만 그리로 간다.
+fn stand_in(at: &Path, url: &str) -> tempfile::TempDir {
+    let hub = tempfile::tempdir().unwrap();
+    git(hub.path(), &["init", "-q", "--bare"]);
+    let to = hub.path().to_string_lossy().replace('\\', "/");
+    git(at, &["config", &format!("url.{to}.insteadOf"), url]);
+    hub
+}
+
+/// Run 이 작업 폴더를 받아 커밋 하나를 올린 상태.
+async fn pushed(e: &Env, r: &model::Run) -> (tempfile::TempDir, std::path::PathBuf) {
+    let main = e.ctx.paths.project_git_main("acme", "ads-api");
+    if !main.join(".git/refs/remotes").exists() {
+        git(&main, &["remote", "add", "origin", ADS]);
+    }
+    let hub = stand_in(&main, ADS);
+    let place = json!({"run": r.id, "project": "acme/ads-api", "branch": "feat/x"});
+    let w = call(e, "run_workspace", place, r.session_id.as_deref())
+        .await
+        .unwrap();
+    let wt = Path::new(w["worktree"].as_str().unwrap()).to_path_buf();
+    std::fs::write(wt.join("ttl.txt"), "300").unwrap();
+    git(&wt, &["add", "."]);
+    git(&wt, &["commit", "-q", "-m", "ttl"]);
+    git(&wt, &["push", "-q", ADS, "HEAD:refs/heads/feat/x"]);
+    (hub, wt)
+}
+
+fn hand(run: &str) -> Value {
+    json!({"run": run, "title": "Shorten the TTL", "body": "From 60 to 5 minutes.", "summary": "S"})
+}
+
+fn repo(push: bool) -> Value {
+    json!({"default_branch": "main", "permissions": {"pull": true, "push": push}})
+}
+
+/// #441: `gh` 로 열 수 없어도 앱이 연결 계정으로 PR 을 연다. 올리지 않은 커밋이 있으면 먼저 올리게 한다.
+#[tokio::test]
+async fn the_app_opens_the_pr_with_a_connected_account() {
+    use tting_task_manager_mcp::fake::FakeHttp;
+
+    let http = Arc::new(
+        FakeHttp::default()
+            .route("GET", "/repos/acme/ads-api", repo(true))
+            .route(
+                "POST",
+                "/repos/acme/ads-api/pulls",
+                json!({"__status": 201, "__body": {"html_url": format!("{ADS}/pull/7")}}),
+            ),
+    );
+    let github = GitHub::fake(http.clone(), &[("github", "tok")], None);
+    let Some(e) = env_on(Some(github)).await else {
+        return;
+    };
+    let t = task(&e.ctx, "전환").await;
+    let (a, _b) = two_runs(&e, &t).await;
+    let sa = a.session_id.clone().unwrap();
+
+    let none = json!({"run": a.id, "summary": "S"});
+    let err = call(&e, "run_pr", none, Some(&sa)).await.unwrap_err();
+    assert!(err.to_string().contains("`title` and `body`"), "{err}");
+    let err = call(&e, "run_pr", hand(&a.id), Some(&sa)).await;
+    assert!(err.unwrap_err().to_string().contains("run_workspace first"));
+
+    let (_hub, wt) = pushed(&e, &a).await;
+    std::fs::write(wt.join("more.txt"), "y").unwrap();
+    git(&wt, &["add", "."]);
+    git(&wt, &["commit", "-q", "-m", "more"]);
+    let err = call(&e, "run_pr", hand(&a.id), Some(&sa)).await;
+    let err = err.unwrap_err().to_string();
+    assert!(err.contains("last commits are not on GitHub"), "{err}");
+    assert_eq!(run(&e, &a.id).await.state, "planning");
+
+    git(&wt, &["push", "-q", ADS, "HEAD:refs/heads/feat/x"]);
+    let out = call(&e, "run_pr", hand(&a.id), Some(&sa)).await.unwrap();
+    assert_eq!(out["pr_url"], format!("{ADS}/pull/7"));
+    let ra = run(&e, &a.id).await;
+    assert_eq!(ra.state, "done");
+    assert_eq!(pr_urls(&ra), [(format!("{ADS}/pull/7").as_str(), None)]);
+    assert!(ra.pr_ask.is_none());
+    let calls = http.calls.lock().unwrap().join("\n");
+    let sent = json!({"title": "Shorten the TTL", "head": "feat/x", "base": "main", "body": "From 60 to 5 minutes."});
+    assert!(calls.contains(&sent.to_string()), "{calls}");
+    gone(&wt).await;
+    assert!(!wt.exists());
+}
+
+/// #441: 열 수 있는 계정이 없으면 미리 알리고, 제목과 본문을 남겨 사용자가 열게 한다. 연 PR 은 앱이 찾거나 사용자가 붙인다.
+#[tokio::test]
+async fn without_an_account_the_user_opens_the_pr() {
+    use tting_task_manager_mcp::fake::FakeHttp;
+    use tting_task_manager_runs::prs;
+
+    let http = FakeHttp::default()
+        .route("GET", "/pulls?", json!([]))
+        .route("GET", "/repos/acme/ads-api", repo(false));
+    let github = GitHub::fake(Arc::new(http), &[("work", "tok")], None);
+    let Some(e) = env_on(Some(github)).await else {
+        return;
+    };
+    let db = e.ctx.app_sqlite().unwrap();
+    let item = tting_task_manager_app::tasks::create(
+        db,
+        tting_task_manager_app::tasks::NewTask {
+            title: "TTL".into(),
+            project: Some("acme/ads-api".into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let t = item.id;
+    let note = json!({"ref": format!("#{t}"), "note": "API 캐시 TTL 을 5분으로"});
+    let asked = call(&e, "run_request", note, None).await.unwrap();
+    assert_eq!(asked["cannot_open_pr"], "acme/ads-api");
+    service(&e.ctx).tick().await.unwrap();
+    let a = run(&e, asked["run"].as_str().unwrap()).await;
+    let sa = a.session_id.clone().unwrap();
+
+    let (_hub, wt) = pushed(&e, &a).await;
+    let out = call(&e, "run_pr", hand(&a.id), Some(&sa)).await.unwrap();
+    assert_eq!(out["pull_request"], "user");
+    gone(&wt).await;
+    let ra = run(&e, &a.id).await;
+    assert_eq!((ra.state.as_str(), ra.prs.len()), ("done", 0));
+    let ask = ra.pr_ask.clone().unwrap();
+    assert_eq!(
+        (ask.repo.as_str(), ask.branch.as_str(), ask.base.as_str()),
+        ("acme/ads-api", "feat/x", "main")
+    );
+    assert_eq!(ask.title, "Shorten the TTL");
+
+    // 물음에 답만 하고 다시 내면 결과는 그대로다
+    service(&e.ctx).reply(&a.id, "왜 5분이야?").await.unwrap();
+    let place = json!({"run": a.id, "project": "acme/ads-api", "branch": "feat/x"});
+    call(&e, "run_workspace", place, Some(&sa)).await.unwrap();
+    let out = call(&e, "run_pr", hand(&a.id), Some(&sa)).await.unwrap();
+    assert_eq!(out["repeated"], true);
+
+    // 전에 닫은 PR 은 붙이지 않고, 새로 연 것을 찾아 붙인다
+    let tokens = ["tok".to_string()];
+    let pulls = |n: u32, state: &str, at: &str| {
+        let pr = json!([{"html_url": format!("{ADS}/pull/{n}"), "state": state, "created_at": at}]);
+        FakeHttp::default().route("GET", "head=acme%3Afeat%2Fx&state=all", pr)
+    };
+    let old = pulls(3, "closed", "2020-01-01T00:00:00Z");
+    let base = "https://api.test";
+    let found = prs::adopt_with(db, &t, &old, base, &tokens).await.unwrap();
+    assert_eq!(found, 0);
+    let new = pulls(8, "open", "2020-01-01T00:00:00Z");
+    let found = prs::adopt_with(db, &t, &new, base, &tokens).await.unwrap();
+    assert_eq!(found, 1);
+    let ra = run(&e, &a.id).await;
+    assert_eq!(pr_urls(&ra), [(format!("{ADS}/pull/8").as_str(), None)]);
+    assert!(ra.pr_ask.is_none());
+    assert_eq!(ra.state, "done");
+
+    // 사용자가 주소를 붙인다. 끝난 Run 도 받는다
+    let mine = format!("{ADS}/pull/9");
+    let err = prs::attach(&e.ctx, &a.id, &format!("{ADS}/issues/9")).await;
+    assert!(matches!(err, Err(AppError::Invalid(_))));
+    let ra = prs::attach(&e.ctx, &a.id, &mine).await.unwrap();
+    assert_eq!(ra.pr_url.as_deref(), Some(mine.as_str()));
+    assert_eq!(ra.prs.len(), 2);
+}
+
+/// #441: 이미 열린 PR 이 있으면 그것이 결과다. GitHub 이 받지 않은 까닭은 Run 에게 돌려준다.
+#[tokio::test]
+async fn an_open_pr_is_reused_and_a_refusal_is_told() {
+    use tting_task_manager_mcp::fake::FakeHttp;
+
+    let refuse = |why: &str| json!({"__status": 422, "__body": {"message": "Validation Failed", "errors": [{"message": why}]}});
+    for (why, opens) in [
+        ("A pull request already exists for acme:feat/x.", true),
+        ("No commits between main and feat/x", false),
+    ] {
+        let http = FakeHttp::default()
+            .route(
+                "GET",
+                "/pulls?",
+                json!([{"html_url": format!("{ADS}/pull/5")}]),
+            )
+            .route("GET", "/repos/acme/ads-api", repo(true))
+            .route("POST", "/pulls", refuse(why));
+        let github = GitHub::fake(Arc::new(http), &[("github", "tok")], None);
+        let Some(e) = env_on(Some(github)).await else {
+            return;
+        };
+        let t = task(&e.ctx, "전환").await;
+        let (a, _b) = two_runs(&e, &t).await;
+        let (_hub, _wt) = pushed(&e, &a).await;
+        let out = call(&e, "run_pr", hand(&a.id), a.session_id.as_deref()).await;
+        let ra = run(&e, &a.id).await;
+        if opens {
+            assert_eq!(out.unwrap()["pr_url"], format!("{ADS}/pull/5"));
+            assert_eq!(ra.state, "done");
+        } else {
+            assert!(out.unwrap_err().to_string().contains(why));
+            assert_eq!(ra.state, "planning");
+        }
+    }
+}
+
+/// #441: 앱에 없는 저장소도 작업 폴더의 `origin` 을 읽는다. 연결 계정이 없으면 이 컴퓨터의 `gh` 로 연다.
+#[tokio::test]
+async fn an_outside_repository_is_opened_with_the_own_gh() {
+    use tting_task_manager_mcp::fake::FakeHttp;
+
+    if !tting_task_manager_platform::runs_shebang_scripts() {
+        return;
+    }
+    let d = tempfile::tempdir().unwrap();
+    let gh = d.path().join("gh");
+    let script = format!(
+        "#!/bin/sh\nif [ \"$1\" = api ]; then echo true; exit; fi\necho \"$@\" > \"$0.args\"; cat > \"$0.body\"\necho {SHOP}/pull/2\n"
+    );
+    std::fs::write(&gh, script).unwrap();
+    tting_task_manager_platform::set_executable(&gh).unwrap();
+    let github = GitHub::fake(Arc::new(FakeHttp::default()), &[], Some(gh.clone()));
+    let Some(e) = env_on(Some(github)).await else {
+        return;
+    };
+    let t = task(&e.ctx, "전환").await;
+    let (a, _b) = two_runs(&e, &t).await;
+    let sa = a.session_id.clone().unwrap();
+
+    let main = d.path().join("shop");
+    std::fs::create_dir_all(&main).unwrap();
+    git(&main, &["init", "-q", "-b", "main"]);
+    git(&main, &["commit", "-q", "--allow-empty", "-m", "init"]);
+    git(&main, &["remote", "add", "origin", SHOP]);
+    let _hub = stand_in(&main, SHOP);
+    let wt = d.path().join("shop-fix");
+    let at = wt.to_string_lossy().to_string();
+    git(&main, &["worktree", "add", "-q", "-b", "fix", &at]);
+    git(&wt, &["commit", "-q", "--allow-empty", "-m", "fix"]);
+    git(&wt, &["push", "-q", SHOP, "HEAD:refs/heads/fix"]);
+
+    let place = json!({"run": a.id, "folder": at});
+    let w = call(&e, "run_workspace", place, Some(&sa)).await.unwrap();
+    // `gh` 로 열 수 있으면 덧붙일 말이 없다
+    assert!(w.get("pull_request").is_none(), "{w}");
+    let out = call(&e, "run_pr", hand(&a.id), Some(&sa)).await.unwrap();
+    assert_eq!(out["pr_url"], format!("{SHOP}/pull/2"));
+    let args = std::fs::read_to_string(gh.with_extension("args")).unwrap();
+    assert!(
+        args.starts_with("pr create --repo github.com/acme/shop --head fix --base main"),
+        "{args}"
+    );
+    let body = std::fs::read_to_string(gh.with_extension("body")).unwrap();
+    assert_eq!(body, "From 60 to 5 minutes.");
+    assert!(wt.exists(), "사용자의 worktree 는 지우지 않는다");
 }
 
 /// 내보내기에 PR 이 모두 실리고, `prs` 가 없는 옛 내보내기는 `pr_url` 하나를 PR 로 들인다.
