@@ -37,7 +37,7 @@ const UNTITLED: Record<Exclude<TurnKind, 'message'>, MsgKey> = {
 
 const receivedId = (i: TurnItem) => i.subject.slice('intake:'.length)
 
-/** 글이 나갈 곳: `kakaotalk` · `slack` · `teams` · `figma` */
+/** 글이 나갈 곳: `kakaotalk` · `slack` · `teams` · `figma` · `tting`(tting-task-manager 팀에 보내는 의견) */
 const outletOf = (i: TurnItem): string => i.subject.split(':')[0]!
 export const serviceOf = (i: TurnItem): string => tKey(`server.provider.${outletOf(i)}`)
 
@@ -58,8 +58,10 @@ const COMMENT: Words = {
   failed: 'today.turn_comment_failed',
   uncertain: 'today.turn_comment_uncertain',
 }
+const REPORT: Words = { ...MESSAGE, kind: 'today.turn_report', title: 'today.turn_report_title' }
+export const isReport = (i: TurnItem | undefined): boolean => i?.kind === 'message' && outletOf(i) === 'tting'
 /** 메시지는 보내고, 댓글은 올린다 */
-export const wordsOf = (i: TurnItem | undefined): Words => (i && outletOf(i) === 'figma' ? COMMENT : MESSAGE)
+export const wordsOf = (i: TurnItem | undefined): Words => (isReport(i) ? REPORT : i && outletOf(i) === 'figma' ? COMMENT : MESSAGE)
 const kindOf = (i: TurnItem, of: Record<Exclude<Asked, 'message'>, MsgKey>, k: Asked): string => (k === 'message' ? t(wordsOf(i).kind, { service: serviceOf(i) }) : t(of[k]))
 
 export const turnTitle = (i: TurnItem): string => i.title ?? (isLive(i.kind) ? t(UNTITLED[i.kind]) : kindOf(i, UNTITLED, i.kind))

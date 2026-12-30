@@ -78,5 +78,11 @@
   "turn_comment_to": "다는 곳: {room}",
   "turn_comment_post": "올리기",
   "turn_comment_failed": "올리지 못함",
-  "turn_comment_uncertain": "댓글이 올라갔는지 알 수 없습니다. {service} 에서 그 파일을 확인한 뒤 여기서 삭제해 주세요."
+  "turn_comment_uncertain": "댓글이 올라갔는지 알 수 없습니다. {service} 에서 그 파일을 확인한 뒤 여기서 삭제해 주세요.",
+  "turn_report": "tting-task-manager 팀에 보낼 의견",
+  "turn_report_title": "tting-task-manager 팀에 의견을 보낼까요?",
+  "turn_report_hint": "그림은 아래에 보이는 그대로 보냅니다. 가릴 곳은 끌어서 덮고, 필요 없는 그림은 빼 주세요.",
+  "turn_report_uncover": "가림 지우기",
+  "turn_report_unreadable": "열 수 없는 그림이라 빼고 보냅니다.",
+  "turn_report_partly": "의견은 보냈지만 붙지 않은 그림이 있습니다."
 }

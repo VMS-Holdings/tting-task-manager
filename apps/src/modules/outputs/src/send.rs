@@ -266,31 +266,49 @@ pub(crate) async fn figma_comment(token: &str, p: &Value) -> AppResult<Option<We
     }
 }
 
+/// 그림이 있으면 tting.ai 가 Slack 에 하나씩 올린 뒤 답한다.
+const PICTURES_TIMEOUT: Duration = Duration::from_secs(40);
+
 /// tting.ai 의 tting-task-manager 불만 받기(로그인 없음). 팀 Slack 으로 넘어간다. 하루 전체 상한은 서버가 센다.
+/// 그림을 보냈으면 팀에 닿은 수(`images`)도 돌려준다.
 pub(crate) async fn tting_task_manager_feedback(api: &str, payload: &Value) -> AppResult<Value> {
+    let pictures = payload.get("images").is_some();
     let r = CLIENT
         .post(format!(
             "{}/v1/task-manager/feedback",
             api.trim_end_matches('/')
         ))
+        .timeout(if pictures { PICTURES_TIMEOUT } else { TIMEOUT })
         .json(payload)
         .send()
         .await
-        .map_err(|e| AppError::unavailable(format!("tting.ai connection failed: {e}")))?;
+        .map_err(|e| tting_away(format!("tting.ai connection failed: {e}")))?;
     let status = r.status();
     let v: Value = r.json().await.unwrap_or(Value::Null);
     let why =
         tting_task_manager_scrub::scrubbed_line(v["message"].as_str().unwrap_or_default(), 300);
     match status.as_u16() {
-        200..=299 => Ok(json!({"accepted": v["accepted"].as_bool().unwrap_or(true)})),
+        200..=299 => {
+            let mut out = json!({"accepted": v["accepted"].as_bool().unwrap_or(true)});
+            if pictures {
+                out["images"] = json!(v["images"].as_u64().unwrap_or(0));
+            }
+            Ok(out)
+        }
         429 => Err(AppError::unavailable(
             "the tting-task-manager team is not taking more reports today (daily limit); the report was not sent",
-        )),
+        )
+        .with_key("server.error.feedback_limit", Default::default())),
         400..=499 => Err(AppError::invalid(format!(
             "tting.ai refused the report (HTTP {status}): {why}"
         ))),
-        _ => Err(AppError::unavailable(format!(
+        _ => Err(tting_away(format!(
             "tting.ai could not deliver the report right now (HTTP {status}): {why}"
         ))),
     }
+}
+
+/// 까닭을 적지 않으면 화면이 이 컴퓨터의 앱 서버가 멈춘 것으로 말한다.
+fn tting_away(message: String) -> AppError {
+    AppError::unavailable(message).with_key("server.error.tting_unavailable", Default::default())
 }

@@ -1,5 +1,6 @@
 //! tting-task-manager 자체에 대한 불만을 tting-task-manager 팀에: `feedback_lookup` 은 공개 저장소의 이슈 · PR 이 어디까지 왔는지
-//! (열림 · 고치는 중 · 머지 · 릴리스) 알려 주고, `feedback_report` 는 tting.ai 를 거쳐 팀 Slack 으로 바로 보낸다. 절차는 `app-mcp-instructions`.
+//! (열림 · 고치는 중 · 머지 · 릴리스) 알려 주고, `feedback_report` 는 tting.ai 를 거쳐 팀 Slack 으로 바로 보낸다. 그림이 있으면 사람이
+//! 확인한 뒤에 보낸다([`crate::pictures`]). 절차는 `app-mcp-instructions`.
 
 use std::sync::{Arc, LazyLock};
 use std::time::Duration as StdDuration;
@@ -10,7 +11,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tting_task_manager_base::text::{clip, clip_line};
 use tting_task_manager_base::{AppError, AppResult, hash::sha256_hex, ids::new_id};
-use tting_task_manager_db::rusqlite::params;
+use tting_task_manager_db::rusqlite::{Transaction, params};
 use tting_task_manager_db::{Json, Ms, RowExt, Store, exec, first};
 use tting_task_manager_mcp::{
     ToolOutput, ToolRegistry, arg, array_of, enumeration, integer, req, require_str, str_arg,
@@ -19,12 +20,13 @@ use tting_task_manager_mcp::{
 use tting_task_manager_runtime::Ctx;
 use tting_task_manager_scrub::scrub;
 
+use crate::pictures::{self, files_of};
 use crate::stand_in::StandIns;
 use crate::{send, set_state};
 
 pub(crate) const REPO: &str = "VMS-Holdings/tting-task-manager";
-const TARGET: &str = "tting";
-const KIND: &str = "task_manager_feedback";
+pub(crate) const TARGET: &str = "tting";
+pub(crate) const KIND: &str = "task_manager_feedback";
 /// 건의사항에 그대로 두는 이름: 앱 · 공개 저장소의 이름과 기본 워크스페이스.
 const KEPT_NAMES: [&str; 4] = ["tting", "tting-task-manager", "VMS-Holdings", "default"];
 /// 이보다 오래 `sending` 이면 앱이 보내다 꺼진 것으로 보고 다시 보낸다.
@@ -344,51 +346,86 @@ async fn lookup(ctx: &Ctx, query: &str) -> AppResult<ToolOutput> {
 enum Claim {
     Sent(Value),
     Send(String),
+    /// 사람이 확인해야 나간다. `true` 면 이번에 쌓았다.
+    Held(String, bool),
+}
+
+struct Prior {
+    id: String,
+    state: String,
+    result: Option<Value>,
+    payload: Value,
+    at: DateTime<Utc>,
+}
+
+fn prior(tx: &Transaction<'_>, key: &str) -> AppResult<Option<Prior>> {
+    first(
+        tx,
+        "SELECT id, state, result, payload, created_at FROM outputs WHERE idempotency_key = ?1",
+        [key],
+        |r| {
+            Ok(Prior {
+                id: r.get("id")?,
+                state: r.get("state")?,
+                result: r.json_opt("result")?,
+                payload: r.json("payload")?,
+                at: r.time("created_at")?,
+            })
+        },
+    )
 }
 
 /// 같은 키가 이미 나갔으면 그 결과, 아니면 `sending` 으로 잡는다. 하루 상한은 tting.ai 만 센다.
+/// 그림이 있으면 `held` 로 쌓는다. 한 번 확인을 기다렸던 신고는 그림 없이 다시 불러도 확인을 거친다.
 async fn claim(db: &Store, payload: Value, key: String) -> AppResult<Claim> {
     db.write(move |tx| {
-        let prior = first(
-            tx,
-            "SELECT id, state, result, created_at FROM outputs WHERE idempotency_key = ?1",
-            [&key],
-            |r| {
-                Ok((
-                    r.get::<_, String>("id")?,
-                    r.get::<_, String>("state")?,
-                    r.json_opt::<Value>("result")?,
-                    r.time("created_at")?,
-                ))
-            },
-        )?;
-        if let Some((_, state, Some(result), _)) = &prior
-            && state == "sent"
+        let mut key = key;
+        let mut old = prior(tx, &key)?;
+        // 글만 나간 신고에 그림을 더 보내려는 것은 새 신고로 센다
+        if let Some(p) = old.as_ref().filter(|p| p.state == "sent")
+            && files_of(&payload)
+                .iter()
+                .any(|f| !files_of(&p.payload).contains(f))
         {
-            return Ok(Claim::Sent(result.clone()));
+            let ids = json!(files_of(&payload)).to_string();
+            key = format!("{key}:{}", &sha256_hex(ids)[..24]);
+            old = prior(tx, &key)?;
         }
-        if let Some((_, state, _, at)) = &prior
-            && state == "sending"
-            && Utc::now() - *at < SENDING_STALE
-        {
-            return Err(AppError::conflict("this report is being sent right now"));
+        let mut confirm = !files_of(&payload).is_empty();
+        if let Some(p) = &old {
+            match p.state.as_str() {
+                "sent" => return Ok(Claim::Sent(p.result.clone().unwrap_or_default())),
+                "sending" if Utc::now() - p.at < SENDING_STALE => {
+                    return Err(AppError::conflict("this report is being sent right now"));
+                }
+                "held" if !confirm => return Ok(Claim::Held(p.id.clone(), false)),
+                state => {
+                    confirm |= matches!(state, "held" | "canceled");
+                    confirm |= !files_of(&p.payload).is_empty();
+                }
+            }
         }
-        if let Some((id, ..)) = prior {
+        let state = if confirm { "held" } else { "sending" };
+        let tries = i64::from(!confirm);
+        let id = if let Some(p) = old {
             exec(
                 tx,
-                "UPDATE outputs SET state = 'sending', attempts = attempts + 1, payload = ?2, created_at = ?3 WHERE id = ?1",
-                params![id, Json(&payload), Ms::now()],
+                "UPDATE outputs SET state = ?2, attempts = attempts + ?3, payload = ?4, created_at = ?5, last_error = NULL, result = NULL
+                  WHERE id = ?1",
+                params![p.id, state, tries, Json(&payload), Ms::now()],
             )?;
-            return Ok(Claim::Send(id));
-        }
-        let id = new_id();
-        exec(
-            tx,
-            "INSERT INTO outputs (id, target, kind, payload, state, idempotency_key, attempts, created_at)
-             VALUES (?1, ?2, ?3, ?4, 'sending', ?5, 1, ?6)",
-            params![id, TARGET, KIND, Json(&payload), key, Ms::now()],
-        )?;
-        Ok(Claim::Send(id))
+            p.id
+        } else {
+            let id = new_id();
+            exec(
+                tx,
+                "INSERT INTO outputs (id, target, kind, payload, state, idempotency_key, attempts, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![id, TARGET, KIND, Json(&payload), state, key, tries, Ms::now()],
+            )?;
+            id
+        };
+        Ok(if confirm { Claim::Held(id, true) } else { Claim::Send(id) })
     })
     .await
 }
@@ -441,10 +478,32 @@ fn prepare(a: &Value, names: &StandIns) -> AppResult<(Value, String)> {
     Ok((payload, key))
 }
 
-async fn report(ctx: &Ctx, a: &Value) -> AppResult<ToolOutput> {
+/// 신고를 보내고 나간 것으로 적는다. 못 보낸 것은 부르는 쪽이 적는다.
+pub(crate) async fn deliver(ctx: &Ctx, id: &str, mut payload: Value) -> AppResult<Value> {
+    if let Some(device) = tting_task_manager_accounts::install_id(&ctx.paths.home).await {
+        payload["device"] = json!(device);
+    }
+    let api = ctx.config().tting.api_url;
+    let result = send::tting_task_manager_feedback(&api, &payload).await?;
+    set_state(ctx.app_sqlite()?, id, "sent", None, Some(result.clone())).await?;
+    Ok(result)
+}
+
+async fn report(ctx: &Ctx, a: &Value, session: Option<&str>) -> AppResult<ToolOutput> {
     let names = StandIns::of(&ctx.config(), &KEPT_NAMES);
     let (mut payload, key) = prepare(a, &names)?;
     let db = ctx.app_sqlite()?;
+    let given: Vec<&str> = a["images"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .collect();
+    let files = pictures::attached(db, session, &given).await?;
+    if !files.is_empty() {
+        payload["files"] = json!(files);
+    }
     let id = match claim(db, payload.clone(), key).await? {
         Claim::Sent(result) => {
             return Ok(ToolOutput::new(
@@ -452,15 +511,19 @@ async fn report(ctx: &Ctx, a: &Value) -> AppResult<ToolOutput> {
                 result,
             ));
         }
+        Claim::Held(id, new) => {
+            if new {
+                pictures::told(ctx, &id);
+            }
+            return Ok(ToolOutput::new(
+                "not sent yet: waiting for the user to look over the report and its pictures in tting-task-manager → Today and send it",
+                json!({"id": id, "state": "held", "images": files.len()}),
+            ));
+        }
         Claim::Send(id) => id,
     };
-    if let Some(device) = tting_task_manager_accounts::install_id(&ctx.paths.home).await {
-        payload["device"] = json!(device);
-    }
-    let api = ctx.config().tting.api_url;
-    match send::tting_task_manager_feedback(&api, &payload).await {
+    match deliver(ctx, &id, payload).await {
         Ok(result) => {
-            set_state(db, &id, "sent", None, Some(result.clone())).await?;
             ctx.events.changed("outputs");
             Ok(ToolOutput::new(
                 "sent to the tting-task-manager team (they read it in Slack)",
@@ -494,8 +557,9 @@ pub(crate) fn tools(ctx: &Arc<Ctx>, reg: &mut ToolRegistry) -> AppResult<()> {
             req("kind", enumeration(&LABELS)),
             arg("issue", integer()),
             arg("related", array_of(integer())),
+            arg("images", array_of(string())),
         ],
-        |c, a, _| async move { report(&c, &a).await },
+        |c, a, tc| async move { report(&c, &a, tc.session_id.as_deref()).await },
     )?;
     Ok(())
 }

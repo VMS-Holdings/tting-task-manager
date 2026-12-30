@@ -1,7 +1,9 @@
 // 고정 자료: 이 컴퓨터의 카카오톡 · Teams · LINE · WhatsApp · Apple 메시지. 처음에는 허락이 없고, 시스템 설정을 열면 조금 뒤 허락된 것으로 본다. `?seed=kakaotalk` · `?seed=teams` 는 연결을 마친 상태다.
-import type { LocalApp, LocalAppStatus, TurnItem } from '../api-types'
+import type { LocalApp, LocalAppStatus, OutputRow, Picture, TurnItem } from '../api-types'
 import { changed } from './changed'
-import { FIGMA, iso, KAKAOTALK, SLACK, TEAMS } from './data'
+import { FIGMA, iso, KAKAOTALK, REPORT, REPORT_OFF, SLACK, TEAMS } from './data'
+import { seedFile } from './files'
+import { REPORT_PICTURES } from './report-pictures'
 import { FixtureError, type Handlers } from './types'
 
 const GRANT_MS = 1500
@@ -45,6 +47,43 @@ if (TEAMS)
     message('T1', 'Mina Park', 'The draft is in the shared folder.\nCould you look at page 3 before Friday?', 4, {}, 'teams'),
     message('T2', 'Launch crew', 'I moved the review to 4 pm.', 12, { error: { key: 'server.error.teams_send_permission', message: 'Accessibility permission is off' } }, 'teams'),
   )
+
+const REPORT_ROW: OutputRow = {
+  id: 'R1',
+  target: 'tting',
+  kind: 'task_manager_feedback',
+  payload: {
+    kind: 'bug',
+    title: 'The finished card has no close button',
+    body: '## What happened\nA finished task asks me to check the result, and the card stays after I read it.\n\n## What I expected\nA button on the card that closes it.',
+    files: [
+      { id: 'AFR1', name: 'today.png' },
+      { id: 'AFR2', name: 'list.png' },
+      { id: 'AFR3', name: 'broken.png' },
+    ],
+  },
+  state: 'held',
+  result: null,
+  created_at: iso(5),
+}
+if (REPORT) {
+  STATE.messages.push(message('R1', '', String(REPORT_ROW.payload.title), 5, { detail: null }, 'tting'))
+  seedFile({ id: 'AFR1', name: 'today.png', mime: 'image/png', size: 4096, data: REPORT_PICTURES.screen })
+  seedFile({ id: 'AFR2', name: 'list.png', mime: 'image/png', size: 4096, data: REPORT_PICTURES.list })
+  seedFile({ id: 'AFR3', name: 'broken.png', mime: 'image/png', size: 4096, data: btoa('not a picture') })
+}
+/** 확인을 기다리는 의견. 다른 것은 싣지 않는다 */
+export const heldReports = (): OutputRow[] => (isMessage(REPORT_ROW.id) ? [REPORT_ROW] : [])
+export const isReport = (id: string) => REPORT && id === REPORT_ROW.id
+/** 팀이 받으면 붙은 그림 수를 답한다. 시험은 나간 그림을 `window.__reported` 로 본다 */
+export async function sendReport(images: Picture[] | undefined) {
+  if (!images) throw new FixtureError('invalid', 'images are required')
+  await new Promise((ok) => setTimeout(ok, SEND_MS))
+  if (REPORT_OFF) throw new FixtureError('unavailable', 'the team is not taking more reports today', 'server.error.feedback_limit')
+  Object.assign(window, { __reported: images })
+  takeMessage(REPORT_ROW.id)
+  return { ok: true as const, images: images.length }
+}
 
 export const statusOf = (app: LocalApp): LocalAppStatus => STATE.apps[app]
 /** 보내기 전에 확인받는 글 */
