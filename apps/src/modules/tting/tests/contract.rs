@@ -201,6 +201,36 @@ async fn cloud_run_through_mcp() {
     assert!(matches!(t.run(&req).await.unwrap(), RunStart::NotOwned));
 }
 
+/// 실제 `list_connectors` 응답 모양. 연결이 없는 카탈로그 커넥터는 빼고, 연결마다 누가 쓰는지와 고칠 길을 읽는다.
+#[tokio::test]
+async fn connectors_with_a_connection() {
+    let link = |id: &str, scope: &str, alias: &str, remedy: Option<&str>| {
+        json!({"connectionId": id, "scope": scope, "alias": alias, "status": "connected",
+            "usable": remedy.is_none(), "remedy": remedy})
+    };
+    let row = |name: &str, connections: Value| {
+        json!({"connectorId": format!("id-{name}"), "name": name, "source": "catalog", "tools": [],
+            "bindable": false, "connectionIdToBind": null, "connections": connections})
+    };
+    let listed = json!({"truncated": false, "nextCursor": null, "items": [
+        row("Notion", json!([link("c1", "personal", "Wiki", None), link("c2", "workspace", "Team", Some("reconnect"))])),
+        row("Gmail", json!([])),
+    ]});
+    let http = mcp(json!([])).route("POST", "list_connectors", tool(listed));
+    let items = adapter(http).0.connectors().await.unwrap();
+    assert_eq!(
+        serde_json::to_value(&items).unwrap(),
+        json!([{"name": "Notion", "connections": [
+            {"id": "c1", "scope": "personal", "alias": "Wiki", "usable": true, "remedy": null},
+            {"id": "c2", "scope": "workspace", "alias": "Team", "usable": false, "remedy": "reconnect"},
+        ]}])
+    );
+
+    let broken = mcp(json!([])).route("POST", "list_connectors", tool(json!({"rows": []})));
+    let e = adapter(broken).0.connectors().await.unwrap_err();
+    assert_eq!(e.key(), Some("server.error.tting_contract"));
+}
+
 /// tting 앱과 같은 알림 API 를 쓴다 (tting-task-manager 전용 경로 없음).
 #[test]
 fn notifications_use_the_app_api() {

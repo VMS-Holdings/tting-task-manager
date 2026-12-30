@@ -1,6 +1,6 @@
 // 고정 자료: tting 로그인 · 리모트 · Marketplace (03). 상품 칸은 tting 응답 모양 그대로다.
 import { emitLocal } from '../api'
-import type { MarketRun, RemoteStatus, SkuCard, SkuKind } from '../api-types'
+import type { MarketRun, RemoteStatus, SkuCard, SkuKind, TtingConnector } from '../api-types'
 import { logins, startLogin } from './accounts'
 import { FixtureError, type Handlers } from './types'
 import { cloudRuns, REMOTE_CONNECT_MS, remoteSetup, remoteSwitchedOn } from './system'
@@ -35,6 +35,16 @@ const CARDS: SkuCard[] = [
 ]
 
 let signedIn = true
+const CONNECTORS: TtingConnector[] = [
+  {
+    name: 'Notion',
+    connections: [
+      { id: 'tting-notion-me', scope: 'personal', alias: 'Ada’s wiki', usable: true, remedy: null },
+      { id: 'tting-notion-team', scope: 'workspace', alias: 'Acme handbook', usable: true, remedy: null },
+    ],
+  },
+  { name: 'Google Calendar', connections: [{ id: 'tting-calendar', scope: 'personal', alias: 'ada@acme.test', usable: false, remedy: 'reconnect' }] },
+]
 /** 로그인 주소를 받아 오는 시간 (인가 서버 정보를 읽는 동안) */
 const SIGN_IN_URL_MS = 800
 const RUNS: MarketRun[] = [
@@ -83,6 +93,10 @@ export default {
       { id: 'mcp', url: 'https://mcp.tting.ai/mcp', ok: false, status: 502, ms: 97 },
     ],
   }),
+  'tting.connectors': () => {
+    if (!signedIn) throw new FixtureError('forbidden', 'tting sign-in required')
+    return { items: structuredClone(CONNECTORS), manage_url: 'https://app.tting.ai/connectors' }
+  },
   'tting.sign_in': async () => {
     await new Promise((r) => setTimeout(r, SIGN_IN_URL_MS))
     startLogin('tting', null, () => {

@@ -1,7 +1,7 @@
 // 고정 자료: 계정 연결. 연결은 브라우저 대신 바로 하나 더한다.
 import type { AccountConnection, Cap, ConnectedAccount, ConnectionSetup, LocalApp, LoginFailure, MailAccount, PendingLogin, ReceivedItem, SetupStep, TaskMcp } from '../api-types'
 import { tKey } from '../i18n'
-import { EMPTY, FIGMA, KAKAOTALK, LOGIN_FAILED, SLACK, TEAMS } from './data'
+import { ELSEWHERE, EMPTY, FIGMA, KAKAOTALK, LOGIN_FAILED, SLACK, TEAMS } from './data'
 import { statusOf } from './messenger'
 import { FixtureError, type Handlers } from './types'
 import { changed } from './changed'
@@ -131,7 +131,7 @@ const waiting = (provider: string, connection: string | null = null): PendingLog
   expires_at: new Date(Date.now() + LOGIN_WAIT_MS).toISOString(),
 })
 /** 브라우저에서 마치기를 기다리는 로그인. Trello 는 브라우저를 닫아 둔 채 남은 것이고, tting 로그인(market)도 여기에 둔다 */
-const LOGINS: PendingLogin[] = EMPTY ? [] : [waiting('trello')]
+const LOGINS: PendingLogin[] = EMPTY || ELSEWHERE ? [] : [waiting('trello')]
 export const logins = (): PendingLogin[] => LOGINS
 /** 방금 실패한 로그인 (`?seed=loginfail`): 새 계정을 더하다 실패한 Notion, 다시 잇다 실패한 Linear */
 const FAILURES: LoginFailure[] = LOGIN_FAILED
@@ -175,7 +175,7 @@ const STATE = {
   ],
 }
 STATE.connections[1]!.accounts[1]!.write = true
-if (EMPTY) STATE.connections.length = 0
+if (EMPTY || ELSEWHERE) STATE.connections.length = 0
 const ME = 'Alex Morgan'
 const LOCAL_IDENTITY: Record<string, string> = { teams: 'alex@acme.test', apple_messages: 'alex@acme.test', line: 'LINE', whatsapp: 'WhatsApp' }
 if (KAKAOTALK) {

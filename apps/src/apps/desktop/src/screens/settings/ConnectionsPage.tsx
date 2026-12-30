@@ -17,6 +17,7 @@ import {
   MenuItem,
   MenuSeparator,
   MenuTrigger,
+  ProviderMark,
   Switch,
   cn,
   toast,
@@ -31,14 +32,17 @@ import { MAIL_PROFILES, type Route } from '../../shell/nav'
 import { CliMcpSection } from './CliMcp'
 import { useConnectFlow } from './connect-flow'
 import { inBrowser, NameFields, StartCheck, type Way, waysOf, WRITE_CAPS, writeLabel } from './ConnectDialog'
+import { inClaude, inTting, serviceId } from './elsewhere'
 import { isLocalApp, LocalFix, localHint, LocalLines, LocalService, readsOnly } from './LocalApps'
 import { MailProfiles } from './MailProfiles'
 import { SettingsBlock, SettingsPage, SettingsRow, SettingsSection } from './parts'
 import { AccountLabel, TaskMcpSection } from './TaskMcp'
+import { TtingConnectorsSection } from './TtingConnectors'
 
 const MCP_URL_EXAMPLE = 'https://mcp.example.com/mcp'
 /** 사용자 지정 MCP 서버의 제공자 이름 */
 const CUSTOM = 'custom'
+const CLAUDE_CODE = 'Claude Code'
 /** 따로 한 줄로 보이는 메일 서비스 수. 나머지는 「다른 메일」에서 고른다 */
 const MAIL_ROWS = 5
 
@@ -47,6 +51,10 @@ export function ConnectionsPage({ route }: { route?: Route }) {
   const catalog = useLatest('accounts.catalog', {}, { scopes: ['accounts'] })
   const list = useLatest('accounts.list', {}, { scopes: ['accounts'] })
   const tasks = useLatest('task_mcp.list', {}, { scopes: ['accounts', 'tasks'] })
+  const hub = useLatest('skillhub.overview', {}, { scopes: ['skillhub'] })
+  const tting = useLatest('tting.status', {}, { scopes: ['tting', 'accounts'] })
+  const connectors = useLatest('tting.connectors', {}, { scopes: ['tting'], skip: !tting.data?.signed_in })
+  const [cliShown, setCliShown] = React.useState(0)
   const [custom, setCustom] = React.useState(false)
   const [del, setDel] = React.useState<AccountConnection | null>(null)
   const [rename, setRename] = React.useState<AccountConnection | null>(null)
@@ -98,6 +106,18 @@ export function ConnectionsPage({ route }: { route?: Route }) {
     else list.reload()
   }
 
+  const claude = React.useMemo(() => inClaude(hub.data?.mcp ?? []), [hub.data])
+  const account = React.useMemo(() => inTting(tting.data?.signed_in ? (connectors.data?.items ?? []) : []), [tting.data, connectors.data])
+  /** 이 서비스가 이미 연결돼 있는 앱 밖의 곳 */
+  const elsewhere = (id: string) => (
+    <>
+      {claude.has(id) ? <Badge>{t('settings.connections.in_place', { place: CLAUDE_CODE })}</Badge> : null}
+      {account.has(id) ? <Badge>{t('settings.connections.in_place', { place: t('settings.connections.tting_account') })}</Badge> : null}
+    </>
+  )
+  const services = new Map([...ways.map((w) => [serviceId(w), w.setup.name_key] as const), ...closed.map((p) => [p.id, p.name_key] as const)])
+  const claudeNames = [...services].filter(([id]) => claude.has(id)).map(([, name]) => tKey(name))
+
   const row = (w: Way) => {
     const used = usedBy(w)
     const waiting = inBrowser(w.setup) ? loginOf(logins, { provider: w.provider }) : undefined
@@ -106,11 +126,12 @@ export function ConnectionsPage({ route }: { route?: Route }) {
     return (
       <SettingsRow
         key={`${w.provider}.${w.setup.id}`}
-        data-service={w.setup.kind === 'tool' ? w.provider : `${w.provider}.${w.setup.kind}`}
+        data-service={serviceId(w)}
         label={
           <span className="flex items-center gap-2">
             {tKey(w.setup.name_key)}
             {used.length > 0 ? <Badge tone="outline">{used.length}</Badge> : null}
+            {elsewhere(serviceId(w))}
           </span>
         }
         hint={failed ? <LoginFailed failure={failed} /> : used.length > 0 ? used.map((c) => c.identity ?? c.name).join(', ') : can}
@@ -141,7 +162,7 @@ export function ConnectionsPage({ route }: { route?: Route }) {
         </ErrorLine>
       ) : null}
       <SettingsSection title={t('settings.connections.connected')} description={t('settings.connections.connected_hint')}>
-        {list.data && items.length === 0 ? (
+        {list.data && items.length === 0 && claudeNames.length === 0 && (hub.data || hub.error) ? (
           <SettingsBlock>
             <EmptyState icon={<Cable />} title={t('settings.connections.none')} />
           </SettingsBlock>
@@ -162,6 +183,23 @@ export function ConnectionsPage({ route }: { route?: Route }) {
             onRemove={() => setDel(c)}
           />
         ))}
+        {claudeNames.length > 0 ? (
+          <SettingsRow
+            data-elsewhere="claude"
+            leading={<ProviderMark provider="claude" name={CLAUDE_CODE} className="size-4" />}
+            label={t('settings.connections.claude')}
+            hint={
+              <>
+                <p className="text-ink">{claudeNames.join(' · ')}</p>
+                <p className="mt-0.5">{t('settings.connections.claude_hint')}</p>
+              </>
+            }
+          >
+            <Button size="sm" variant="secondary" onClick={() => setCliShown((n) => n + 1)}>
+              {t('settings.connections.claude_show')}
+            </Button>
+          </SettingsRow>
+        ) : null}
       </SettingsSection>
 
       <TaskMcpSection connections={list.data && items} rows={tasks.data?.items ?? []} service={service} onChanged={tasks.reload} />
@@ -187,7 +225,16 @@ export function ConnectionsPage({ route }: { route?: Route }) {
           )}
         </SettingsRow>
         {closed.map((p) => (
-          <SettingsRow key={p.id} data-service={p.id} label={<span className="text-ink2">{tKey(p.name_key)}</span>}>
+          <SettingsRow
+            key={p.id}
+            data-service={p.id}
+            label={
+              <span className="flex items-center gap-2 text-ink2">
+                {tKey(p.name_key)}
+                {elsewhere(p.id)}
+              </span>
+            }
+          >
             <span className="text-meta text-ink2">{t('settings.connections.no_browser_login')}</span>
           </SettingsRow>
         ))}
@@ -226,7 +273,8 @@ export function ConnectionsPage({ route }: { route?: Route }) {
         </SettingsSection>
       ) : null}
 
-      <CliMcpSection />
+      <TtingConnectorsSection status={tting.data} connectors={connectors} />
+      <CliMcpSection hub={hub} shown={cliShown} />
 
       {dialogs}
       {rename ? <RenameDialog connection={rename} onClose={() => setRename(null)} onSaved={list.reload} /> : null}

@@ -2009,6 +2009,19 @@ export interface TtingHealth {
   ms: number
 }
 
+/** tting 계정에 연결해 둔 커넥터. tting 클라우드의 에이전트 · 워크플로우가 쓴다 */
+export interface TtingConnector {
+  name: string
+  connections: {
+    id: string
+    /** personal: 본인만 · workspace: 같은 워크스페이스가 함께 */
+    scope: 'personal' | 'workspace'
+    alias: string
+    usable: boolean
+    remedy: 'reconnect' | 'retry_later' | 'contact_operator' | null
+  }[]
+}
+
 export type SkuKind = 'AGENT' | 'SKILL' | 'WORKFLOW'
 
 export interface SkuCard {

@@ -4,10 +4,10 @@ import * as React from 'react'
 import { Badge, EmptyState, ErrorLine, ProviderMark, SkeletonList } from '@tting-task-manager/ui'
 import { Cable } from 'lucide-react'
 import { call } from '../../api'
-import type { HubMcp } from '../../api-types'
+import type { HubMcp, HubOverview } from '../../api-types'
 import { useT } from '../../i18n'
 import { AGENT_NAMES, AGENTS } from '../../parts/agents'
-import { useLatest } from '../../shell/data'
+import type { Latest } from '../../shell/data'
 import { go } from '../../shell/nav'
 import { useFolding } from '../skills/collapsed'
 import { McpActions, McpCheckButton, McpDot, McpStatusBadge, useMcpOutcomes } from '../skills/McpAuth'
@@ -16,10 +16,19 @@ import { attachedMcp, hubRoute, loaded, mcpTitle, scopeLabel, serverKey } from '
 import { count, GroupHead, HubRow, HubRowControls, PlaceBadge } from '../skills/parts'
 import { SettingsBlock, SettingsSection } from './parts'
 
-export function CliMcpSection() {
+/** `shown` 이 늘 때마다 Claude 의 서버를 펼쳐 이 묶음으로 옮겨 간다 */
+export function CliMcpSection({ hub: q, shown }: { hub: Latest<HubOverview>; shown: number }) {
   const t = useT()
-  const q = useLatest('skillhub.overview', {}, { scopes: ['skillhub'] })
+  const top = React.useRef<HTMLDivElement>(null)
   const { closed, toggle } = useFolding('connections.cli.closed', AGENTS)
+  React.useEffect(() => {
+    if (shown === 0) return
+    if (closed.has('claude')) toggle('claude')
+    const frame = requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'start' }))
+    return () => cancelAnimationFrame(frame)
+    // 누를 때만 펼친다. 그 뒤에 사람이 접은 것은 그대로 둔다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown])
   const { closed: opened, toggle: togglePlugin } = useFolding('connections.cli.plugins', [])
   const groups = AGENTS.map((agent) => ({ agent, ...attachedMcp(q.data?.mcp ?? [], agent) })).filter((g) => g.total > 0)
   const checks = q.data?.mcp_checks ?? []
@@ -36,70 +45,72 @@ export function CliMcpSection() {
     return [count(items.length), locked > 0 ? `${t('skillhub.needs_login')} ${count(locked)}` : null, failed > 0 ? `${t('skillhub.status_failed')} ${count(failed)}` : null].filter(Boolean).join(' · ')
   }
   return (
-    <SettingsSection title={t('settings.connections.cli')} description={t('settings.connections.cli_hint')}>
-      {q.error && !q.data ? (
-        <SettingsBlock>
-          <ErrorLine onRetry={q.reload} retryLabel={t('common.retry')}>
-            {q.error}
-          </ErrorLine>
-        </SettingsBlock>
-      ) : !q.data ? (
-        <SettingsBlock>
-          <SkeletonList rows={2} />
-        </SettingsBlock>
-      ) : groups.length === 0 ? (
-        <SettingsBlock>
-          <EmptyState icon={<Cable />} title={t('settings.connections.cli_none')} />
-        </SettingsBlock>
-      ) : null}
-      {groups.map(({ agent, own, plugins }) => {
-        const open = !closed.has(agent)
-        const all = [...own, ...plugins.flatMap((p) => p.items)]
-        const check = checks.find((c) => c.provider === agent)
-        return (
-          <div key={agent} data-cli-mcp={agent}>
-            <div className="flex items-center gap-2 px-3 py-2">
-              <div className="min-w-0 flex-1">
-                <GroupHead open={open} onToggle={() => toggle(agent)} counts={counts(all)}>
-                  <ProviderMark provider={agent} name={AGENT_NAMES[agent]} className="size-4" />
-                  <span className="shrink-0 text-body text-ink">{AGENT_NAMES[agent]}</span>
-                  {open ? null : <span className="min-w-0 truncate text-meta text-ink2">{all.map(mcpTitle).join(' · ')}</span>}
-                </GroupHead>
+    <div ref={top} className="scroll-mt-6">
+      <SettingsSection title={t('settings.connections.cli')} description={t('settings.connections.cli_hint')}>
+        {q.error && !q.data ? (
+          <SettingsBlock>
+            <ErrorLine onRetry={q.reload} retryLabel={t('common.retry')}>
+              {q.error}
+            </ErrorLine>
+          </SettingsBlock>
+        ) : !q.data ? (
+          <SettingsBlock>
+            <SkeletonList rows={2} />
+          </SettingsBlock>
+        ) : groups.length === 0 ? (
+          <SettingsBlock>
+            <EmptyState icon={<Cable />} title={t('settings.connections.cli_none')} />
+          </SettingsBlock>
+        ) : null}
+        {groups.map(({ agent, own, plugins }) => {
+          const open = !closed.has(agent)
+          const all = [...own, ...plugins.flatMap((p) => p.items)]
+          const check = checks.find((c) => c.provider === agent)
+          return (
+            <div key={agent} data-cli-mcp={agent}>
+              <div className="flex items-center gap-2 px-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <GroupHead open={open} onToggle={() => toggle(agent)} counts={counts(all)}>
+                    <ProviderMark provider={agent} name={AGENT_NAMES[agent]} className="size-4" />
+                    <span className="shrink-0 text-body text-ink">{AGENT_NAMES[agent]}</span>
+                    {open ? null : <span className="min-w-0 truncate text-meta text-ink2">{all.map(mcpTitle).join(' · ')}</span>}
+                  </GroupHead>
+                </div>
+                {check ? <McpCheckButton check={check} /> : null}
               </div>
-              {check ? <McpCheckButton check={check} /> : null}
-            </div>
-            {open ? (
-              <div className="divide-y divide-line border-t border-line">
-                {own.map((m) => (
-                  <ServerRow key={m.key} m={m} className="pl-10" />
-                ))}
-                {plugins.map(({ name, items }) => {
-                  const id = `${agent}:${name}`
-                  const shown = opened.has(id)
-                  return (
-                    <div key={id} data-cli-plugin={name}>
-                      <div className="py-1 pr-3 pl-9">
-                        <GroupHead open={shown} onToggle={() => togglePlugin(id)} counts={counts(items)}>
-                          <span className="shrink-0 text-sub text-ink">{t('skillhub.source_plugin_named', { name })}</span>
-                          {shown ? null : <span className="min-w-0 truncate text-meta text-ink2">{items.map(mcpTitle).join(' · ')}</span>}
-                        </GroupHead>
-                      </div>
-                      {shown ? (
-                        <div className="divide-y divide-line border-t border-line">
-                          {items.map((m) => (
-                            <ServerRow key={m.key} m={m} className="pl-16" />
-                          ))}
+              {open ? (
+                <div className="divide-y divide-line border-t border-line">
+                  {own.map((m) => (
+                    <ServerRow key={m.key} m={m} className="pl-10" />
+                  ))}
+                  {plugins.map(({ name, items }) => {
+                    const id = `${agent}:${name}`
+                    const shown = opened.has(id)
+                    return (
+                      <div key={id} data-cli-plugin={name}>
+                        <div className="py-1 pr-3 pl-9">
+                          <GroupHead open={shown} onToggle={() => togglePlugin(id)} counts={counts(items)}>
+                            <span className="shrink-0 text-sub text-ink">{t('skillhub.source_plugin_named', { name })}</span>
+                            {shown ? null : <span className="min-w-0 truncate text-meta text-ink2">{items.map(mcpTitle).join(' · ')}</span>}
+                          </GroupHead>
                         </div>
-                      ) : null}
-                    </div>
-                  )
-                })}
-              </div>
-            ) : null}
-          </div>
-        )
-      })}
-    </SettingsSection>
+                        {shown ? (
+                          <div className="divide-y divide-line border-t border-line">
+                            {items.map((m) => (
+                              <ServerRow key={m.key} m={m} className="pl-16" />
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : null}
+            </div>
+          )
+        })}
+      </SettingsSection>
+    </div>
   )
 }
 
