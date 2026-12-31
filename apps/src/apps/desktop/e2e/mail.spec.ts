@@ -1,7 +1,7 @@
 // 메일 화면: 메일함 · 목록 · 읽기 세 칸에서 읽고, 고르고, 정리하고, 되돌리고, 답한다. 라벨과 폴더 · 다시 알림 · 스팸함 · 프로필도 여기서 본다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const row = (page: Page, name: RegExp) => page.getByRole('option', { name })
 const boxes = (page: Page) => page.getByTestId('mail-boxes')
 const box = (page: Page, name: RegExp) => boxes(page).getByRole('button', { name }).last()

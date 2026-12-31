@@ -1,7 +1,7 @@
 // 설정 → 프롬프트/스킬 테스트: 후보 × 모델을 네 번씩 돌려 목표에 가장 가까운 것을 찾고, 그 글로 바꾼다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const open = (page: Page, key = '') => page.goto(`${APP}/#/settings?tab=lab${key ? `&key=${encodeURIComponent(key)}` : ''}`)
 const cell = (page: Page, id: string) => page.locator(`[data-cell="${id}"]`)
 const OPUS = 'claude-opus-5-5'

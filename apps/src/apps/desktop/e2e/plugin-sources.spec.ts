@@ -1,7 +1,7 @@
 // 공식 저장소 밖의 플러그인: 저장소 등록 · 설치 · 지우기, 파일에서 설치. 플러그인 화면과 설정에서 같은 일을 한다.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const REPO = 'acme/team-plugins'
 const screen = (page: Page, name: string) => page.locator(`[data-screen="${name}"]`)
 

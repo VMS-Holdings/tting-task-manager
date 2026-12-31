@@ -1428,7 +1428,7 @@ async fn tokens_live_only_in_the_keychain() {
         .to_string();
     let blocked = reqwest::Client::new()
         .post(format!("{app}/internal/call"))
-        .header("origin", "http://127.0.0.1:5373")
+        .header("origin", "http://127.0.0.1:5374")
         .json(&json!({"method": "accounts.access_token", "args": {"account": account}}))
         .send()
         .await

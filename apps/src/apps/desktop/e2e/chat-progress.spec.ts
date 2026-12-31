@@ -1,7 +1,7 @@
 // 답하는 중이라는 줄: 보내자마자 뜨고, 방을 옮겼다 오거나 줄 선 말로 넘어가도 답이 끝날 때까지 남는다
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const progress = (page: Page) => page.getByTestId('chat-progress')
 const QUEUED = 'Starts after the current answer'
 

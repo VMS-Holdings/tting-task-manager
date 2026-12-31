@@ -1,7 +1,7 @@
 // 일반 대화 기록: 대화 중에 할 일이 생겨 할 일에 붙은 대화도 일반 대화 목록에 남고, 다시 열면 기록이 그대로 보인다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const open = (page: Page, hash: string) => page.goto(`${APP}/?seed=linked#/${hash}`)
 const side = (page: Page, screen: string) => page.getByRole('navigation', { name: 'Main navigation' }).getByTestId(`nav-${screen}`)
 const tabs = (page: Page) => page.getByRole('radiogroup', { name: 'Views' }).getByRole('radio')

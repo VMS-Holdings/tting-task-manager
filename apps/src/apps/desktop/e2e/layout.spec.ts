@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const open = (page: Page, hash: string) => page.goto(`${APP}/#/${hash}`)
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Main navigation' })
 const tabs = (page: Page) => page.getByRole('radiogroup', { name: 'Views' }).getByRole('radio')

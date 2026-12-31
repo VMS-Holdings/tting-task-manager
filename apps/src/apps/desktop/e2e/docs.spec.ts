@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const SHOOT = process.env.DOCS_SHOOT === '1'
 const DOCS = fileURLToPath(new URL('../../../../docs/', import.meta.url))
 const SIZE = { width: 1280, height: 800 }

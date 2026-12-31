@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const service = (page: Page, id: string) => page.locator(`[data-service="${id}"]`)
 const open = async (page: Page, id: string, name: string) => {
   await page.goto(`${APP}/#/settings?tab=connections`)

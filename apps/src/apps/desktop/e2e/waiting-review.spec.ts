@@ -1,7 +1,7 @@
 // 승인 · 결과 확인을 기다리는 할 일은 저장된 상태와 상관없이 모든 화면에서 「검토」에 있고, 답하면 원래 자리로 돌아간다
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803/?seed=waiting'
+const APP = 'http://127.0.0.1:4813/?seed=waiting'
 const open = (page: Page, hash: string) => page.goto(`${APP}#/${hash}`)
 /** 자료를 다시 만들지 않고 화면만 옮긴다 */
 const go = (page: Page, hash: string) => page.evaluate((h) => void (location.hash = `#/${h}`), hash)

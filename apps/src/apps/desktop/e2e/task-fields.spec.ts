@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { refill } from './rich'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const bar = (page: Page) => page.locator('[data-tasks-bar] [data-screen-head]')
 const board = (page: Page) => page.frameLocator('[data-screen="tasks"] iframe')
 

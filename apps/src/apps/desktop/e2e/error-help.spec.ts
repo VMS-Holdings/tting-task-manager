@@ -1,7 +1,7 @@
 // 오류 글 안의 「해결 시도하기」: 새 일반 대화의 입력에 오류 · 화면 · 실패한 요청 · 로그를 채워 두고, 보내기 전에는 시작하지 않는다
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const link = (at: ReturnType<Page['locator']>) => at.getByRole('button', { name: 'Try to fix this' })
 const chats = (page: Page) => page.locator('[data-screen="chats"]')
 const input = (page: Page) => page.locator('[data-rich-input]').filter({ visible: true }).first()

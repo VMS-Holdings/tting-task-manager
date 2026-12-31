@@ -1,7 +1,7 @@
 // 일반 대화 목록: 주제로 묶기 · 새 주제 · 끌어 옮기기 · 맡긴 대화 · 접기, 그리고 아이콘만 남는 메뉴 (TNG-5553)
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803/?seed=topics'
+const APP = 'http://127.0.0.1:4813/?seed=topics'
 const list = (page: Page) => page.locator('[data-tour="rooms-list"]')
 const topic = (page: Page, id: string) => list(page).locator(`[data-topic="${id}"]`)
 

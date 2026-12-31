@@ -1,7 +1,7 @@
 // 고정 자료의 대화를 이어 쓰는 시험이 함께 쓰는 것 (`src/fixtures/chat-data.ts` 의 `Work`)
 import { expect, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 
 /** `said` 는 그 대화에 이미 있는 말 */
 export const PANES = [

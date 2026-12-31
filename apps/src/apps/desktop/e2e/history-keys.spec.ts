@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803/'
+const APP = 'http://127.0.0.1:4813/'
 const KEYS = readFileSync(new URL('../src/parts/send-keys.js', import.meta.url), 'utf8').trim()
 const CSP = (JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8')) as { app: { security: { csp: string } } }).app.security.csp
 

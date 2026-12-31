@@ -1,7 +1,7 @@
 // CLI 의 로그인이 만료됐을 때: 영어 오류 대신 까닭과 「다시 로그인」을 보이고, 로그인하면 멈춘 대화와 Run 이 이어진다
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const RAW = 'Failed to authenticate'
 const expired = (page: Page, screen: string) => page.locator(`[data-screen="${screen}"]`).getByRole('status').filter({ hasText: 'Your Claude Code sign-in expired' })
 const visit = (page: Page, hash: string) => page.evaluate((h) => void (location.hash = `#/${h}`), hash)

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const ask = (page: Page) => page.getByRole('alertdialog', { name: 'Share how you use the app?' })
 const share = (page: Page) => page.getByRole('switch', { name: 'Share usage' })
 const toGeneral = (page: Page) => page.evaluate(() => (window.location.hash = '#/settings?tab=general'))

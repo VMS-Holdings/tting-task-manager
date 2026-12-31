@@ -1,7 +1,7 @@
 // 할 일을 지우면 대화 · Run 까지 함께, Run 만 따로. 확인 창이 함께 지워지는 것을 말하고 되돌리기로 살아난다. 일반 대화는 목록의 줄에서 지운다
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const board = (page: Page) => page.frameLocator('[data-screen="tasks"] iframe')
 const rooms = (page: Page) => page.locator('[data-screen="rooms"]')
 const confirm = (page: Page) => page.getByRole('alertdialog')

@@ -1,7 +1,7 @@
 // 답하는 중에 끝내려 할 때 묻는 창 (src-tauri quit.rs 가 이벤트로 연다)
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const EVENT = 'tting-task-manager://quit'
 type Fake = { heard: Record<string, number>; answers: unknown[]; ask: (n: number) => void }
 

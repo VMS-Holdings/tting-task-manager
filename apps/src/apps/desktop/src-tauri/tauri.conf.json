@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "ai.tting.task-manager",
   "build": {
-    "devUrl": "http://127.0.0.1:5373",
+    "devUrl": "http://127.0.0.1:5374",
     "frontendDist": "../dist",
     "beforeDevCommand": "pnpm dev",
     "beforeBuildCommand": "pnpm build"

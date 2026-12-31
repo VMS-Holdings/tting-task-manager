@@ -1,7 +1,7 @@
 // 대화 탭 방 목록: 안 끝난 방은 언제 것이든 In Review · In Progress · Todo, 최근 7일에 끝난 방은 Done, 취소된 최근 방은 날짜별, 더 오래된 끝난 방은 접힌 주 묶음(b01 §4-1-1)
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const list = (page: Page) => page.locator('[data-screen="rooms"] [data-tour="rooms-list"]')
 const heads = (page: Page) => list(page).locator('section h2')
 const group = (page: Page, title: string) => list(page).locator('section').filter({ has: page.locator('h2').getByText(title, { exact: true }) })

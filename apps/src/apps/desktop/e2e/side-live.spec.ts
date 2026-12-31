@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 
 const tasks = (page: Page) => page.getByTestId('nav-tasks')
 const chats = (page: Page) => page.getByTestId('nav-chats')

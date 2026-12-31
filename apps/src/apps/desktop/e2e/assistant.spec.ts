@@ -1,7 +1,7 @@
 // AI 비서: Ctrl 만 빠르게 두 번 누르면 content 왼쪽 아래에 나와 글로 받는다. 마이크 단추는 보이스 모드다. 나눈 말은 일반 대화에 남는다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const open = (page: Page, hash: string) => page.goto(`${APP}/#/${hash}`)
 const twice = async (page: Page) => (await page.keyboard.press('Control'), await page.keyboard.press('Control'))
 const assistant = (page: Page) => page.getByTestId('assistant')

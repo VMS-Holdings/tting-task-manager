@@ -1,7 +1,7 @@
 // 바깥 플러그인 화면: 플러그인이 제목 줄을 스스로 그리는 자리와, 만든 파일을 다운로드 폴더에 저장하는 메시지
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const SAVED = '/Users/ana/Downloads/발주서 (2).xlsx'
 type Fake = { calls: { method: string; args: unknown }[]; revealed: unknown[] }
 type Frame = { got: { kind: string; seq?: string }[]; save: (seq: string, extra: object) => void }

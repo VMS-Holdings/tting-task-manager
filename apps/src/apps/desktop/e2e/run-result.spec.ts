@@ -1,7 +1,7 @@
 // Run 의 결과 카드: 새 결과는 기록 끝에 펼쳐 있고, 다시 시키면 나온 자리에 한 줄로 접힌다 (TNG-5582)
 import { expect, type Locator, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const result = (page: Page) => page.getByTestId('run-result')
 const past = (page: Page) => page.getByTestId('past-result')
 const ask = async (page: Page, text: string) => {

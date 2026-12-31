@@ -2,7 +2,7 @@
 // 새 할 일은 셸의 떠 있는 입력으로 적는다 (자리와 모양은 float.spec.ts 가 본다).
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 
 /**
  * `frame`: 제목 줄이 보기 칸 안에 있다. `combine`: 제목 줄에 할 일 합치기가 있다(`self` 는 그 화면이 스스로, `window` 는 셸의 창에서).

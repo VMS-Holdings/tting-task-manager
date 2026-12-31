@@ -1,7 +1,7 @@
 // 할 일 방의 카드 닫기: 「이 할 일을 끝낼까요?」 · 「Run 이 멈췄어요」는 카드만 사라지고, 할 일과 Run 은 그대로다
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const room = (page: Page) => page.locator('[data-screen="rooms"]')
 const finish = (page: Page) => room(page).getByRole('status').filter({ hasText: 'Finish this task?' })
 const stopped = (page: Page) => room(page).getByRole('alert').filter({ hasText: 'The run stopped' })

@@ -1,7 +1,7 @@
 // 화면 이름: 탭 · 사이드바 항목 · 화면 제목이 같은 말이다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const open = (page: Page, lang: string, hash: string) => page.goto(`${APP}/?lang=${lang}#/${hash}`)
 const tab = (page: Page) => page.locator('[data-tour="views"] [role=radio][aria-checked=true]')
 const title = (page: Page, screen: string) => page.locator(`[data-screen="${screen}"] [data-screen-head] h1`)
