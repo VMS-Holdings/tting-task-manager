@@ -1870,7 +1870,9 @@ async fn a_plugin_switched_off_is_left_as_it_is() {
 
     f.svc.toggle(ID, true).await.unwrap();
     f.svc.auto_update(Duration::ZERO).await;
-    assert_eq!(now(&f).await.0, "0.2.0", "켜면 최신으로 바꾼다");
+    let it = item(&f.svc.list().await.unwrap());
+    let why = &it["update_error"];
+    assert_eq!(it["version"], "0.2.0", "켜면 최신으로 바꾼다: {why}");
     f.svc.shutdown_all().await;
 }
 

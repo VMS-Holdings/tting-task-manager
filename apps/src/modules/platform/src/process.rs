@@ -34,6 +34,21 @@ pub fn prepare_tokio_command(cmd: &mut tokio::process::Command) {
     }
 }
 
+/// 방금 쓴 실행 파일을 띄운다. 막 fork 한 다른 자식이 그 파일을 쓰기로 열고 있는 동안 Linux 는 실행을 거절한다 (ETXTBSY).
+pub async fn spawn_fresh(
+    cmd: &mut tokio::process::Command,
+) -> std::io::Result<tokio::process::Child> {
+    for _ in 0..50 {
+        match cmd.spawn() {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+            started => return started,
+        }
+    }
+    cmd.spawn()
+}
+
 /// 부르는 쪽이 어떻게 끝나도 함께 끝나지 않게 띄운다. Unix 는 새 세션이라 터미널 · 그룹 신호를 받지 않는다.
 /// Windows 는 작업 개체(Job)에서도 떼어 보고, 허락되지 않으면 그 안에 둔다.
 pub fn spawn_detached(cmd: &mut std::process::Command) -> std::io::Result<std::process::Child> {
@@ -410,6 +425,26 @@ fn has_ended(_pid: u32) -> bool {
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_program_still_being_written_starts_once_it_is_closed() {
+        let d = tempfile::tempdir().unwrap();
+        let bin = d.path().join("tool");
+        std::fs::copy("/bin/true", &bin).unwrap();
+        let writer = std::fs::OpenOptions::new().append(true).open(&bin).unwrap();
+        let mut cmd = tokio::process::Command::new(&bin);
+        assert_eq!(
+            cmd.spawn().unwrap_err().kind(),
+            std::io::ErrorKind::ExecutableFileBusy
+        );
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            drop(writer);
+        });
+        let status = spawn_fresh(&mut cmd).await.unwrap().wait().await.unwrap();
+        assert!(status.success());
+    }
 
     #[test]
     fn a_zombie_is_not_alive() {

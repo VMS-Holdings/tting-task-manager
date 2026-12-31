@@ -85,7 +85,7 @@ pub fn inherited_env() -> Vec<(String, String)> {
 const DISPOSE_GRACE: Duration = Duration::from_secs(30);
 
 impl Proc {
-    pub fn spawn(
+    pub async fn spawn(
         id: &str,
         spec: SpawnSpec,
         reverse: Reverse,
@@ -114,8 +114,8 @@ impl Proc {
         for (k, v) in inherited_env().into_iter().chain(spec.env.iter().cloned()) {
             cmd.env(k, v);
         }
-        let mut child = cmd
-            .spawn()
+        let mut child = tting_task_manager_platform::spawn_fresh(&mut cmd)
+            .await
             .map_err(|e| AppError::unavailable(format!("plugin {id} failed to start: {e}")))?;
         let stdin = Arc::new(Mutex::new(child.stdin.take()));
         let stdout = child

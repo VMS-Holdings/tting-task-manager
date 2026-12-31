@@ -117,7 +117,7 @@ impl PluginService {
             ),
         };
         let activity: Arc<Activity> = Default::default();
-        let proc = Proc::spawn(&m.id, spec, self.reverse(m.clone()), activity.clone())?;
+        let proc = Proc::spawn(&m.id, spec, self.reverse(m.clone()), activity.clone()).await?;
         let host = self.host_object(&m, dir);
         let r = match proc
             .request("activate", json!({"host": host}), ACTIVATE_TIMEOUT)
