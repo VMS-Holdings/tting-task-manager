@@ -43,7 +43,7 @@ pub use machine::{Machine, computer_name, device_id, machine};
 pub use mic::mic_allowed;
 pub use process::{
     KILL_IS_ABRUPT, describe_exit, kill_tree, pid_alive, prepare_command, prepare_tokio_command,
-    process_mark, shutdown_signal, spawn_detached,
+    process_mark, shutdown_signal, spawn_detached, spawn_fresh,
 };
 pub use teams::{TEAMS_DIR_ENV, open_teams, teams_dir, teams_dir_override};
 #[cfg(feature = "window-drag")]
