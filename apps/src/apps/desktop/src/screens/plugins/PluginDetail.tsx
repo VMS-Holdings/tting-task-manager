@@ -9,7 +9,7 @@ import { go, replace } from '../../shell/nav'
 import { pluginRoute } from '../../shell/views'
 import { formatBytes } from '../skills/format'
 import { PermissionList, type usePluginActions } from './actions'
-import { type Entry, placeOf } from './model'
+import { categoryOf, type Entry, placeOf } from './model'
 import { hasSettings, PluginSettings } from './PluginSettings'
 import { PluginChanges, UpdateBanner } from './PluginUpdate'
 import { appsText, InstallButton, McpCommands, PluginIcon, usePluginAbout } from './PluginsScreen'
@@ -73,7 +73,7 @@ function Head({ entry, icon, actions }: { entry: Entry; icon: string | undefined
   const [confirmRemove, setConfirmRemove] = React.useState(false)
   const latest = entry.catalog?.latest
   const busy = actions.busy === entry.key
-  const facts = [placeOf(entry.from) ?? p?.publisher ?? entry.catalog?.publisher, tKey(`plugins.category.${entry.category}`), p?.version ?? latest, p || !entry.catalog?.size ? null : formatBytes(entry.catalog.size)].filter(Boolean)
+  const facts = [placeOf(entry.from) ?? p?.publisher ?? entry.catalog?.publisher, tKey(`plugins.category.${categoryOf(entry)}`), p?.version ?? latest, p || !entry.catalog?.size ? null : formatBytes(entry.catalog.size)].filter(Boolean)
   return (
     <div className="flex flex-wrap items-center gap-4">
       <PluginIcon name={icon} color={p?.tile} large />

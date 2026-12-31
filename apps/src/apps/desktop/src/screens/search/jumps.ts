@@ -3,6 +3,7 @@ import type { TileColor } from '@tting-task-manager/ui'
 import type { MsgKey } from '../../i18n'
 import { keyText } from '../../shell/hotkey'
 import type { Route } from '../../shell/nav'
+import { appOf } from '../../shell/apps'
 import { PLACES, type PlaceId, SIDE_EXPLORER, SIDE_EXTENSIONS } from '../../shell/views'
 import { MENU_IDS } from '../settings/menus'
 
@@ -29,8 +30,8 @@ export const JUMPS: Jump[] = [
   place('tasks', { screen: 'tasks' }, ['tasks.board', 'tasks.list']),
   place('chatting', { screen: 'rooms' }, ['shell.nav_rooms']),
   place('explorer', { screen: 'explorer' }, ['explorer.archive', 'explorer.kind_folder']),
-  ...SIDE_EXPLORER.filter((s) => s !== 'tasks').map((s): Jump => ({ id: s, route: { screen: s }, label: `shell.nav_${s}`, group: 'screen' })),
-  ...SIDE_EXTENSIONS.map((s): Jump => ({ id: s, route: { screen: s }, label: `shell.nav_${s}`, also: ['shell.nav_extensions'], group: 'screen' })),
+  ...SIDE_EXPLORER.filter((s) => s !== 'tasks').map((s): Jump => ({ id: s, route: { screen: s }, label: appOf(s).label, group: 'screen' })),
+  ...SIDE_EXTENSIONS.map((s): Jump => ({ id: s, route: { screen: s }, label: appOf(s).label, also: ['shell.nav_extensions'], group: 'screen' })),
   { id: 'market', route: { screen: 'market' }, label: 'shell.nav_market', also: ['shell.nav_extensions'], group: 'screen' },
   // 설정에서 옮겨 온 것: 예약(옛 「배치」) · 주기 작업
   { id: 'schedules', route: { screen: 'trigger', tab: 'scheduler' }, label: 'trigger.scheduler', also: ['shell.nav_trigger', 'trigger.batch_alias', 'batch.schedules', 'batch.jobs'], group: 'screen' },

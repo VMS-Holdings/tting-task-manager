@@ -12,6 +12,15 @@ describe('slackPieces', () => {
     expect(slackPieces(`*<${ISSUE}|a>*`)).toEqual([{ text: 'a', url: ISSUE, bold: true }])
   })
 
+  it.each([
+    ['https://en.wikipedia.org/wiki/Merge_(SQL)', ''],
+    ['https://en.wikipedia.org/wiki/Merge_(SQL)', '.'],
+    [ISSUE, ')'],
+    [ISSUE, ').'],
+  ])('a bare link keeps the parentheses it opened: %s%s', (url, after) => {
+    expect(slackPieces(url + after)).toEqual([{ text: url, url }, ...(after ? [{ text: after }] : [])])
+  })
+
   it('leaves other text alone', () => {
     for (const text of ['2*3*4 = 24', '* a * b', '<b>x</b>', '<javascript:alert(1)|x>', 'a | b', '*open', '']) expect(slackPieces(text).map((p) => p.text).join('')).toBe(text)
     expect(slackPieces(`* a <${ISSUE}|b*c>`)).toEqual([{ text: '* a ' }, { text: 'b*c', url: ISSUE }])

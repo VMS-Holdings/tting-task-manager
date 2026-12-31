@@ -1,13 +1,14 @@
 // side navigation: 창 전체 높이. 맨 위 창 단추 자리(macOS) → 오늘 → Explorer 묶음 → Extensions 묶음 → workspace · 도움말 · 설정 → 맨 아래 AI 비서 · 내 프로필.
 import { cn, ErrorLine, IconButton, Menu, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger, SidebarItem, SidebarRail, SidebarSection, Tooltip } from '@tting-task-manager/ui'
-import { ChevronsUpDown, CircleHelp, ListChecks, Mail, MessageSquare, Monitor, NotebookPen, PanelLeft, Plus, Puzzle, Settings, Sun, Users, Waypoints, Zap } from 'lucide-react'
+import { ChevronsUpDown, PanelLeft, Plus, Puzzle, Settings } from 'lucide-react'
 import * as React from 'react'
 import { useT } from '../i18n'
 import type { SideLive } from '../parts/live'
 import { useSettings } from '../screens/settings/useSettings'
 import { shellAction } from './actions'
 import { assistantName } from './Assistant'
-import { AppTile, screenColor } from './AppTile'
+import { appOf, turnedOff } from './apps'
+import { AppTile, ScreenTile } from './AppTile'
 import { AssistantLook } from './AssistantLook'
 import { useComputers } from './computers'
 import { useLatest } from './data'
@@ -16,23 +17,6 @@ import { go, type Route, type ScreenId } from './nav'
 import { setRail, useRail } from './rail'
 import { EXPLORER_HOME, pluginRoute, SIDE_EXPLORER, SIDE_EXTENSIONS, sideRoute } from './views'
 import { setWorkspace, setWorkspaces, useWorkspace, useWorkspaces } from './workspace'
-
-type Item = 'today' | (typeof SIDE_EXPLORER)[number] | (typeof SIDE_EXTENSIONS)[number]
-
-const ICONS: Record<Item, React.ReactNode> = {
-  today: <Sun />,
-  tasks: <ListChecks />,
-  chats: <MessageSquare />,
-  note: <NotebookPen />,
-  mail: <Mail />,
-  people: <Users />,
-  trigger: <Zap />,
-  graph: <Waypoints />,
-  computers: <Monitor />,
-  plugins: <Puzzle />,
-}
-
-const tile = (s: ScreenId, icon: React.ReactNode) => <AppTile color={screenColor(s)}>{icon}</AppTile>
 
 /** 할 일 항목은 세 보기에서, 플러그인 항목은 플러그인 목록과 Marketplace 에서 켜진다 */
 const SAME_ITEM: Partial<Record<ScreenId, ScreenId>> = { rooms: 'tasks', explorer: 'tasks', market: 'plugins' }
@@ -64,14 +48,17 @@ export function Sidebar({ route, counts, live, windowButtons, hidden }: SidebarP
   const rail = useRail()
   const others = useComputers().items.length > 0
   const at = SAME_ITEM[route.screen] ?? route.screen
+  const off = turnedOff(useSettings().data?.screens.off)
+  /** 꺼 둔 화면도 알림이나 링크로 연 동안에는 보인다 */
+  const visible = (s: ScreenId) => at === s || !(off.includes(s) || (s === 'computers' && !others))
   const toggle = (
     <IconButton size="md" className="no-drag" label={t(rail ? 'shell.nav_unfold' : 'shell.nav_fold')} aria-expanded={!rail} onClick={() => setRail(!rail)} data-testid="nav-rail">
       <PanelLeft />
     </IconButton>
   )
-  const item = (s: Item) => {
-    const name = t(`shell.nav_${s}`)
-    const icon = tile(s, ICONS[s])
+  const item = (s: ScreenId) => {
+    const name = t(appOf(s).label)
+    const icon = <ScreenTile id={s} />
     const l = live[s as keyof typeof live] as SideLive | undefined
     if (!l?.n)
       return (
@@ -113,7 +100,7 @@ export function Sidebar({ route, counts, live, windowButtons, hidden }: SidebarP
             </button>
           }
         >
-          {SIDE_EXPLORER.filter((s) => s !== 'computers' || others || at === s).map(item)}
+          {SIDE_EXPLORER.filter(visible).map(item)}
         </SidebarSection>
         <SidebarSection title={<span data-testid="nav-extensions">{t('shell.nav_extensions')}</span>}>
           {SIDE_EXTENSIONS.map(item)}
@@ -123,13 +110,13 @@ export function Sidebar({ route, counts, live, windowButtons, hidden }: SidebarP
       <div className="shrink-0 border-t border-line px-2 py-1.5">
         <WorkspacePicker rail={rail} />
         <div data-tour="help" className="flex flex-col">
-          <SidebarItem icon={tile('help', <CircleHelp />)} active={at === 'help'} shortcut={keyText('⌘/')} onClick={() => go({ screen: 'help' })}>
-            {t('shell.nav_help')}
+          <SidebarItem icon={<ScreenTile id="help" />} active={at === 'help'} shortcut={keyText('⌘/')} onClick={() => go({ screen: 'help' })}>
+            {t(appOf('help').label)}
           </SidebarItem>
         </div>
         <div data-tour="settings" className="flex flex-col">
-          <SidebarItem icon={tile('settings', <Settings />)} shortcut={keyText('⌘,')} onClick={() => go({ screen: 'settings' })}>
-            {t('shell.nav_settings')}
+          <SidebarItem icon={<ScreenTile id="settings" />} shortcut={keyText('⌘,')} onClick={() => go({ screen: 'settings' })}>
+            {t(appOf('settings').label)}
           </SidebarItem>
         </div>
       </div>

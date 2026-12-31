@@ -3,27 +3,11 @@ import { ErrorHelpProvider } from '@tting-task-manager/ui'
 import * as React from 'react'
 import { failuresOf, type ResultOf } from '../api'
 import type { FailedCall } from '../api-types'
-import { type MsgKey, t, useT } from '../i18n'
+import { t, useT } from '../i18n'
 import { fillDraft } from '../parts/draft'
+import { appOf } from './apps'
 import { act } from './data'
-import { chatRoute, go, peekRoute, type Route, type ScreenId, toHash } from './nav'
-
-const SCREEN_NAMES: Partial<Record<ScreenId, MsgKey>> = {
-  today: 'shell.nav_today',
-  tasks: 'shell.nav_tasks',
-  note: 'shell.nav_note',
-  rooms: 'shell.nav_rooms',
-  chats: 'shell.nav_chats',
-  graph: 'shell.nav_graph',
-  trigger: 'shell.nav_trigger',
-  people: 'shell.nav_people',
-  mail: 'shell.nav_mail',
-  help: 'shell.nav_help',
-  plugins: 'shell.nav_plugins',
-  plugin: 'shell.nav_plugins',
-  market: 'shell.nav_market',
-  settings: 'shell.nav_settings',
-}
+import { chatRoute, go, peekRoute, type Route, toHash } from './nav'
 
 const two = (n: number) => String(n).padStart(2, '0')
 const clock = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
@@ -35,12 +19,11 @@ const whereOf = ({ at: _, ...r }: Route) => toHash(r)
 
 /** 입력에 채워 둘 글. 고쳐 보낼 수 있게 앱 언어로 쓴다 */
 export function errorDraft(got: Pick<ResultOf<'chat.error_help'>, 'text' | 'failures' | 'log'>, at: { route: Route | null; time: Date }): string {
-  const name = at.route && SCREEN_NAMES[at.route.screen]
   const lines = [
     t('common.fix_error_ask'),
     '',
     `- ${t('common.fix_error_text')}: ${oneLine(got.text)}`,
-    at.route ? `- ${t('common.fix_error_screen')}: ${name ? `${t(name)} ` : ''}\`${whereOf(at.route)}\`` : `- ${t('common.fix_error_screen')}: ${t('common.fix_error_desk')}`,
+    at.route ? `- ${t('common.fix_error_screen')}: ${t(appOf(at.route.screen).label)} \`${whereOf(at.route)}\`` : `- ${t('common.fix_error_screen')}: ${t('common.fix_error_desk')}`,
     `- ${t('common.fix_error_time')}: ${stamp(at.time)}`,
     ...got.failures.map((f) => `- ${t('common.fix_error_failed')}: \`${f.method}\` ${clock(new Date(f.at))} · ${oneLine(f.message)}`),
   ]

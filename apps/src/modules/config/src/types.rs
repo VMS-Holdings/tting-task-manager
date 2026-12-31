@@ -10,6 +10,7 @@ pub struct Config {
     /// `en` | `ja` | `zh-Hans` | `ko` | `es` | `fr` | `pt-BR`. 없으면 OS 언어.
     pub language: Option<String>,
     pub theme: Theme,
+    pub screens: ScreenSettings,
     pub tting: TtingSettings,
     pub workspaces: Vec<WorkspaceConfig>,
     pub plugins: PluginSettings,
@@ -289,6 +290,14 @@ impl Models {
 pub struct SkillSettings {
     /// 사용자가 스킬을 모아 둔 폴더들 (폴더마다 `<이름>/SKILL.md`)
     pub dirs: Vec<String>,
+}
+
+/// `screens:` 섹션: 사이드바에서 뺀 화면.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ScreenSettings {
+    /// 꺼 둔 화면의 id. 어떤 화면을 끌 수 있는지는 화면의 등록소(`shell/apps.ts`)가 안다
+    pub off: Vec<String>,
 }
 
 /// `knowledge:` 섹션: 검색 재정렬 · 벡터 · 기간 요약 · 커뮤니티 · 지식을 뽑지 않을 이슈.

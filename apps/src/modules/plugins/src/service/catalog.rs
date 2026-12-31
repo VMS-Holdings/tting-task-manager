@@ -248,7 +248,7 @@ impl PluginService {
                     "from": from,
                     "name": registry::localized(&p.name, &lang, &p.id),
                     "description": registry::localized(&p.description, &lang, ""),
-                    "category": p.category.clone().unwrap_or_else(|| "other".into()),
+                    "category": crate::manifest::known_category(p.shelf.clone()),
                     "publisher": p.publisher,
                     "channel": p.channel,
                     "latest": best.map(|(v, _)| v.version.clone()),

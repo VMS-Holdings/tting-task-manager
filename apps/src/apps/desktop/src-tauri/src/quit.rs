@@ -8,7 +8,6 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use tauri::menu::{MenuItem, MenuItemKind, Submenu};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::rpc::Api;
@@ -76,42 +75,6 @@ pub(crate) fn quit_answer(app: AppHandle, quit: bool) {
     } else if let Some(w) = app.get_webview_window("main") {
         let _ = w.hide();
     }
-}
-
-/// 앱 메뉴(macOS)의 끝내기 ⌘Q 도 같은 길로 보낸다. 앱 메뉴가 없는 OS 에서는 할 일이 없다.
-pub(crate) fn sync_menu(app: &AppHandle, label: &str) -> tauri::Result<()> {
-    let Some(MenuItemKind::Submenu(first)) = app
-        .menu()
-        .and_then(|m| m.items().ok())
-        .and_then(|i| i.into_iter().next())
-    else {
-        return Ok(());
-    };
-    replace_quit(app, &first, label)
-}
-
-fn replace_quit<R: tauri::Runtime>(
-    app: &AppHandle<R>,
-    menu: &Submenu<R>,
-    label: &str,
-) -> tauri::Result<()> {
-    if let Some(MenuItemKind::MenuItem(ours)) = menu.get(MENU_ID) {
-        return ours.set_text(label);
-    }
-    // 기본 메뉴의 마지막 항목이 끝내기다
-    if let Some(theirs) = menu.items()?.last() {
-        match theirs {
-            MenuItemKind::Predefined(p) => menu.remove(p)?,
-            _ => return Ok(()),
-        }
-    }
-    menu.append(&MenuItem::with_id(
-        app,
-        MENU_ID,
-        label,
-        true,
-        Some("CmdOrCtrl+Q"),
-    )?)
 }
 
 #[cfg(test)]

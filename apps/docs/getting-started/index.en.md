@@ -40,6 +40,7 @@ The three tabs are three ways to look at your tasks. They appear in the heading 
 
 - **Settings** (`⌘,`) has Assistant setup, Account, Remote, Appearance, Notifications, AI assistant, General, Workspace, Models, Chats & Runs, Skills, Prompt/Skill test, Service status, Connections, Plugins, Import & export, Command line, Diagnostics and Advanced. While it is open, the settings search and menus take the place of the side navigation. Hover a menu to see what it holds. **Back to app** or `Esc` returns you to the screen you were on.
   In Models, **Add account** signs in to another Claude Code, Antigravity or Codex account in your browser, and **Switch** changes the account used by tting-task-manager and your terminal.
+- In **Appearance**, **Sidebar** turns off the screens you don't use: Note, Mail, People, Automations, Graph and My computers. They leave the side navigation and search, and everything in them is kept.
 - On the **Plugins** screen, under Extensions in the side navigation, you add screens and features to the app and open tting's **Marketplace**. For installing and updating, see [Plugins and Marketplace](../plugins/index.md).
 - The **Automations** screen has Watch, Scheduler and System loops. Scheduled runs, scheduled prompts and starting runs on many tasks are in Scheduler.
 

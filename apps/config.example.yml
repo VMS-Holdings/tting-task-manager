@@ -2,6 +2,8 @@
 # 비밀 값은 이 파일에 넣지 않는다. 로그인 정보와 비밀번호는 Settings 에서 넣고 OS 키 저장소에 저장된다.
 language: en                    # en | ja | zh-Hans | ko | es | fr | pt-BR
 theme: system                   # system | light | dark
+screens:
+  off: []                       # 사이드바와 검색에서 뺄 화면. note | mail | people | trigger | graph | computers
 
 tting:
   api_url: https://api.tting.ai

@@ -9,6 +9,13 @@ export interface SlackPiece {
 const TOKEN = /<(https?:\/\/[^|>\s]+)(?:\|([^>\n]*))?>|(https?:\/\/[^\s<>]+)|\*([^*\n]+)\*/g
 const BULLET = '• '
 
+/** 뒤에 붙은 문장 부호를 뺀 주소. 주소 안에서 연 괄호의 짝은 남긴다 */
+function addressOf(bare: string): string {
+  const url = bare.replace(/[.,:;!?]+$/, '')
+  const extra = url.endsWith(')') && url.split(')').length > url.split('(').length
+  return extra ? addressOf(url.slice(0, -1)) : url
+}
+
 export function slackPieces(text: string): SlackPiece[] {
   const out: SlackPiece[] = []
   const re = new RegExp(TOKEN)
@@ -27,7 +34,7 @@ export function slackPieces(text: string): SlackPiece[] {
       plainUntil(m.index)
       out.push(...slackPieces(bold).map((p) => ({ ...p, bold: true })))
     } else if (bare !== undefined) {
-      const address = bare.replace(/[.,:;!?)]+$/, '')
+      const address = addressOf(bare)
       plainUntil(m.index)
       out.push({ text: address, url: address })
       re.lastIndex = m.index + address.length

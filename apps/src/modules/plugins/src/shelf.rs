@@ -248,7 +248,7 @@ fn plugin(
     RegPlugin {
         id: m.id.clone(),
         channel: m.channel.clone(),
-        category: Some(m.category.clone()),
+        shelf: Some(m.category.clone()),
         // 만든 곳은 누구나 적을 수 있는 글이라 저장소 주소로 대신한다.
         publisher: None,
         name: texts(Some(&m.name)),

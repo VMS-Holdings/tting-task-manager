@@ -48,7 +48,7 @@ async function openPlugin(page: Page) {
   await page.addInitScript(() => {
     if (window !== window.top) return
     const info = { id: 'shop', name: 'Shop', entry: 'index.html', version: '0.1.0', dev: false, lang: 'en', dir: 'ltr', locale_messages: {}, header: 'own' }
-    const settings = { platform: 'windows-x64', telemetry: { usage: false }, assistant: { call: { enabled: true }, voice: { enabled: false } } }
+    const settings = { platform: 'windows-x64', telemetry: { usage: false }, screens: { off: [] }, assistant: { call: { enabled: true }, voice: { enabled: false } } }
     const answer: Record<string, unknown> = { 'plugins.frame': info, 'settings.get': settings }
     const invoke = async (cmd: string, a: { method: string }) => {
       if (cmd === 'watchdog_state') return 'healthy'

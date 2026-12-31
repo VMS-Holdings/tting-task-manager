@@ -1,5 +1,6 @@
 //! tting-task-manager 데스크톱 메인 (Tauri v2). 렌더러는 `tting_task_manager_call` · `tting_task_manager_batch` 로만 서버를 부른다.
 
+mod app_menu;
 mod cli;
 mod desk;
 mod events;
@@ -256,13 +257,10 @@ fn apply_language(app: &AppHandle, lang: &str) {
     refresh_tray(app);
 }
 
-fn sync_quit_menu(app: &AppHandle, lang: &str) {
+fn sync_app_menu(app: &AppHandle, lang: &str) {
     let none = tting_task_manager_i18n::Vars::new();
-    let label = app
-        .state::<Shell>()
-        .catalog
-        .t(lang, "shell.tray.quit", &none);
-    if let Err(e) = quit::sync_menu(app, &label) {
+    let catalog = app.state::<Shell>().catalog.clone();
+    if let Err(e) = app_menu::sync(app, |k| catalog.t(lang, k, &none)) {
         tracing::warn!(error = %e, "app menu not changed");
     }
 }
@@ -288,7 +286,7 @@ fn tray_menu(app: &AppHandle, lang: &str) -> tauri::Result<Menu<tauri::Wry>> {
 
 pub(crate) fn refresh_tray(app: &AppHandle) {
     let lang = app.state::<Api>().lang();
-    sync_quit_menu(app, &lang);
+    sync_app_menu(app, &lang);
     if let Some(tray) = app.tray_by_id(TRAY_ID)
         && let Ok(menu) = tray_menu(app, &lang)
     {
@@ -312,6 +310,7 @@ fn build_tray(app: &AppHandle, lang: &str) -> tauri::Result<()> {
         .on_menu_event(|app, ev| match ev.id.as_ref() {
             "open" => show_main(app),
             quit::MENU_ID => quit::ask(app),
+            app_menu::HELP_ID => app_menu::open_help(app),
             updater::MENU_CHECK => updater::check_now(app),
             updater::MENU_RESTART => {
                 updater::restart(app);
@@ -447,7 +446,7 @@ pub fn run() {
             events::spawn(handle.clone());
             updater::spawn(handle.clone());
             exit_on_signal(handle.clone());
-            sync_quit_menu(&handle, &lang);
+            sync_app_menu(&handle, &lang);
             if let Err(e) = build_tray(&handle, &lang) {
                 tracing::warn!(error = %e, "tray failed");
             }
