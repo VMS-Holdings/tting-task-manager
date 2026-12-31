@@ -517,7 +517,7 @@ test('the Usage records tab shows days by hours, with the newest day picked and 
   await expect(events(page)).toHaveCount(cell.calls)
   const hour = cell.id.split('T')[1]
   await expect(screen(page).getByRole('heading', { name: `· ${hour}:00 — ${cell.calls} call` })).toBeVisible()
-  await expect(slot(page, cell.id)).toHaveAccessibleName(new RegExp(`^\\w+ \\d+, ${hour}:00 · ${cell.calls} calls?$`))
+  await expect(slot(page, cell.id)).toHaveAccessibleName(new RegExp(`^\\w+ \\d+(, \\d{4})?, ${hour}:00 · ${cell.calls} calls?$`))
   await page.mouse.move(0, 0)
   await slot(page, cell.id).hover()
   await expect(page.getByRole('tooltip')).toHaveText(new RegExp(`, ${hour}:00 · ${cell.calls} calls?$`))
