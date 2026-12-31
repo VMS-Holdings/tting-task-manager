@@ -381,8 +381,7 @@ pub(crate) fn entry<'a>(root: &'a mut Value, key: &str, empty: Value) -> &'a mut
 }
 
 fn is_ours(hook: &Value) -> bool {
-    let mine = format!("{HOOK_COMMAND} {}", Provider::Cursor.id());
-    hook["command"].as_str().is_some_and(|c| c.contains(&mine))
+    crate::calls_us(hook, &[HOOK_COMMAND, Provider::Cursor.id()])
 }
 
 fn hook_commands(homes: &Homes) -> Option<Vec<String>> {

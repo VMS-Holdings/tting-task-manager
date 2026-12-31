@@ -23,7 +23,7 @@ export const MENUS = [
     group: 'personal',
     icon: Palette,
     desc: 'settings.appearance.description',
-    keys: ['settings.appearance.theme', 'settings.appearance.language', 'settings.theme.dark', 'settings.theme.light'],
+    keys: ['settings.appearance.theme', 'settings.appearance.language', 'settings.theme.dark', 'settings.theme.light', 'settings.appearance.sidebar'],
   },
   {
     id: 'notifications',

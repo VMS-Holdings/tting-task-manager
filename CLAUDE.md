@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-tting-task-manager 레포에서 일하는 AI 에이전트의 가이드다. Claude Code 가 아닌 에이전트는 [AGENTS.md](./AGENTS.md) 를 거쳐 이 파일을 읽는다.
+tting-task-manager 레포에서 일하는 AI 에이전트가 지킬 규칙이다. 구조, 플러그인과 화면을 만드는 법, 권한표, 같이 고칠 곳은 [AGENTS.md](./AGENTS.md) 에 있다. 작업 전에 둘 다 읽는다.
 
 - 무엇을 만드는지 · 왜 그렇게 만드는지는 workspace `docs/main/tting-task-manager/20261213_design/` 이 정본이다(이 레포에는 설계서를 두지 않는다. workspace 의 `main/tting-task-manager` 로 체크아웃했다면 `../../docs/main/tting-task-manager/INDEX.md` 부터 읽는다). 코드를 쓰기 전에 해당 설계서를 읽는다.
 - **비밀값을 커밋하지 않는다.** 예시 값도 실제 형식의 키 · 토큰을 쓰지 않는다(`<set in Settings>` 로 적는다). 설계서 02 §4.

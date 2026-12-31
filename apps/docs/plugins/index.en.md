@@ -9,7 +9,7 @@ order: 4
 
 Plugins add new screens and features to the app, such as Calendar, Household budget, Resume, Quotes and Invoices or Shop.
 
-1. Open **Plugins** in the side navigation. Each plugin says which apps it works in. Press one to see its video, its screens and how it is used.
+1. Open **Plugins** in the side navigation. Each plugin says which apps it works in, and the category buttons at the top narrow the list to one category. Press a plugin to see its video, its screens and how it is used.
 2. Press **Install**. The app lists the internet addresses, files, programs and app data the plugin wants to use. Check them and press **Allow and install**.
 3. After it is installed, **Onboarding** opens and explains how to use it, and a menu appears under Extensions in the side navigation.
 

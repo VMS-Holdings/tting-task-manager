@@ -47,10 +47,7 @@ fn hook(cli: &Path, event: &str) -> Value {
 }
 
 fn is_ours(h: &Value) -> bool {
-    let in_command = h["command"]
-        .as_str()
-        .is_some_and(|c| c.contains(&format!("{COMMAND} {AGENT}")));
-    in_command || h["args"] == json!([COMMAND, AGENT])
+    crate::calls_us(h, &[COMMAND, AGENT])
 }
 
 fn take_out(hooks: &mut Map<String, Value>) {
@@ -115,6 +112,10 @@ pub fn is_current(claude_dir: &Path, cli: &Path) -> bool {
 mod tests {
     use super::*;
 
+    fn at(dir: &str) -> PathBuf {
+        Path::new(dir).join(crate::CLI_BIN)
+    }
+
     fn read(dir: &Path) -> Value {
         serde_json::from_str(&std::fs::read_to_string(dir.join(FILE)).unwrap()).unwrap()
     }
@@ -132,7 +133,7 @@ mod tests {
             "zeta": 1
         });
         std::fs::write(dir.join(FILE), theirs.to_string()).unwrap();
-        let (old, new) = (Path::new("/old/tool"), Path::new("/new/tool"));
+        let (old, new) = (&at("/old"), &at("/new"));
         set(dir, Some(old)).unwrap();
         assert!(is_current(dir, old) && !is_current(dir, new));
         set(dir, Some(new)).unwrap();
@@ -155,17 +156,31 @@ mod tests {
     }
 
     #[test]
+    fn the_same_hook_of_tting_os_is_left_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let other = Path::new("/Applications/tting-os.app/Contents/MacOS/tting-os");
+        let theirs = json!({ "hooks": { ASK: [{ "hooks": [hook(other, ASK)] }] } });
+        std::fs::write(dir.join(FILE), theirs.to_string()).unwrap();
+        set(dir, Some(&at("/a"))).unwrap();
+        assert_eq!(read(dir)["hooks"][ASK].as_array().unwrap().len(), 2);
+        assert!(is_current(dir, &at("/a")));
+        set(dir, None).unwrap();
+        assert_eq!(read(dir), theirs);
+    }
+
+    #[test]
     fn a_missing_file_is_made_and_an_odd_one_is_left_alone() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join(".claude");
         set(&dir, None).unwrap();
         assert!(!dir.exists());
-        set(&dir, Some(Path::new("/a/tool"))).unwrap();
+        set(&dir, Some(&at("/a"))).unwrap();
         set(&dir, None).unwrap();
         assert_eq!(read(&dir), json!({}));
         for odd in ["{ // note\n}", "[]", r#"{"hooks": []}"#] {
             std::fs::write(dir.join(FILE), odd).unwrap();
-            assert!(set(&dir, Some(Path::new("/a/tool"))).is_err(), "{odd}");
+            assert!(set(&dir, Some(&at("/a"))).is_err(), "{odd}");
             assert_eq!(std::fs::read_to_string(dir.join(FILE)).unwrap(), odd);
         }
     }

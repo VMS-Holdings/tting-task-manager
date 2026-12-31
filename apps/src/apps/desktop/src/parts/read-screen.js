@@ -459,4 +459,5 @@ function attach() {
   })
 }
 
-if (typeof window !== 'undefined' && window.parent !== window) attach()
+// 다른 플러그인이 이 화면을 끼워 넣고 셸인 척하지 못하게, 셸이 바로 품은 칸에서만 답한다
+if (typeof window !== 'undefined' && window.parent !== window && window.parent === window.top) attach()

@@ -1,24 +1,8 @@
 // 화면 이동 상태 (작은 저장소). go() 는 기록을 쌓고 back() (⌘[) · forward() (⌘]) 로 오간다.
 import * as React from 'react'
+import { isScreen, type ScreenId } from './apps'
 
-export type ScreenId =
-  | 'today'
-  | 'work'
-  | 'tasks'
-  | 'explorer'
-  | 'note'
-  | 'rooms'
-  | 'chats'
-  | 'graph'
-  | 'trigger'
-  | 'people'
-  | 'mail'
-  | 'computers'
-  | 'help'
-  | 'plugins'
-  | 'plugin'
-  | 'market'
-  | 'settings'
+export type { ScreenId }
 
 export interface Route {
   screen: ScreenId
@@ -213,7 +197,6 @@ const movedChat = (r: Route): Route => (r.screen === 'rooms' && r.session && !r.
 
 const moved = (r: Route): Route => (r.screen === 'settings' && r.tab && MOVED_SETTINGS[r.tab] ? { ...MOVED_SETTINGS[r.tab]! } : movedChat(r))
 
-const SCREENS: ScreenId[] = ['today', 'work', 'tasks', 'explorer', 'note', 'rooms', 'chats', 'graph', 'trigger', 'people', 'mail', 'computers', 'help', 'plugins', 'plugin', 'market', 'settings']
 /** 이름이 바뀌거나 다른 화면 안으로 들어간 화면 (예전 알림 · 해시) */
 const MOVED: Record<string, Route> = {
   members: { screen: 'people' },
@@ -221,5 +204,4 @@ const MOVED: Record<string, Route> = {
   docs: { screen: 'help', tab: 'docs' },
   skills: { screen: 'settings', tab: 'skills' },
 }
-const isScreen = (s: string): s is ScreenId => (SCREENS as string[]).includes(s)
 const baseOf = (s: string): Route | null => (MOVED[s] ? { ...MOVED[s] } : isScreen(s) ? { screen: s } : null)

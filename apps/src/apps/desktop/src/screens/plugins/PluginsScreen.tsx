@@ -9,6 +9,7 @@ import {
   DialogContent,
   EmptyState,
   ErrorLine,
+  FilterChip,
   IconButton,
   Input,
   ListRow,
@@ -32,7 +33,7 @@ import { AppTile } from '../../shell/AppTile'
 import { act, useLatest } from '../../shell/data'
 import { go, type ScreenProps } from '../../shell/nav'
 import { Installing, usePluginActions } from './actions'
-import { appsOf, type Entry, installState, matchEntry, placeOf } from './model'
+import { appsOf, categoriesOf, categoryOf, type Entry, installState, matchEntry, placeOf } from './model'
 import { PluginDetail } from './PluginDetail'
 import { SourceSettings } from './PluginSettings'
 import { PluginSources } from './PluginSources'
@@ -115,7 +116,7 @@ export default function PluginsScreen({ route, active }: ScreenProps) {
             ) : null}
             {!list.data && list.loading ? <SkeletonList rows={4} /> : null}
             {tab === 'plugins' ? (
-              <PluginGrid entries={shown} actions={actions} />
+              <PluginList entries={shown} actions={actions} />
             ) : (
               <SkillList items={(list.data?.items ?? []).filter((p) => !needle || p.name.toLowerCase().includes(needle))} />
             )}
@@ -134,15 +135,32 @@ export default function PluginsScreen({ route, active }: ScreenProps) {
   )
 }
 
-function PluginGrid({ entries, actions }: { entries: Entry[]; actions: ReturnType<typeof usePluginActions> }) {
+function PluginList({ entries, actions }: { entries: Entry[]; actions: ReturnType<typeof usePluginActions> }) {
   const t = useT()
+  const [picked, setPicked] = React.useState<string | null>(null)
+  const categories = categoriesOf(entries)
+  // 찾는 말을 바꿔 고른 카테고리가 없어지면 전체를 보인다
+  const category = categories.some((c) => c.category === picked) ? picked : null
   if (!entries.length) return <EmptyState icon={<Puzzle />} title={t('plugins.empty')} />
   return (
-    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-      {entries.map((e) => (
-        <PluginCard key={e.key} entry={e} actions={actions} />
-      ))}
-    </div>
+    <>
+      {categories.length > 1 ? (
+        <div role="group" aria-label={t('plugins.category_label')} className="flex flex-wrap gap-1.5" data-testid="plugin-categories">
+          {categories.map((c) => (
+            <FilterChip key={c.category} active={category === c.category} count={c.count} onClick={() => setPicked(category === c.category ? null : c.category)}>
+              {tKey(`plugins.category.${c.category}`)}
+            </FilterChip>
+          ))}
+        </div>
+      ) : null}
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {entries
+          .filter((e) => !category || categoryOf(e) === category)
+          .map((e) => (
+            <PluginCard key={e.key} entry={e} actions={actions} />
+          ))}
+      </div>
+    </>
   )
 }
 

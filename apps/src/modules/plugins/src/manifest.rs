@@ -26,7 +26,24 @@ const KNOWN_SLOTS: [&str; 1] = ["today"];
 const APP_TILES: [&str; 8] = [
     "amber", "coral", "green", "blue", "teal", "rose", "slate", "ink",
 ];
-const CATEGORIES: [&str; 4] = ["productivity", "communication", "developer", "other"];
+/// 화면 목록의 단추 차례(`screens/plugins/model.ts` 의 `CATEGORIES`)와 같다.
+const CATEGORIES: [&str; 15] = [
+    "money",
+    "schedule",
+    "study",
+    "career",
+    "health",
+    "home",
+    "leisure",
+    "content",
+    "common",
+    "shipping",
+    "social_enterprise",
+    "manufacturing",
+    "public_sector",
+    "education",
+    "store",
+];
 const FILESYSTEM: [&str; 3] = ["data", "vault:read", "vault:write"];
 const VIEW_SLOTS: [&str; 6] = [
     "tasks.view",
@@ -37,6 +54,11 @@ const VIEW_SLOTS: [&str; 6] = [
     "trigger.view",
 ];
 const DEFAULT_VIEW_ORDER: i64 = 100;
+
+pub(crate) fn known_category(c: Option<String>) -> String {
+    c.filter(|c| CATEGORIES.contains(&c.as_str()))
+        .unwrap_or_else(|| "other".into())
+}
 
 static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9_]{1,40}$").unwrap());
 static VERSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d+\.\d+\.\d+$").unwrap());
@@ -335,9 +357,7 @@ fn validate(v: &Value) -> Result<Manifest, String> {
         .filter(|n| !n.trim().is_empty())
         .ok_or("name is missing")?;
     let description = opt_str(m, "description")?;
-    let category = s("category")
-        .filter(|c| CATEGORIES.contains(&c.as_str()))
-        .unwrap_or_else(|| "other".into());
+    let category = known_category(s("category"));
     let publisher = opt_str(m, "publisher")?;
     let channel = match s("channel").as_deref() {
         None | Some("stable") => "stable".to_string(),

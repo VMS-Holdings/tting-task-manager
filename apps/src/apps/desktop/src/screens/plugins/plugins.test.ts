@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import WINDOW from '../../../../../plugins/window/plugin.json'
 import type { PluginFrom } from '../../api-types'
-import { ACTION_SCOPES, appsOf, asksPerson, type Entry, eventScope, frameSrc, installState, isShellKey, mergeEntries, openMethods, placeOf, SCOPE_METHODS, slotTabs } from './model'
+import { ACTION_SCOPES, appsOf, asksPerson, CATEGORIES, categoriesOf, type Entry, eventScope, frameSrc, installState, isShellKey, mergeEntries, openMethods, placeOf, SCOPE_METHODS, slotTabs } from './model'
 
 describe('plugins', () => {
   it('builds the per-plugin origin for each OS', () => {
@@ -78,21 +78,38 @@ describe('plugins', () => {
   it('merges catalog and installed plugins', () => {
     const entries = mergeEntries(
       [
-        { id: 'hello', name: 'Hello', installed: true, category: 'developer', version: '0.1.0' },
+        { id: 'hello', name: 'Hello', installed: true, category: 'other', version: '0.1.0' },
       ],
       {
         items: [
-          { id: 'hello', name: 'Hello', description: 'd', category: 'developer', publisher: null, channel: 'stable', latest: '0.1.1', size: 1, available: true, platforms: [], installed: '0.1.0' },
-          { id: 'daily_article', name: 'Daily', description: 'd', category: 'productivity', publisher: null, channel: 'stable', latest: '0.1.1', size: 1, available: true, platforms: [], installed: null },
+          { id: 'hello', name: 'Hello', description: 'd', category: 'common', publisher: null, channel: 'stable', latest: '0.1.1', size: 1, available: true, platforms: [], installed: '0.1.0' },
+          { id: 'daily_article', name: 'Daily', description: 'd', category: 'leisure', publisher: null, channel: 'stable', latest: '0.1.1', size: 1, available: true, platforms: [], installed: null },
         ],
         delisted: [],
         registry: { repo: 'r' },
       },
     )
     expect(entries.map((e) => [e.id, e.category, !!e.installed, !!e.catalog])).toEqual([
-      ['hello', 'developer', true, true],
-      ['daily_article', 'productivity', false, true],
+      ['hello', 'common', true, true],
+      ['daily_article', 'leisure', false, true],
     ])
+  })
+
+  it('counts the categories in the list, unknown ones last', () => {
+    const entry = (id: string, category: string): Entry => ({ key: id, id, from: null, name: id, description: '', category })
+    expect(categoriesOf([entry('old', 'productivity'), entry('shop', 'store'), entry('budget', 'money'), entry('worth', 'money')])).toEqual([
+      { category: 'money', count: 2 },
+      { category: 'store', count: 1 },
+      { category: 'other', count: 1 },
+    ])
+  })
+
+  it('keeps the categories in step with the server and names each one', () => {
+    const rust = readFileSync(new URL('../../../../../modules/plugins/src/manifest.rs', import.meta.url), 'utf8')
+    const list = rust.slice(rust.indexOf('const CATEGORIES')).match(/= \[([^\]]*)\]/)![1]!
+    expect([...list.matchAll(/"([a-z_]+)"/g)].map((m) => m[1])).toEqual([...CATEGORIES])
+    const en = JSON.parse(readFileSync(new URL('../../../../../../locales/en/plugins.json', import.meta.url), 'utf8')) as Record<string, string>
+    for (const c of [...CATEGORIES, 'other']) expect(en[`category.${c}`], c).toBeTruthy()
   })
 
   it('keeps plugins with the same id from different places apart', () => {

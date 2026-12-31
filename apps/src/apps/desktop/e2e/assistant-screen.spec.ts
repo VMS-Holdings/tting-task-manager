@@ -53,7 +53,7 @@ async function boot(page: Page, hash: string) {
     let next = 1
     const calls: { method: string; args: Record<string, unknown> }[] = []
     const info = { id: 'shop', name: 'Shop', entry: 'index.html', version: '0.1.0', dev: false, lang: 'en', dir: 'ltr', locale_messages: {}, header: 'app', asks: ['orders.send'] }
-    const settings = { platform: 'windows-x64', telemetry: { usage: false }, assistant: { call: false } }
+    const settings = { platform: 'windows-x64', telemetry: { usage: false }, screens: { off: [] }, assistant: { call: false } }
     const answer = (method: string, args: Record<string, unknown>) => {
       if (method === 'plugins.frame') return { ok: true, value: info }
       if (method === 'settings.get') return { ok: true, value: settings }

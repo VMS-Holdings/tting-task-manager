@@ -1,5 +1,6 @@
 // heading 의 탭(할 일을 보는 세 가지 보기)과 숫자 키로 가는 자리 넷. 탭마다 보일 화면을 `on` 에 적는다: 다른 메뉴에서는 나오지 않는다.
 import type { MsgKey } from '../i18n'
+import { sideApps } from './apps'
 import { go, peekRoute, replace, rewind, type Route, type ScreenId } from './nav'
 
 export type ViewId = 'tasks' | 'chatting' | 'explorer'
@@ -22,8 +23,8 @@ export const PLACES: { id: PlaceId; label: MsgKey; key: string }[] = [{ id: 'tod
 export const EXPLORER_HOME: Route = { screen: 'explorer' }
 
 /** 사이드바 묶음 순서. 「할 일」은 heading 의 「할 일」 탭과 같은 화면이다 */
-export const SIDE_EXPLORER = ['tasks', 'chats', 'note', 'mail', 'people', 'trigger', 'graph', 'computers'] as const satisfies readonly ScreenId[]
-export const SIDE_EXTENSIONS = ['plugins'] as const satisfies readonly ScreenId[]
+export const SIDE_EXPLORER = sideApps('explorer')
+export const SIDE_EXTENSIONS = sideApps('extensions')
 
 const SCREEN_OF: Record<ViewId, ScreenId> = { tasks: 'tasks', chatting: 'rooms', explorer: 'explorer' }
 

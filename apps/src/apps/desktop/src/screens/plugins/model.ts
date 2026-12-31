@@ -55,13 +55,39 @@ export function mergeEntries(list: PluginItem[], catalog: PluginCatalog | undefi
       from: p.from ?? null,
       name: p.name || prev?.name || p.id,
       description: p.description ?? prev?.description ?? '',
-      category: p.category ?? prev?.category ?? 'other',
+      category: prev?.category ?? p.category ?? 'other',
       catalog: prev?.catalog,
       installed: p,
     })
   }
   return [...out.values()]
 }
+
+/** 단추로 보이는 순서. 서버 manifest.rs 의 CATEGORIES 와 같다 (시험이 맞춰 본다) */
+export const CATEGORIES = [
+  'money',
+  'schedule',
+  'study',
+  'career',
+  'health',
+  'home',
+  'leisure',
+  'content',
+  'common',
+  'shipping',
+  'social_enterprise',
+  'manufacturing',
+  'public_sector',
+  'education',
+  'store',
+] as const
+
+/** 지금 목록에 있는 카테고리와 그 수. 카테고리를 모르는 것은 끝의 `other` 로 센다 */
+export function categoriesOf(entries: Entry[]): { category: string; count: number }[] {
+  return [...CATEGORIES, 'other'].map((category) => ({ category, count: entries.filter((e) => categoryOf(e) === category).length })).filter((c) => c.count)
+}
+
+export const categoryOf = (e: Entry): string => ((CATEGORIES as readonly string[]).includes(e.category) ? e.category : 'other')
 
 /** 설치 단추의 상태. 그 플러그인의 설치 요청에 답이 오기까지는 진행 중(installing), 이 컴퓨터에 깔 수 없으면 unavailable */
 export function installState(entry: Entry, busy: string | null): 'ready' | 'installing' | 'unavailable' {

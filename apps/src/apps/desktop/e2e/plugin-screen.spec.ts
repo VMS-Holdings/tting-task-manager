@@ -26,7 +26,7 @@ async function open(page: Page, header: 'app' | 'own', body = SHOP_PAGE, shows =
       const fake: Fake = { calls: [], revealed: [] }
       const names: Record<string, string> = { shop: 'Shop', desk: 'Desk' }
       const info = (id = 'shop') => ({ id, name: names[id], entry: 'index.html', version: '0.1.0', dev: false, lang: 'en', dir: 'ltr', locale_messages: {}, header })
-      const settings = { platform: 'windows-x64', telemetry: { usage: false }, assistant: { call: false } }
+      const settings = { platform: 'windows-x64', telemetry: { usage: false }, screens: { off: [] }, assistant: { call: false } }
       const answer = (method: string, args: { file?: string; id?: string }) => {
         if (method === 'plugins.frame') return { ok: true, value: info(args.id) }
         if (method === 'plugins.list') return { ok: true, value: { items: Object.entries(names).map(([id, name]) => ({ id, name, enabled: true, ui: 'index.html', menu: { label: name } })) } }

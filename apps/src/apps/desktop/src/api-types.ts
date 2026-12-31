@@ -2238,6 +2238,8 @@ export interface SettingsView {
   language_configured: string | null
   languages: string[]
   theme: ThemePref
+  /** 사이드바에서 뺀 화면의 id */
+  screens: { off: string[] }
   tting: { api_url: string; mcp_url: string; cloud_runs: boolean }
   autostart: boolean
   ports: { app: number }

@@ -101,7 +101,7 @@ fn tgz(entries: &[(&str, Vec<u8>, u32)]) -> Vec<u8> {
 fn manifest(version: &str, network: &[&str]) -> Value {
     json!({
         "id": ID, "version": version, "manifestVersion": 1, "minAppVersion": "0.1.0",
-        "name": "$t:name", "description": "$t:description", "category": "developer",
+        "name": "$t:name", "description": "$t:description", "category": "money",
         "publisher": "tting official", "channel": "stable",
         "server": {"bin": "bin/fixture", "args": []}, "ui": "ui/index.html",
         "menu": {"section": "tools", "label": "$t:name"},
@@ -233,7 +233,7 @@ impl Fixture {
                 "assets": {p: {"url": url, "sha256": sha, "size": body.len()}}}),
             );
         }
-        let mut plugin = json!({"id": ID, "channel": "stable", "category": "developer", "publisher": "tting official",
+        let mut plugin = json!({"id": ID, "channel": "stable", "category": "productivity", "shelf": "money", "publisher": "tting official",
             "name": {"en": "Fixture", "ko": "픽스처"}, "description": {"en": "Test"}, "versions": vs});
         if let Some(packs) = self.about.lock().unwrap().clone() {
             plugin["about"] =
@@ -1238,6 +1238,7 @@ async fn about_comes_in_the_language_of_the_screen_and_is_kept() {
     f.put_about(&["en", "ko"], None);
     f.publish(1, &[("0.1.0", bundle("0.1.0", &[]), None)], json!([]), None);
     let item = f.svc.catalog(false).await.unwrap()["items"][0].clone();
+    assert_eq!(item["category"], "money");
     assert_eq!(item["about"], true);
 
     let want = f.ctx.lang();

@@ -17,6 +17,7 @@ use tting_task_manager_server_kit::{NoArgs, Rpc, require_screen};
 pub const EDITABLE: &[Editable] = &[
     Editable::new("language", Kind::Language, false),
     Editable::new("theme", Kind::OneOf(&["system", "light", "dark"]), false),
+    Editable::new("screens.off", Kind::Words, false),
     Editable::new("autostart", Kind::Bool, false),
     Editable::new("tting.cloud_runs", Kind::Bool, false),
     Editable::new("tting.api_url", Kind::Url, false),
@@ -224,6 +225,7 @@ async fn get(ctx: &Ctx) -> AppResult<Value> {
         "language_configured": c.language(),
         "languages": tting_task_manager_i18n::supported(),
         "theme": c.theme,
+        "screens": { "off": c.screens.off },
         "autostart": c.autostart(),
         "ports": c.ports,
         "plugins": { "repo": c.plugins.repo, "channel": c.plugins.channel, "auto_update": c.plugins.auto_update },
@@ -663,6 +665,23 @@ mod tests {
         ] {
             assert!(r.call("settings.set", set(bad)).await.is_err());
         }
+    }
+
+    #[tokio::test]
+    async fn screens_turned_off() {
+        let (_d, c) = ctx();
+        let r = rpc(c.clone());
+        let set = |v: Value| json!({ "path": "screens.off", "value": v });
+        let v = r.call("settings.get", json!({})).await.unwrap();
+        assert_eq!(v["screens"]["off"], json!([]));
+        r.call("settings.set", set(json!(["people", "graph", "people"])))
+            .await
+            .unwrap();
+        let v = r.call("settings.get", json!({})).await.unwrap();
+        assert_eq!(v["screens"]["off"], json!(["people", "graph"]));
+        assert!(r.call("settings.set", set(json!("people"))).await.is_err());
+        r.call("settings.set", set(json!([]))).await.unwrap();
+        assert!(c.config().screens.off.is_empty());
     }
 
     #[tokio::test]

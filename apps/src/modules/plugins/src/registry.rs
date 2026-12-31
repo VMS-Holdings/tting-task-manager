@@ -35,7 +35,8 @@ pub struct RegPlugin {
     #[serde(default = "stable")]
     pub channel: String,
     #[serde(default)]
-    pub category: Option<String>,
+    /// 카테고리. 같은 자리의 `category` 는 이 값을 모르는 옛 앱이 읽는다
+    pub shelf: Option<String>,
     #[serde(default)]
     pub publisher: Option<String>,
     #[serde(default)]

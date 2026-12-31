@@ -39,6 +39,7 @@ export const SETTINGS: SettingsView = {
   language_configured: null,
   languages: ['en', 'ja', 'zh-Hans', 'ko', 'es', 'fr', 'pt-BR'],
   theme: 'system',
+  screens: { off: [] },
   tting: { api_url: 'https://api.tting.ai', mcp_url: 'https://mcp.tting.ai/mcp', cloud_runs: true },
   autostart: true,
   ports: { app: 7990 },
@@ -172,6 +173,7 @@ export default {
     const [head, key] = path.split('.')
     if (head === 'tting' && key) (SETTINGS.tting as Record<string, unknown>)[key] = value
     if (head === 'plugins' && key && SETTINGS.plugins) (SETTINGS.plugins as Record<string, unknown>)[key] = value
+    if (path === 'screens.off') SETTINGS.screens.off = value as string[]
     if (path === 'skills.dirs') SETTINGS.skills.dirs = value as string[]
     if (path === 'assistant.name') SETTINGS.assistant.name = String(value).trim() || null
     if (path === 'assistant.persona') SETTINGS.assistant.persona = String(value).trim() || null
