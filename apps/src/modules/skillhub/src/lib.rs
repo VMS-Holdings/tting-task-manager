@@ -99,6 +99,22 @@ fn beside_me(name: &str) -> PathBuf {
     me.with_file_name(format!("{name}{}", std::env::consts::EXE_SUFFIX))
 }
 
+/// 이 앱의 명령줄 도구를 `args` 로 부르는 hook 인가. 놓인 자리는 보지 않아 앱을 옮긴 뒤에도 알아보고,
+/// 이름이 다른 tting-os 의 hook 은 같은 명령을 불러도 남의 것이다.
+fn calls_us(hook: &serde_json::Value, args: &[&str]) -> bool {
+    let Some(command) = hook["command"].as_str() else {
+        return false;
+    };
+    let program = match command.strip_suffix(&args.join(" ")) {
+        Some(program) => program,
+        None if hook["args"] == serde_json::json!(args) => command,
+        None => return false,
+    };
+    let name = program.trim().trim_matches(['\'', '"']);
+    let name = name.rsplit(['/', '\\']).next().unwrap_or_default();
+    name.strip_suffix(".exe").unwrap_or(name) == CLI_BIN
+}
+
 pub fn hub(ctx: &Arc<Ctx>) -> Arc<Hub> {
     let live = Outside {
         homes: Homes::from_env().with_inbox(ctx.paths.usage_dir()),
