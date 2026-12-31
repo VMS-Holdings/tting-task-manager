@@ -1,6 +1,6 @@
 import { expect, type Locator, test } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const center = async (l: Locator) => {
   // 떠 있는 입력칸 뒤에 가려지지 않게 가운데로 올린다
   await l.evaluate((el) => el.scrollIntoView({ block: 'center' }))

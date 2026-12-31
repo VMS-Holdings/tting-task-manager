@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const settings = (page: Page) => page.locator('[data-screen="settings"]')
 const row = (page: Page, name: string) => settings(page).locator(`[data-workspace="${name}"]`)
 const picker = (page: Page) => page.getByTestId('workspace-picker')

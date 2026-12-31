@@ -1,7 +1,7 @@
 // 설정 → 스킬: 네 층(역할 · 앱 지침 · 내 디렉토리 · CLI 에서 가져온 것) · 안 쓴 순 · 거르기 · 상세 · 보관함에 저장 · 넣기와 빼기 · 모델 평가 · 다시 읽기 · 사용 기록의 날짜 × 시간 표 · AI 앱에 설치.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const screen = (page: Page) => page.locator('[data-screen="settings"]')
 /** `at` 은 `key=…` · `doc=…` */
 const open = async (page: Page, at = '', query = '') => {

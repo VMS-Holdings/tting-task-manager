@@ -1,7 +1,7 @@
 // 대화 탭 작업대: 떠 있는 입력 대신 할 일 대화와 Run 이 저마다 칸 아래 입력을 갖고, 세 경계(방 목록 | 작업대, 할 일 | Run, 할 일 정보 / 할 일 대화)를 끌어 크기를 바꾼다.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const rooms = (page: Page) => page.locator('[data-screen="rooms"]')
 const taskInput = (page: Page) => page.getByTestId('task-composer')
 const runInput = (page: Page) => page.getByTestId('run-composer')

@@ -1,7 +1,7 @@
 // 오늘 화면: 「내 차례」 · 오늘 할 일 · 일정, 처음 켰을 때의 「시작하기」, 빈 화면.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const open = (page: Page, hash: string, seed = '') => page.goto(`${APP}/${seed ? `?seed=${seed}` : ''}#/${hash}`)
 const today = (page: Page) => page.frameLocator('[data-screen="today"] iframe')
 

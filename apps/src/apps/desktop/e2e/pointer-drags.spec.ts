@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 
 /** 마우스로 끌어 `to` 안의 자리(0~1)에 놓는다. `during` 은 놓기 바로 전에 본다 */
 async function drag(page: Page, from: Locator, to: Locator, at = { x: 0.5, y: 0.5 }, during?: () => Promise<void>) {

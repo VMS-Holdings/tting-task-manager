@@ -1,7 +1,7 @@
 // 검색(⌘K): 할 일 · 대화 말고도 폴더 · 사람 · 메일 · 자동화 · 플러그인을 찾고, 누르면 그 화면의 그 항목으로 간다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const frame = (page: Page, screen: string) => page.locator(`[data-screen="${screen}"]`).frameLocator('iframe')
 
 /** 찾아서 그 묶음의 첫 결과를 누른다 */

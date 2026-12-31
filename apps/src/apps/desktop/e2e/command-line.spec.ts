@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const open = async (page: Page) => {
   await page.goto(`${APP}/#/settings?tab=tools`)
   await expect(page.getByTestId('run-status')).toBeVisible()

@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { refill } from './rich'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const float = (page: Page) => page.locator('[data-float] [data-float-composer]')
 const input = (page: Page) => float(page).locator('[data-rich-input]')
 /** 글 칸의 블록마다 글 (문단 · 제목 · 목록 항목) */

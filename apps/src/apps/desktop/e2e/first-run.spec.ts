@@ -1,7 +1,7 @@
 // 처음 켰을 때: AI CLI 준비 화면(설치 → 로그인 → 시작) · 준비 없이 둘러보기의 띠 · 할 일이 없을 때 서비스를 연결하는 안내.
 import { expect, type Page, test } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const cli = (page: Page, id: 'claude' | 'agy') => page.locator(`[data-cli="${id}"]`)
 const guide = (page: Page) => page.locator('[data-screen="tasks"]').getByTestId('tasks-guide')
 

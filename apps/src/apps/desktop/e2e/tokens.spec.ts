@@ -1,7 +1,7 @@
 // Run · 대화방의 토큰: 막대와 숫자를 누르면 패널이 열리고 바깥을 누르면 닫힌다. 문맥의 구성을 주지 않는 엔진은 까닭을 적는다 (TNG-5643)
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const meter = (page: Page) => page.getByTestId('token-meter')
 const panel = (page: Page) => page.getByTestId('token-panel')
 

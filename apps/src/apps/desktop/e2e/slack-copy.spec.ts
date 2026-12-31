@@ -1,7 +1,7 @@
 // 「Slack 용 복사」: 붙여넣으면 제목이 링크가 되고, 앱 안에서도 제목을 눌러 원문을 연다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const LINK = 'https://linear.app/acme/issue/ADS-412'
 const TITLE = 'Automate ad billing report — clean up daily aggregation query'
 type Spy = { copied: Record<string, string>[]; opened: string[] }

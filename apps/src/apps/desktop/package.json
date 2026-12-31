@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5373 --strictPort",
-    "dev:fixture": "VITE_TTING_TASK_MANAGER_FIXTURE=1 vite --host 127.0.0.1 --port 5373 --strictPort",
+    "dev": "vite --host 127.0.0.1 --port 5374 --strictPort",
+    "dev:fixture": "VITE_TTING_TASK_MANAGER_FIXTURE=1 vite --host 127.0.0.1 --port 5374 --strictPort",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests && node ../../modules/ui/scripts/check-tokens.mjs src",

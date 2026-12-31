@@ -1,7 +1,7 @@
 // 할 일 방의 Run · 결과물을 새 창으로 떼어 내고 앱 창으로 되돌린다. 브라우저에서는 팝업 창이다
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const pane = (page: Page, id: string) => page.locator(`[data-pane="${id}"]`)
 
 test.beforeEach(async ({ page }) => page.setViewportSize({ width: 1600, height: 960 }))

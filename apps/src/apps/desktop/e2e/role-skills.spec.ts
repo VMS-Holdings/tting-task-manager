@@ -1,7 +1,7 @@
 // 설정 → 스킬의 「역할」 층: 켜고 끄기 · 모델 · 스킬 넣고 빼기 · 새 역할 · 되돌리기 · 지우기, 스킬 상세에서 파일 고치기
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const screen = (page: Page) => page.locator('[data-screen="settings"]')
 const open = async (page: Page, at = '', query = '') => {
   await page.goto(`${APP}/${query}#/settings?tab=skills${at ? `&${at}` : ''}`)

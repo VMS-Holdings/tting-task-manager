@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803/'
+const APP = 'http://127.0.0.1:4813/'
 
 test('앱 아이콘은 side navigation 과 검색 창에서 같은 색이고, 플러그인은 스스로 정한 색을 쓴다', async ({ page }) => {
   await page.goto(`${APP}?lang=ko&theme=light#/today`)

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const open = (page: Page, hash = 'explorer') => page.goto(`${APP}/#/${hash}`)
 const screen = (page: Page) => page.locator('[data-screen="explorer"]')
 const entry = (page: Page, key: string) => screen(page).locator(`[data-entry="${key}"]`)

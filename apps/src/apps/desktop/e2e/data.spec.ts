@@ -1,7 +1,7 @@
 // 설정 → 가져오기 · 내보내기: 날짜별 폴더로 내보내고, 먼저 확인한 뒤 가져오고, AI 가 쓸 폴더를 만든다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const open = (page: Page) => page.goto(`${APP}/#/settings?tab=data`)
 const screen = (page: Page) => page.locator('[data-screen="settings"]')
 

@@ -1,7 +1,7 @@
 // Run 의 짧은 이름과, 그 자리에서 고치는 목표
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const room = (page: Page) => page.locator('[data-screen="rooms"]')
 const open = (page: Page, hash: string, search = '') => page.goto(`${APP}/${search}#/rooms?${hash}`)
 const goal = (page: Page) => room(page).getByTestId('run-goal')

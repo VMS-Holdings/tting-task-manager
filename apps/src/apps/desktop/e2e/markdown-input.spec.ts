@@ -1,7 +1,7 @@
 // 입력칸은 마크다운을 쓰는 자리에서 서식으로 보인다: 떠 있는 입력 · 할 일 설명 · Run 지시. 보내는 글은 친 그대로의 마크다운이다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const float = (page: Page) => page.locator('[data-float] [data-float-composer]')
 const input = (page: Page) => float(page).locator('[data-rich-input]')
 const room = (page: Page) => page.locator('[data-screen="rooms"]')

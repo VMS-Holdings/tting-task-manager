@@ -1,7 +1,7 @@
 // 할 일 방의 할 일 칸: 제목과 설명을 그 자리에서 읽고 쓰고, 나머지는 아래에 이어지고, 할 일 대화를 숨긴다
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const room = (page: Page) => page.locator('[data-screen="rooms"]')
 const head = (page: Page) => room(page).locator('[data-task-head]')
 const desc = (page: Page) => head(page).getByTestId('task-desc')

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const menu = (page: Page, id: string) => page.getByRole('navigation', { name: 'Settings' }).locator(`[data-menu="${id}"]`)
 const toggle = (page: Page) => page.getByRole('switch', { name: 'Turn on Remote' })
 const state = (page: Page) => page.locator('[data-remote-state]')

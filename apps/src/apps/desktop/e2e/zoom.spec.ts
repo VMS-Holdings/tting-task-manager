@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // 앱 전체 확대 · 축소 (⌘+ · ⌘- · ⌘0). 브라우저 고정 자료 묶음에서는 셸이 data-zoom 과 CSS zoom 으로 같은 단계를 보인다
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const zoom = (page: Page) => page.locator('html')
 /** 사라지는 중(data-removed)인 앞 알림은 빼고, 지금 보이는 확대 알림 */
 const toast = (page: Page, text: string) => page.locator('[data-sonner-toast]:not([data-removed="true"])').filter({ hasText: text })

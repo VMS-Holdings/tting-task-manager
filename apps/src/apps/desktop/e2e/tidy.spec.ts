@@ -2,7 +2,7 @@
 // 고정 자료의 `?tidy=ok` · `?tidy=fail` 이 서버의 정리를 흉내 낸다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const input = (page: Page) => page.locator('[data-float] [data-rich-input]')
 const board = (page: Page) => page.frameLocator('[data-screen="tasks"] iframe')
 const room = (page: Page) => page.locator('[data-screen="rooms"]')

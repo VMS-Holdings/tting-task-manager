@@ -1,7 +1,7 @@
 // 플러그인 · Marketplace: 목록의 표지, 상세의 소개, 설치한 뒤의 온보딩.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const screen = (page: Page, name: string) => page.locator(`[data-screen="${name}"]`)
 const card = (page: Page, id: string) => page.locator(`[data-screen="plugins"] [data-plugin="${id}"]`)
 const heads = (at: Locator) => at.locator('h3').allTextContents()

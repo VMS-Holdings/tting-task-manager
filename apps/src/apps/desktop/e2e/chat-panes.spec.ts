@@ -1,7 +1,7 @@
 // 일반 대화의 칸: 옆에 열기 · 끌어 자리 바꾸기 · 하나만 보기 · 주제마다 기억하는 배치 · 만든 파일 · 끊긴 답 (TNG-5553)
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803/?seed=topics'
+const APP = 'http://127.0.0.1:4813/?seed=topics'
 const pane = (page: Page, id: string) => page.locator(`[data-pane="${id}"]`)
 const panes = (page: Page) => page.locator('[data-pane]')
 const box = async (page: Page, id: string) => (await pane(page, id).boundingBox())!

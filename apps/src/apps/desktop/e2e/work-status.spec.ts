@@ -1,7 +1,7 @@
 // 작업 현황: 급한 것부터 묶인 목록과 그 자리에서 답하는 오른쪽 칸 (TNG-5553)
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803/?seed=topics'
+const APP = 'http://127.0.0.1:4813/?seed=topics'
 const rows = (page: Page, group: string) => page.locator(`[data-work="${group}"]`)
 
 test.beforeEach(async ({ page }) => {

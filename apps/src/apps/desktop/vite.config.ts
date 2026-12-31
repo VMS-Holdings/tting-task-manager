@@ -50,7 +50,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), pluginUi()],
   server: {
     host: '127.0.0.1',
-    port: Number(process.env.TTING_TASK_MANAGER_UI_PORT ?? 5373),
+    port: Number(process.env.TTING_TASK_MANAGER_UI_PORT ?? 5374),
     strictPort: true,
     fs: { allow: [appsRoot] },
     // 개발 전용 VITE_TTING_TASK_MANAGER_LIVE=1: 브라우저가 같은 출처로 실제 앱 서버를 부른다
