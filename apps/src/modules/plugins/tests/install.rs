@@ -233,7 +233,7 @@ impl Fixture {
                 "assets": {p: {"url": url, "sha256": sha, "size": body.len()}}}),
             );
         }
-        let mut plugin = json!({"id": ID, "channel": "stable", "category": "productivity", "shelf": "money", "publisher": "tting official",
+        let mut plugin = json!({"id": ID, "channel": "stable", "category": "productivity", "shelf": "money", "tile": "green", "headline": {"en": "Read it in a minute"}, "publisher": "tting official",
             "name": {"en": "Fixture", "ko": "픽스처"}, "description": {"en": "Test"}, "versions": vs});
         if let Some(packs) = self.about.lock().unwrap().clone() {
             plugin["about"] =
@@ -1239,6 +1239,8 @@ async fn about_comes_in_the_language_of_the_screen_and_is_kept() {
     f.publish(1, &[("0.1.0", bundle("0.1.0", &[]), None)], json!([]), None);
     let item = f.svc.catalog(false).await.unwrap()["items"][0].clone();
     assert_eq!(item["category"], "money");
+    assert_eq!(item["tile"], "green");
+    assert_eq!(item["headline"], "Read it in a minute");
     assert_eq!(item["about"], true);
 
     let want = f.ctx.lang();

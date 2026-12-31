@@ -125,6 +125,22 @@ const grants = new Map<string, PluginGrantState>()
 const grantOf = (id: string, scope: string): PluginGrantState =>
   grants.get(`${id}/${scope}`) ?? (ACTION_SCOPES.includes(scope) ? 'screen' : scope.startsWith('memory:') ? 'ask' : 'allow')
 
+/** 소개와 영상이 없는 플러그인 */
+const plain = (id: string, name: string, description: string, category: string, apps: string[]): PluginCatalogItem => ({
+  id,
+  name,
+  description,
+  category,
+  publisher: 'tting official',
+  channel: 'stable',
+  latest: '0.1.0',
+  size: 120_000,
+  available: true,
+  platforms: PLATFORMS,
+  apps,
+  installed: null,
+})
+
 const CATALOG: PluginCatalog = {
   items: [
     {
@@ -141,6 +157,8 @@ const CATALOG: PluginCatalog = {
       platforms: PLATFORMS,
       apps: ['tting-task-manager'],
       short: true,
+      tile: 'amber',
+      headline: 'The blogs you follow, read in a minute',
       installed: null,
     },
     {
@@ -158,6 +176,8 @@ const CATALOG: PluginCatalog = {
       apps: ['tting-task-manager', 'tting-os'],
       installed: '0.1.1',
     },
+    plain('trip_planner', 'Trip Planner', 'Puts the places you save into a day-by-day plan.', 'leisure', ['tting-os', 'tting-task-manager']),
+    plain('grocery_list', 'Grocery List', 'Sorts what you write down by aisle.', 'home', ['tting-os', 'tting-task-manager']),
   ],
   delisted: [],
   registry: { repo: 'VMS-Holdings/tting-task-manager-plugin', serial: 5, generated_at: '2026-12-13T18:38:27Z', fetched_at: '2026-12-14T00:00:00Z', platform: 'macos-arm64', stale: null },

@@ -326,7 +326,11 @@ const LEFT_OUT: &[(&str, &[&str])] = &[
     ),
     (
         "보내기는 사람이 내용을 보고 화면에서 누른다",
-        &["mail.mark_sent", "outputs.release"],
+        &[
+            "mail.mark_sent",
+            "outputs.release",
+            "outputs.request_plugin",
+        ],
     ),
     (
         "화면의 상태: 아이콘 자리 · 칸 배치 · 읽음 표시 · 처음 켬 안내",

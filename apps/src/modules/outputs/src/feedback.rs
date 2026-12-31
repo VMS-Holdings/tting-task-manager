@@ -501,6 +501,10 @@ fn build() -> String {
     }
 }
 
+fn app_info() -> Value {
+    json!({"version": build(), "os": std::env::consts::OS, "arch": std::env::consts::ARCH})
+}
+
 /// tting 이 올린 플러그인만 tting 에 알린다. 이 컴퓨터의 폴더 · 파일에서 넣은 것과 다른 저장소의 것은 고칠 사람이 따로 있다.
 fn from_tting(p: &PluginAbout, official: &str) -> AppResult<()> {
     let repo = came_from(p)?;
@@ -551,7 +555,7 @@ fn prepare(
         "kind": kind,
         "title": title,
         "body": body,
-        "app": {"version": build(), "os": std::env::consts::OS, "arch": std::env::consts::ARCH},
+        "app": app_info(),
     });
     if let Some(n) = issue {
         payload["issue"] = json!(n);
@@ -610,19 +614,53 @@ async fn report(ctx: &Ctx, a: &Value, session: Option<&str>) -> AppResult<ToolOu
         }
         Claim::Send(id) => id,
     };
-    match deliver(ctx, &id, payload).await {
+    let result = send_claimed(ctx, &id, payload).await?;
+    Ok(ToolOutput::new(
+        "sent to the tting-task-manager team (they read it in Slack)",
+        result,
+    ))
+}
+
+/// `sending` 으로 잡아 둔 것을 보낸다. 못 보냈으면 까닭을 적어 다시 보낼 수 있게 둔다.
+async fn send_claimed(ctx: &Ctx, id: &str, payload: Value) -> AppResult<Value> {
+    match deliver(ctx, id, payload).await {
         Ok(result) => {
             ctx.events.changed("outputs");
-            Ok(ToolOutput::new(
-                "sent to the tting-task-manager team (they read it in Slack)",
-                result,
-            ))
+            Ok(result)
         }
         Err(e) => {
             let msg = tting_task_manager_scrub::scrubbed_line(&e.to_string(), 300);
-            set_state(db, &id, "failed", Some(&msg), None).await?;
+            set_state(ctx.app_sqlite()?, id, "failed", Some(&msg), None).await?;
             Err(e)
         }
+    }
+}
+
+/// 사람이 플러그인 화면에서 적은 요청의 본문과 키. 사람이 보고 보내는 글이라 비밀만 가리고 이름은 적은 그대로 둔다.
+fn plugin_request(want: &str, detail: &str) -> AppResult<(Value, String)> {
+    let want = clip_line(&scrub(want.trim()), TITLE_CHARS);
+    if want.is_empty() {
+        return Err(AppError::invalid("say which plugin is needed"));
+    }
+    let detail = clip(&scrub(detail.trim()), BODY_CHARS);
+    let text = format!("{want}\n{detail}").to_lowercase();
+    let key = format!("{KIND}:request:{}", &sha256_hex(text)[..24]);
+    let body = if detail.is_empty() { &want } else { &detail };
+    let payload = json!({
+        "kind": "enhancement",
+        "title": clip_line(&format!("Plugin request: {want}"), TITLE_CHARS),
+        "body": body,
+        "app": app_info(),
+    });
+    Ok((payload, key))
+}
+
+pub(crate) async fn request_plugin(ctx: &Ctx, want: &str, detail: &str) -> AppResult<Value> {
+    let (payload, key) = plugin_request(want, detail)?;
+    match claim(ctx.app_sqlite()?, payload.clone(), key).await? {
+        Claim::Sent(result) => Ok(result),
+        Claim::Send(id) => send_claimed(ctx, &id, payload).await,
+        Claim::Held(..) => Err(AppError::conflict("this request is waiting in Today")),
     }
 }
 

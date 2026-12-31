@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import WINDOW from '../../../../../plugins/window/plugin.json'
 import type { PluginFrom } from '../../api-types'
-import { ACTION_SCOPES, appsOf, asksPerson, CATEGORIES, categoriesOf, type Entry, eventScope, frameSrc, installState, isShellKey, mergeEntries, openMethods, placeOf, SCOPE_METHODS, slotTabs } from './model'
+import { ACTION_SCOPES, appsOf, asksPerson, byName, CATEGORIES, categoryOf, type Entry, eventScope, filterEntries, frameSrc, installState, isShellKey, matchEntry, mergeEntries, mixed, nearEntries, NO_FILTER, openMethods, placeOf, SCOPE_METHODS, shelvesOf, slotTabs, tileNameOf } from './model'
 
 describe('plugins', () => {
   it('builds the per-plugin origin for each OS', () => {
@@ -95,21 +95,57 @@ describe('plugins', () => {
     ])
   })
 
-  it('counts the categories in the list, unknown ones last', () => {
-    const entry = (id: string, category: string): Entry => ({ key: id, id, from: null, name: id, description: '', category })
-    expect(categoriesOf([entry('old', 'productivity'), entry('shop', 'store'), entry('budget', 'money'), entry('worth', 'money')])).toEqual([
-      { category: 'money', count: 2 },
-      { category: 'store', count: 1 },
-      { category: 'other', count: 1 },
+  it('finds plugins by every word, whatever the spacing, and by the category as it is shown', () => {
+    const e = (id: string, name: string, description: string, category = 'common') => ({ key: id, id, from: null, name, description, category }) as Entry
+    const all = [e('stock', '재고 관리', '들어오고 나간 것을 적어요'), e('buying', '구매 관리', '모자란 재고를 찾아 발주해요'), e('budget', '가계부', '쓴 돈을 적어요', 'money')]
+    const names: Record<string, string> = { common: '공통', money: '돈 관리' }
+    const shown = (x: Entry) => names[categoryOf(x)] ?? ''
+    const ids = (q: string) => all.filter((x) => matchEntry(x, q, shown(x))).map((x) => x.id)
+    expect(ids('재고관리')).toEqual(['stock'])
+    expect(ids('재고 발주')).toEqual(['buying'])
+    expect(ids('돈관리')).toEqual(['budget'])
+    expect(ids('  ')).toHaveLength(3)
+    expect(byName([all[1]!, all[0]!], '재고').map((x) => x.id)).toEqual(['stock', 'buying'])
+    expect(nearEntries(all, '자동차 재고 발주', shown, 4).map((x) => x.id)).toEqual(['buying', 'stock'])
+    expect(nearEntries(all, '수의사 예약', shown, 4)).toEqual([])
+  })
+
+  it('narrows by domain, app and whether it is installed', () => {
+    const e = (id: string, category: string, apps: string[], installed = false) => ({ key: id, id, from: null, name: id, description: '', category, catalog: { apps }, installed: installed ? {} : undefined }) as unknown as Entry
+    const all = [e('budget', 'money', ['tting-os']), e('stock', 'common', ['tting-os', 'tting-task-manager'], true), e('odd', 'productivity', ['tting-task-manager'])]
+    const ids = (f: Partial<typeof NO_FILTER>) => filterEntries(all, { ...NO_FILTER, ...f }, () => '').map((x) => x.id)
+    expect(ids({})).toEqual(['budget', 'stock', 'odd'])
+    expect(ids({ domain: 'business' })).toEqual(['stock'])
+    expect(ids({ app: 'tting-os' })).toEqual(['budget', 'stock'])
+    expect(ids({ state: 'new', app: 'tting-task-manager' })).toEqual(['odd'])
+    expect(ids({ state: 'installed' })).toEqual(['stock'])
+  })
+
+  it('starts the list with one plugin of each category', () => {
+    const e = (id: string, category: string): Entry => ({ key: id, id, from: null, name: id, description: '', category })
+    expect(mixed(shelvesOf([e('a', 'money'), e('b', 'money'), e('c', 'common'), e('d', 'money')])).map((x) => x.id)).toEqual(['a', 'c', 'b', 'd'])
+    expect(mixed([])).toEqual([])
+    expect(shelvesOf([e('old', 'productivity'), e('shop', 'store'), e('budget', 'money')]).map((s) => [s.domain, s.category])).toEqual([
+      ['personal', 'money'],
+      ['business', 'store'],
+      [null, 'other'],
     ])
+  })
+
+  it('colors a plugin by its own tile, and by its category when it has none', () => {
+    const e = (tile: string | null, app?: string) => ({ key: 'x', id: 'x', from: null, name: 'x', description: '', category: 'money', catalog: { tile }, installed: app && { tile: app } }) as unknown as Entry
+    expect(tileNameOf(e('rose'))).toBe('rose')
+    expect(tileNameOf(e(null, 'teal'))).toBe('teal')
+    expect(tileNameOf(e(null, 'slate'))).toBe('green')
+    expect(tileNameOf(e(null))).toBe('green')
   })
 
   it('keeps the categories in step with the server and names each one', () => {
     const rust = readFileSync(new URL('../../../../../modules/plugins/src/manifest.rs', import.meta.url), 'utf8')
     const list = rust.slice(rust.indexOf('const CATEGORIES')).match(/= \[([^\]]*)\]/)![1]!
-    expect([...list.matchAll(/"([a-z_]+)"/g)].map((m) => m[1])).toEqual([...CATEGORIES])
+    expect([...list.matchAll(/"([a-z_]+)"/g)].map((m) => m[1])).toEqual(Object.values(CATEGORIES).flat())
     const en = JSON.parse(readFileSync(new URL('../../../../../../locales/en/plugins.json', import.meta.url), 'utf8')) as Record<string, string>
-    for (const c of [...CATEGORIES, 'other']) expect(en[`category.${c}`], c).toBeTruthy()
+    for (const c of [...Object.values(CATEGORIES).flat(), 'other']) expect(en[`category.${c}`], c).toBeTruthy()
   })
 
   it('keeps plugins with the same id from different places apart', () => {

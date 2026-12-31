@@ -37,6 +37,12 @@ pub struct RegPlugin {
     #[serde(default)]
     /// 카테고리. 같은 자리의 `category` 는 이 값을 모르는 옛 앱이 읽는다
     pub shelf: Option<String>,
+    /// 소개 영상의 바탕색. 적지 않은 플러그인은 없다
+    #[serde(default)]
+    pub tile: Option<String>,
+    /// 언어 → 소개 영상의 첫 문구. 목록이 소개 꾸러미를 받기 전에 보인다
+    #[serde(default)]
+    pub headline: BTreeMap<String, String>,
     #[serde(default)]
     pub publisher: Option<String>,
     #[serde(default)]
