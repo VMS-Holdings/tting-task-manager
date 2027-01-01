@@ -1952,6 +1952,8 @@ export interface AboutStep {
 /** 플러그인 소개 (목록의 표지는 이름이 늘 `cover`) */
 export interface PluginAbout {
   icon?: string
+  /** 소개 영상의 첫 문구 */
+  short?: { title?: string }
   screens: AboutCard[]
   good: AboutCard[]
   steps: AboutCard[]
@@ -1965,6 +1967,10 @@ export interface PluginCatalogItem {
   about?: boolean
   /** 소개 영상이 있다 (`plugins.about_short` 로 받는다) */
   short?: boolean
+  /** 소개 영상의 바탕색. 적지 않은 플러그인은 null */
+  tile?: string | null
+  /** 소개 영상의 첫 문구 */
+  headline?: string | null
   name: string
   description: string
   category: string

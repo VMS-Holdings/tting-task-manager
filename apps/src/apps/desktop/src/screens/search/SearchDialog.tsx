@@ -31,6 +31,7 @@ import { useDebounced } from '../../shell/debounce'
 import { fromTarget, go, peekRoute, type Route } from '../../shell/nav'
 import { pluginRoute } from '../../shell/views'
 import { matchEntry, mergeEntries } from '../plugins/model'
+import { categoryName } from '../plugins/PluginShelf'
 import { useSettings } from '../settings/useSettings'
 import { type Jump, JUMPS, matchJumps } from './jumps'
 
@@ -97,7 +98,7 @@ export default function SearchDialog({ open, onOpenChange }: { open: boolean; on
           ...app.data?.sections,
           ...found.data?.sections,
           plugins: mergeEntries(plugins ?? [], catalog)
-            .filter((e) => matchEntry(e, query))
+            .filter((e) => matchEntry(e, query, categoryName(e)))
             .map((e) => ({ ref: e.key, title: e.name, snippet: e.description, route: { screen: 'plugins', key: e.key } })),
           knowledgeHits: kn.data?.items ?? [],
         }

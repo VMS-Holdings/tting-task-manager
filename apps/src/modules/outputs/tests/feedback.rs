@@ -307,3 +307,47 @@ async fn feedback_tools() {
         10
     );
 }
+
+#[tokio::test]
+async fn a_person_asks_for_a_plugin() {
+    let (base, m) = serve().await;
+    let t = TestCtx::sqlite(&format!(
+        "tting:\n  api_url: {base}/\nworkspaces:\n  - name: brightmart\n"
+    ))
+    .await;
+    let rpc = tting_task_manager_outputs::rpc(t.ctx.clone());
+    let ask = async |want: &str, detail: &str| {
+        let args = json!({"want": want, "detail": detail});
+        tting_task_manager_server_kit::as_screen(rpc.call("outputs.request_plugin", args)).await
+    };
+
+    // 화면 밖에서는 보내지 못한다.
+    let args = json!({"want": "차량 운행 일지"});
+    assert!(rpc.call("outputs.request_plugin", args).await.is_err());
+    assert!(ask("  ", "아무 글").await.is_err());
+    assert_eq!(m.count("feedback"), 0);
+
+    // 적은 이름은 그대로, 비밀은 가려서 나간다.
+    let leak = format!("Brightmart 차량 3대. {}: hunter22secret", "password");
+    ask("차량 운행 일지", &leak).await.unwrap();
+    let sent = m.last("feedback");
+    assert_eq!(sent["kind"], "enhancement");
+    assert_eq!(sent["title"], "Plugin request: 차량 운행 일지");
+    let body = sent["body"].as_str().unwrap();
+    assert!(body.starts_with("Brightmart 차량 3대."));
+    assert!(!body.contains("hunter22secret"));
+    assert_eq!(sent["app"]["os"], std::env::consts::OS);
+
+    // 같은 글은 한 번만, 설명이 달라지면 다시 나간다.
+    ask("차량 운행 일지", &leak).await.unwrap();
+    assert_eq!(m.count("feedback"), 1);
+    ask("차량 운행 일지", "").await.unwrap();
+    assert_eq!(m.count("feedback"), 2);
+    assert_eq!(m.last("feedback")["body"], "차량 운행 일지");
+
+    // 못 보냈으면 같은 글로 다시 보낼 수 있다.
+    *m.reply.lock().unwrap() = 503;
+    assert!(ask("재고 실사", "").await.is_err());
+    *m.reply.lock().unwrap() = 0;
+    ask("재고 실사", "").await.unwrap();
+}

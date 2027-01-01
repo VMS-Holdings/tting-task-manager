@@ -310,6 +310,8 @@ interface Methods {
   'outputs.cancel': [{ id: string }, unknown]
   /** `images`: 신고에 넣을 그림(가린 것). 신고에는 꼭 준다(없으면 빈 목록). 답의 `images` 는 팀에 닿은 수 */
   'outputs.release': [{ id: string; revision?: string; again?: boolean; images?: T.Picture[] }, { ok: true; images?: number }]
+  /** 플러그인 화면에서 사람이 적은 요청을 tting 팀에 보낸다 */
+  'outputs.request_plugin': [{ want: string; detail?: string }, { accepted: boolean }]
   'tting.status': [{}, T.TtingStatus]
   'tting.check': [{}, { items: T.TtingHealth[] }]
   'tting.connectors': [{}, { items: T.TtingConnector[]; manage_url: string }]

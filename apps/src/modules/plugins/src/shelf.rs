@@ -249,6 +249,8 @@ fn plugin(
         id: m.id.clone(),
         channel: m.channel.clone(),
         shelf: Some(m.category.clone()),
+        tile: None,
+        headline: BTreeMap::new(),
         // 만든 곳은 누구나 적을 수 있는 글이라 저장소 주소로 대신한다.
         publisher: None,
         name: texts(Some(&m.name)),

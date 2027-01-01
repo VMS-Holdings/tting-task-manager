@@ -10,7 +10,7 @@ import { CONNECTIONS, go } from '../../shell/nav'
 import { SettingsBlock, SettingsRow, SettingsSection } from '../settings/parts'
 import { FILE_BUSY, Installing, usePluginActions } from './actions'
 import type { Entry } from './model'
-import { InstallButton } from './PluginsScreen'
+import { InstallButton } from './PluginShelf'
 import { usePluginData } from './usePluginData'
 
 type Actions = ReturnType<typeof usePluginActions>

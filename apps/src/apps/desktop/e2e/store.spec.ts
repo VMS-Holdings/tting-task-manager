@@ -1,4 +1,4 @@
-// 플러그인 · Marketplace: 목록의 표지, 상세의 소개, 설치한 뒤의 온보딩.
+// 플러그인 · Marketplace: 숏폼 목록과 검색 · 필터 · 요청, 그림으로 이어지는 상세, 설치한 뒤의 온보딩.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const APP = 'http://127.0.0.1:4813'
@@ -8,63 +8,168 @@ const heads = (at: Locator) => at.locator('h3').allTextContents()
 const drawn = (img: Locator) => expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true)
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`plugin cards show the ${scheme} cover and stand in one list`, async ({ page }) => {
+  test(`plugin cards open with the first scene of the video, in light colors in the ${scheme} theme too`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme })
     await page.goto(`${APP}/#/plugins`)
-    for (const id of ['daily_article', 'hello']) {
-      const cover = card(page, id).locator('img')
-      await drawn(cover)
-      expect(decodeURIComponent((await cover.getAttribute('src'))!)).toContain(`${id} · cover-${scheme}`)
+    for (const [id, picture] of [['daily_article', 'list'], ['hello', 'greet']] as const) {
+      const first = card(page, id).locator('[data-poster] img')
+      await drawn(first)
+      expect(decodeURIComponent((await first.getAttribute('src'))!)).toContain(`${id} · ${picture}-light`)
     }
-    await expect(screen(page, 'plugins').getByRole('heading', { name: /Productivity|Developer|Other/ })).toHaveCount(0)
+    await expect(card(page, 'daily_article').locator('[data-poster]')).toContainText('The blogs you follow, read in a minute')
+    // 긴 문구도 잘리지 않는다: 영상처럼 글자를 줄인다
+    const line = card(page, 'daily_article').getByText('The blogs you follow, read in a minute')
+    expect(await line.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1)
   })
 }
+
+const playing = (page: Page, id: string) => card(page, id).locator('video').evaluate((v: HTMLVideoElement) => !v.paused)
+
+test('one video plays at a time: the first in view, or the one pointed at', async ({ page }) => {
+  await page.goto(`${APP}/#/plugins`)
+  await expect.poll(() => playing(page, 'daily_article')).toBe(true)
+  await expect(card(page, 'hello').locator('video')).toHaveCount(0)
+  await card(page, 'hello').hover()
+  await expect.poll(() => playing(page, 'daily_article')).toBe(false)
+  await expect.poll(() => card(page, 'daily_article').locator('video').evaluate((v: HTMLVideoElement) => v.currentTime)).toBe(0)
+  await card(page, 'daily_article').hover()
+  await expect.poll(() => playing(page, 'daily_article')).toBe(true)
+})
+
+test('with reduced motion a video plays only when pointed at', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(`${APP}/#/plugins`)
+  await expect(card(page, 'daily_article').locator('video')).toHaveClass(/opacity-100/)
+  expect(await playing(page, 'daily_article')).toBe(false)
+  await card(page, 'daily_article').hover()
+  await expect.poll(() => playing(page, 'daily_article')).toBe(true)
+})
+
+const listed = (page: Page) => page.locator('[data-screen="plugins"] [data-plugin]')
+
+test('plugins are found by words and narrowed by category, app and whether they are installed', async ({ page }) => {
+  await page.goto(`${APP}/#/plugins`)
+  const at = screen(page, 'plugins')
+  await expect(listed(page)).toHaveCount(4)
+  await at.getByRole('searchbox', { name: 'Search plugins…' }).fill('aisle')
+  await expect(at.getByRole('heading', { name: '1 result for “aisle”' })).toBeVisible()
+  await expect(listed(page)).toHaveCount(1)
+  await at.getByRole('searchbox').fill('')
+
+  await at.getByRole('button', { name: /^Hobbies/ }).click()
+  await expect(listed(page)).toHaveCount(2)
+  await at.getByRole('combobox', { name: 'Works in' }).click()
+  await page.getByRole('option', { name: 'tting-os' }).click()
+  await expect(listed(page)).toHaveCount(1)
+  await expect(card(page, 'trip_planner')).toBeVisible()
+
+  await at.getByRole('combobox', { name: 'Install status' }).click()
+  await page.getByRole('option', { name: 'Installed', exact: true }).click()
+  await expect(card(page, 'hello')).toBeVisible()
+  await at.getByRole('searchbox').fill('grocery')
+  await expect(at.getByText('No plugins match these filters')).toBeVisible()
+  await expect(at.getByTestId('plugin-request')).toHaveCount(0)
+  await at.getByRole('button', { name: 'Clear filters and show 1' }).click()
+  await expect(card(page, 'grocery_list')).toBeVisible()
+})
+
+test('a search with no result goes on to a request, with what was searched already written', async ({ page }) => {
+  await page.goto(`${APP}/#/plugins`)
+  const at = screen(page, 'plugins')
+  await at.getByRole('searchbox').fill('grocery delivery')
+  await expect(at.getByRole('heading', { name: 'There is no “grocery delivery” plugin yet' })).toBeVisible()
+  const want = at.getByLabel('Plugin you need')
+  await expect(want).toHaveValue('grocery delivery')
+  await expect(at.getByText('Similar plugins')).toBeVisible()
+  await expect(listed(page)).toHaveCount(1)
+
+  await at.getByRole('searchbox').fill('grocery delivery tracker')
+  await expect(want).toHaveValue('grocery delivery tracker')
+  await at.getByLabel('What you want to do (optional)').fill('See when each order comes')
+  await at.getByRole('button', { name: 'Send request' }).click()
+  await expect(at.getByTestId('plugin-request-sent')).toContainText('Your request for “grocery delivery tracker” was sent')
+  await at.getByRole('button', { name: 'Request another plugin' }).click()
+  await expect(want).toHaveValue('')
+  await expect(at.getByRole('button', { name: 'Send request' })).toBeDisabled()
+})
+
+test('a request that could not be sent keeps what was written', async ({ page }) => {
+  await page.goto(`${APP}/?seed=report-off#/plugins`)
+  await screen(page, 'plugins').getByTestId('plugin-request-open').click()
+  const dialog = page.getByRole('dialog', { name: 'Request a plugin' })
+  await dialog.getByLabel('Plugin you need').fill('Car service log')
+  await dialog.getByRole('button', { name: 'Send request' }).click()
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(dialog.getByLabel('Plugin you need')).toHaveValue('Car service log')
+})
 
 test('every card says which apps the plugin works in', async ({ page }) => {
   await page.goto(`${APP}/#/plugins`)
   await expect(card(page, 'daily_article').getByTestId('plugin-apps')).toHaveText('tting-task-manager only')
   await expect(card(page, 'hello').getByTestId('plugin-apps')).toHaveText('tting-task-manager · tting-os')
   await card(page, 'daily_article').click()
-  await expect(screen(page, 'plugins').getByText('Works in')).toBeVisible()
+  await expect(screen(page, 'plugins').getByText('Works in').first()).toBeVisible()
 })
 
-test('the introduction opens with its video, which stops when pressed', async ({ page }) => {
+test('the product page opens with its video, which stops when pressed', async ({ page }) => {
   await page.goto(`${APP}/#/plugins?key=daily_article`)
-  const video = screen(page, 'plugins').locator('video')
+  const video = page.getByTestId('plugin-media').locator('video')
   await expect(video).toHaveAttribute('src', /^blob:/)
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.muted && v.loop)).toBe(true)
   await page.getByRole('button', { name: 'Pause video' }).click()
   await expect(page.getByRole('button', { name: 'Play video' })).toBeVisible()
-
-  await page.goto(`${APP}/#/plugins?key=hello`)
-  await page.getByRole('tab', { name: 'About' }).click()
-  await expect(screen(page, 'plugins').getByRole('group', { name: 'Screens' })).toBeVisible()
-  await expect(video).toHaveCount(0)
 })
 
-test('before installing, the plugin page goes from its screens to how it works', async ({ page }) => {
+test('before installing, the page goes on in pictures from what it does to how it works', async ({ page }) => {
   await page.goto(`${APP}/#/plugins`)
   await card(page, 'daily_article').click()
   await expect(page).toHaveURL(/#\/plugins\?key=daily_article$/)
   const at = screen(page, 'plugins')
   await expect(at.getByRole('heading', { name: 'Daily Article' })).toBeVisible()
   await expect(at.getByRole('tab')).toHaveCount(0)
-  expect(await heads(at)).toEqual(['Why it helps', 'How to use it', 'How it works', 'Information'])
+  expect(await heads(at)).toEqual(['The blogs you follow, read in a minute', 'How to use it', 'How it works', 'Information', 'More in this category'])
+  const story = at.getByTestId('plugin-story')
+  await expect(story.getByText(/^POINT \d\d$/)).toHaveText(['POINT 01', 'POINT 02', 'POINT 03', 'POINT 04', 'POINT 05', 'POINT 06'])
+  await expect(card(page, 'trip_planner')).toBeVisible()
 
-  const shots = at.getByRole('group', { name: 'Screens' })
-  await drawn(shots.locator('img').first())
-  await shots.getByRole('button', { name: 'Read', exact: true }).click()
-  await expect(shots.getByText('A summary and a short read.')).toBeVisible()
-  await shots.getByRole('button', { name: 'View larger' }).click()
-  const large = page.getByRole('dialog', { name: 'Read' })
+  await at.getByTestId('plugin-media').getByText('+6 more').click()
+  const large = page.getByRole('dialog', { name: 'Video' })
   await drawn(large.locator('img'))
-  await page.keyboard.press('ArrowRight')
-  await expect(page.getByRole('dialog', { name: 'Video' })).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByRole('dialog', { name: 'Read', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
   await at.getByRole('button', { name: 'Plugins', exact: true }).click()
   await expect(page).toHaveURL(/#\/plugins$/)
+})
+
+test('the bar under the pictures follows, jumps to each part and brings the install button along', async ({ page }) => {
+  await page.goto(`${APP}/#/plugins?key=daily_article`)
+  const bar = screen(page, 'plugins').getByRole('navigation', { name: 'About this plugin' })
+  await expect(bar.getByRole('button')).toHaveText(['Overview', 'How to use it', 'How it works', 'Information'])
+  for (const name of ['How to use it', 'How it works', 'Information']) {
+    await bar.getByRole('button', { name }).click()
+    await expect(bar.locator('[aria-current]')).toHaveText(name)
+    await expect(bar).toBeInViewport()
+  }
+  await bar.getByTestId('plugin-install').click()
+  await expect(page.getByTestId('plugin-consent-accept')).toBeVisible()
+})
+
+test('going back to the list keeps the place and the search', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 500 })
+  await page.goto(`${APP}/#/plugins`)
+  const at = screen(page, 'plugins')
+  const view = at.locator('[data-radix-scroll-area-viewport]').first()
+  await at.getByRole('searchbox').fill('e')
+  await expect(at.getByRole('heading', { name: /results for “e”/ })).toBeVisible()
+  await view.evaluate((e) => e.scrollTo(0, 300))
+  await expect.poll(() => view.evaluate((e) => e.scrollTop)).toBe(300)
+  await listed(page).first().press('Enter')
+  await at.getByRole('button', { name: 'Plugins', exact: true }).click()
+  await expect(at.getByRole('searchbox')).toHaveValue('e')
+  await expect.poll(() => view.evaluate((e) => e.scrollTop)).toBe(300)
 })
 
 test('installing from the list opens the onboarding, and it stays there', async ({ page }) => {
@@ -80,7 +185,7 @@ test('installing from the list opens the onboarding, and it stays there', async 
   await expect(at.getByRole('tab')).toHaveText(['Onboarding', 'About', 'Changes', 'Settings'])
 
   await at.getByRole('tab', { name: 'About' }).click()
-  expect(await heads(at)).toEqual(['Why it helps', 'How it works', "What's inside", 'Information'])
+  expect(await heads(at)).toEqual(['The blogs you follow, read in a minute', 'How it works', "What's inside", 'Information'])
 
   await at.getByRole('button', { name: 'Plugins', exact: true }).click()
   await expect(card(page, 'daily_article').getByRole('switch')).toBeChecked()
