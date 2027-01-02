@@ -1,7 +1,7 @@
 // 할 일 옆 칸: 보드 · 목록에서 할 일을 누르면 화면을 떠나지 않고 옆에 열린다. 연 할 일은 주소의 `task` 가 정한다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const view = (page: Page) => page.frameLocator('[data-screen="tasks"] iframe')
 const card = (page: Page, text: string) => view(page).locator('[data-task-card]', { hasText: text })
 const peek = (page: Page) => page.getByTestId('task-peek')
