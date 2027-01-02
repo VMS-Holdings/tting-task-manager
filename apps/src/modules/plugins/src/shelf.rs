@@ -10,6 +10,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use tting_task_manager_base::{AppError, AppResult};
 
+use crate::apps::Apps;
 use crate::github::{Reader, Release};
 use crate::locale::Messages;
 use crate::registry::{ANY, Asset, Held, RegPlugin, RegVersion, Registry};
@@ -184,6 +185,11 @@ fn plugin(
         manifest_version: m.manifest_version,
         // 지난 버전이 요구하는 앱은 받아 봐야 안다. 설치할 때 그 묶음의 plugin.json 으로 본다.
         min_app_version: m.min_app_version.clone().filter(|_| version == m.version),
+        apps: if version == m.version {
+            m.apps.clone()
+        } else {
+            Apps::new()
+        },
         released_at: None,
         notes: tree::changelog(&f.dir, version),
         assets: BTreeMap::new(),
@@ -242,7 +248,9 @@ fn plugin(
     RegPlugin {
         id: m.id.clone(),
         channel: m.channel.clone(),
-        category: Some(m.category.clone()),
+        shelf: Some(m.category.clone()),
+        tile: None,
+        headline: BTreeMap::new(),
         // 만든 곳은 누구나 적을 수 있는 글이라 저장소 주소로 대신한다.
         publisher: None,
         name: texts(Some(&m.name)),

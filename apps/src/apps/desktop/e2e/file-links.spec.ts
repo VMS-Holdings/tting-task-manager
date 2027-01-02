@@ -1,7 +1,7 @@
 // 대화 속 로컬 파일 경로: 인라인 코드 · 글 · file:// 링크가 눌리는 링크가 되고, http 링크는 그대로다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const PDF = '/Users/alex/.tting/workspace/out/자금조달계획서_조용진.pdf'
 const msg = (page: Page) => page.locator('[data-screen="chats"]').getByText('Saved the filled form to').locator('xpath=ancestor::div[contains(@class,"min-w-0")][1]')
 const fileLinks = (page: Page) => msg(page).locator('[data-file-link]')

@@ -1,7 +1,7 @@
 // Slack: 내 워크스페이스에 만든 앱의 Client ID 로 연결하고, 보낼 글은 오늘 화면에서 확인해야 나간다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const CLIENT_ID = '1234567890123.1234567890123'
 const service = (page: Page) => page.locator('[data-service="slack.messenger"]')
 const connection = (page: Page) => page.locator('[data-connection^="slack"]')

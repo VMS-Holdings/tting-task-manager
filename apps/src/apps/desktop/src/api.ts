@@ -18,17 +18,6 @@ interface Methods {
   'projects.create': [Ws & { name: string; source: 'git' | 'folder' | 'empty'; url?: string; branch?: string; path?: string }, { ref: string; name: string; workspace: string; state: T.ProjectInfo['state'] }]
   'projects.rename': [{ project: string; name: string }, { ref: string; name: string }]
   'projects.delete': [{ project: string }, { ok: true; tasks: number; trash: string | null }]
-  'disk.roots': [{}, { items: T.DiskRoot[] }]
-  'disk.grant': [{ path: string }, T.DiskRoot]
-  'disk.revoke': [{ path: string }, Ok]
-  'disk.list': [{ root: string; dir?: string }, T.DiskList]
-  'disk.path': [{ root: string; path: string }, { path: string }]
-  'disk.read': [{ root: string; path: string }, T.DiskText]
-  'disk.write': [{ root: string; path: string; text: string; expect_ms?: number }, { modified_ms: number; size: number }]
-  'disk.create': [{ root: string; dir?: string; name: string; kind: T.DiskEntry['kind'] }, { name: string }]
-  'disk.rename': [{ root: string; path: string; name: string }, { name: string }]
-  'disk.transfer': [{ root: string; paths: string[]; to_root?: string; to_dir?: string; copy?: boolean }, { ok: true; count: number }]
-  'disk.trash': [{ root: string; paths: string[] }, { ok: true; count: number }]
   'projects.sync': [{ project?: string }, { items: { project: string; git: string; error?: string }[] }]
   'runs.place': [{ task: string; run?: string }, T.WorkPlace]
   'folders.tree': [Ws, T.FolderTree]
@@ -321,6 +310,8 @@ interface Methods {
   'outputs.cancel': [{ id: string }, unknown]
   /** `images`: 신고에 넣을 그림(가린 것). 신고에는 꼭 준다(없으면 빈 목록). 답의 `images` 는 팀에 닿은 수 */
   'outputs.release': [{ id: string; revision?: string; again?: boolean; images?: T.Picture[] }, { ok: true; images?: number }]
+  /** 플러그인 화면에서 사람이 적은 요청을 tting 팀에 보낸다 */
+  'outputs.request_plugin': [{ want: string; detail?: string }, { accepted: boolean }]
   'tting.status': [{}, T.TtingStatus]
   'tting.check': [{}, { items: T.TtingHealth[] }]
   'tting.connectors': [{}, { items: T.TtingConnector[]; manage_url: string }]
@@ -351,6 +342,7 @@ interface Methods {
   'plugins.catalog': [{ refresh?: boolean }, T.PluginCatalog]
   'plugins.about': [{ id: string }, T.PluginAbout | null]
   'plugins.about_image': [{ id: string; name: string }, { url: string }]
+  'plugins.about_short': [{ id: string }, { type: string; data: string }]
   'plugins.install': [{ id: string; repo?: string; version?: string; consent?: string }, T.PluginInstallResult]
   'plugins.install_file': [{ path: string; id?: string; consent?: string }, T.PluginInstallResult]
   'plugins.add_source': [{ address: string }, { repo: string }]
@@ -685,14 +677,6 @@ export async function revealPath(path: string): Promise<boolean> {
   if (!inTauri) return false
   await shell('reveal_path', { path })
   return true
-}
-
-/** 파일 화면의 파일 · 폴더를 OS 의 기본 앱으로 열거나 파일 관리자에서 보여 준다. 실행되는 것은 열지 않고 `revealed` 로 온다. Tauri 밖에서는 열지 못한다(null) */
-export async function openDisk(root: string, path: string, how: 'open' | 'reveal'): Promise<'opened' | 'revealed' | null> {
-  const env = await shell<Envelope>('open_disk', { root, path, reveal: how === 'reveal' })
-  if (!env) return null
-  if (!env.ok) throw new CallError(env.error)
-  return (env.value as { action: 'opened' | 'revealed' }).action
 }
 
 /** 결과물을 OS 의 기본 앱으로 연다. Tauri 밖에서는 열지 못한다(false) */

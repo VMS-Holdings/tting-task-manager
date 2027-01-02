@@ -1,7 +1,7 @@
 // 할 일 방의 Run · 결과물을 새 창으로 떼어 내고 앱 창으로 되돌린다. 브라우저에서는 팝업 창이다
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const pane = (page: Page, id: string) => page.locator(`[data-pane="${id}"]`)
 
 test.beforeEach(async ({ page }) => page.setViewportSize({ width: 1600, height: 960 }))
@@ -52,6 +52,45 @@ test('a Run card that is not open can be dropped outside, and the panes stay as 
   await expect(win.getByTestId('run-name')).toHaveText('Run B')
   await expect(pane(page, 'run:R4001')).toBeVisible()
   await expect(page.locator('[data-pane]')).toHaveCount(1)
+})
+
+test('dragging that window onto the heading of the app brings it back, and nowhere else', async ({ page }) => {
+  await page.goto(`${APP}/#/rooms?task=%23T1001&run=R4001`)
+  const win = await dragOut(page, pane(page, 'run:R4001').getByTestId('run-name'))
+  await win.getByTestId('run-composer').locator('[contenteditable=true]').click()
+  await win.keyboard.type('half a thought')
+  await win.waitForTimeout(300)
+  // 창 끌기는 데스크톱이 본다. 여기서는 데스크톱이 알리는 말을 넣는다
+  const over = (at: [number, number] | null, dropped = false) =>
+    page.evaluate((o) => new BroadcastChannel('tting-task-manager://peer').postMessage({ from: 'desktop', over: o }), { id: 'run:R4001', at, dropped })
+  const hint = page.getByText('Drop to return it to the app window')
+  const heading: [number, number] = [0.6, 0.02]
+  const body: [number, number] = [0.6, 0.5]
+
+  await expect(hint).toBeHidden()
+  await over(heading)
+  await expect(hint).toBeVisible()
+  await over(body)
+  await expect(hint).toBeHidden()
+  await over(heading)
+  await over(null)
+  await expect(hint).toBeHidden()
+  // 사이드바 위는 heading 이 아니다
+  await over([0.02, 0.02])
+  await over(body, true)
+  await over([0.02, 0.02], true)
+  await win.waitForTimeout(200)
+  await expect(hint).toBeHidden()
+  await expect(win.getByTestId('run-name')).toBeVisible()
+  await expect(pane(page, 'run:R4001')).toHaveCount(0)
+
+  const closed = win.waitForEvent('close')
+  await over(heading)
+  await over(heading, true)
+  await closed
+  await expect(hint).toBeHidden()
+  await expect(pane(page, 'run:R4001')).toBeVisible()
+  await expect(page.getByTestId('run-composer').locator('[contenteditable=true]')).toContainText('half a thought')
 })
 
 test('the Split menu opens an output in its own window, and links there open in the app', async ({ page }) => {

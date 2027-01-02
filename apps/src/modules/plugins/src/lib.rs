@@ -3,6 +3,7 @@
 
 pub mod access;
 mod activity;
+pub mod apps;
 mod bundle;
 mod confine;
 mod db;
@@ -74,11 +75,6 @@ fn service(ctx: &Arc<Ctx>) -> Arc<PluginService> {
     ctx.set_plugin_namer(display_name);
     all.push((key, s.clone()));
     s
-}
-
-/// 앱과 함께 나가는 플러그인의 폴더를 정한다. 앱 서버가 플러그인을 띄우기 전에 부른다.
-pub fn set_bundled_root(root: std::path::PathBuf) {
-    state::set_bundled_root(root);
 }
 
 /// 활동 기록에 붙이는 플러그인 표시 이름 (`Ctx::actor_name`).
@@ -256,6 +252,9 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     });
     r.handle(&s, "plugins.about_image", |c, a: ImageArgs| async move {
         c.about_image(&a.id, &a.name).await
+    });
+    r.handle(&s, "plugins.about_short", |c, a: IdArgs| async move {
+        c.about_short(&a.id).await
     });
     r.handle(&s, "plugins.install", |c, a: InstallArgs| async move {
         let from = a.repo.map(outside::Outside::Repo);

@@ -23,6 +23,7 @@ describe('해시 라우팅', () => {
       { screen: 'note' as const, key: '회의-노트/12월' },
       { screen: 'graph' as const, key: 'urn:x/y z' },
       { screen: 'chats' as const, session: 'S1', seq: 4 },
+      { screen: 'plugin' as const, key: 'shop', at: 'order/12?tab=이력' },
     ])
       expect(parseHash(toHash(r))).toEqual(r)
   })

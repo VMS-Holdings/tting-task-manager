@@ -1,7 +1,7 @@
 // 팀에 보내는 의견의 화면 그림: 가린 곳은 나가는 그림에서 검고, 뺀 그림은 나가지 않는다.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 type Sent = { mime: string; data: string }[]
 const reported = (page: Page) => page.evaluate(() => (window as unknown as { __reported?: Sent }).__reported)
 

@@ -2,7 +2,7 @@
 // 바로 floating form 이 열린다. 캐릭터를 누르면 floating form, 오른쪽 단추는 메뉴. 「바탕화면에 두기」를 끄면 부를 때만 나온다. tting-task-manager 창이 앞이면 숨는다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const character = (page: Page) => page.getByTestId('desk-character')
 const assistant = (page: Page) => page.getByTestId('assistant')
 /** 브라우저에는 데스크톱이 없어 데스크톱이 보낼 것을 넣어 준다 */

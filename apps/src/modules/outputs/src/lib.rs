@@ -566,6 +566,12 @@ struct ListArgs {
 struct IdArgs {
     id: String,
 }
+#[derive(Deserialize)]
+struct RequestArgs {
+    want: String,
+    #[serde(default)]
+    detail: String,
+}
 
 pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     let mut r = Rpc::new();
@@ -606,6 +612,14 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
         }
         Ok(json!({"ok": true}))
     });
+    r.handle(
+        &ctx,
+        "outputs.request_plugin",
+        |c, a: RequestArgs| async move {
+            require_screen()?;
+            feedback::request_plugin(&c, &a.want, &a.detail).await
+        },
+    );
     mail::rpc(&ctx, &mut r);
     r
 }

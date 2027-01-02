@@ -17,5 +17,5 @@ regex = '''[a-z][a-z0-9+.-]*://[^/\s:@]+:[^/\s:@]{6,}@'''
 keywords = ["://"]
 
 [allowlist]
-description = "설계 문서의 자리 표시 값"
-regexes = ['''<set in Settings>''']
+description = "설계 문서의 자리 표시 값, html-video 의 HyperFrames 가 공개해 둔 식별자(PostHog 프로젝트 키 · OAuth client id)"
+regexes = ['''<set in Settings>''', '''^phc_[A-Za-z0-9]{43}$''', '''^Zg3LF4FCLoeJoGs2YqMtZ17g$''']

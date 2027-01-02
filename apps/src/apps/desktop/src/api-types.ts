@@ -1,4 +1,5 @@
 // 데스크톱 ↔ 서버 RPC 자료 모양
+import type { TileColor } from '@tting-task-manager/ui'
 
 export type Meta = Record<string, unknown>
 
@@ -43,41 +44,6 @@ export interface ProjectInfo {
   path: string
   /** Run 이 일하는 폴더: git 은 `…/git`, 그 밖은 `…/files` */
   work_dir: string
-}
-
-/** `disk.roots` 한 줄: 앱에 공유한 이 컴퓨터의 폴더 */
-export interface DiskRoot {
-  path: string
-  name: string
-  /** 옮기거나 지웠으면 false */
-  exists: boolean
-  /** 앱이 갖는 기본 폴더. 공유하지 않아도 늘 있고 거둘 수 없다 */
-  builtin: boolean
-}
-
-export interface DiskEntry {
-  name: string
-  kind: 'dir' | 'file'
-  size: number
-  /** 마지막으로 고친 때 (유닉스 밀리초). 알 수 없으면 0 */
-  modified_ms: number
-  hidden: boolean
-}
-
-/** `disk.list`: 공유한 폴더 아래 한 자리의 목록. `more` 면 앞부분만 왔다 */
-export interface DiskList {
-  root: string
-  dir: string
-  path: string
-  items: DiskEntry[]
-  more: boolean
-}
-
-/** `disk.read`: 글 파일의 내용. `modified_ms` 는 저장할 때 그대로 돌려준다 */
-export interface DiskText {
-  text: string
-  modified_ms: number
-  size: number
 }
 
 /** Run 이 일할 곳 (`runs.place`) */
@@ -1928,17 +1894,11 @@ export interface PluginChange {
   new: boolean
   /** 먼저 올려야 하는 앱 버전 */
   needs_app?: string | null
+  /** 이 앱에서 쓸 수 없는 버전 */
+  other_app?: boolean
 }
 /** 공식 저장소 밖에서 온 곳: 등록한 GitHub 저장소(`owner/name`)나 고른 파일 · 폴더의 이름 */
 export type PluginFrom = { repo: string; file?: undefined } | { file: string; repo?: undefined }
-export interface PluginApp {
-  icon: string
-  tile: string
-  dock: boolean
-  width: number | null
-  height: number | null
-  files: string[]
-}
 export interface PluginItem {
   id: string
   /** 없으면 공식 저장소에서 왔다 */
@@ -1962,10 +1922,7 @@ export interface PluginItem {
   error?: string | null
   delisted?: string | null
   menu?: { section: string; label: string } | null
-  /** manifest 의 `app`. `files` 는 이 플러그인으로 여는 확장자 */
-  app?: PluginApp | null
-  /** 앱과 함께 나온 것. 끌 수는 있고 지울 수는 없다 */
-  bundled?: boolean
+  tile?: TileColor | null
   slots?: string[]
   ui?: string | null
   settings?: PluginSetting[]
@@ -1977,6 +1934,8 @@ export interface PluginItem {
   permissions?: PluginPermissions
   requires?: PluginRequires
   platforms?: string[]
+  /** 되는 앱의 이름. tting-task-manager 가 앞에 온다 */
+  apps?: string[]
 }
 /** 소개 그림 하나와 그 글. `image` 는 소개 꾸러미 안의 이름 */
 export interface AboutCard {
@@ -1993,6 +1952,8 @@ export interface AboutStep {
 /** 플러그인 소개 (목록의 표지는 이름이 늘 `cover`) */
 export interface PluginAbout {
   icon?: string
+  /** 소개 영상의 첫 문구 */
+  short?: { title?: string }
   screens: AboutCard[]
   good: AboutCard[]
   steps: AboutCard[]
@@ -2004,6 +1965,12 @@ export interface PluginCatalogItem {
   from?: PluginFrom | null
   /** 소개가 있다 (`plugins.about` 로 받는다) */
   about?: boolean
+  /** 소개 영상이 있다 (`plugins.about_short` 로 받는다) */
+  short?: boolean
+  /** 소개 영상의 바탕색. 적지 않은 플러그인은 null */
+  tile?: string | null
+  /** 소개 영상의 첫 문구 */
+  headline?: string | null
   name: string
   description: string
   category: string
@@ -2012,10 +1979,12 @@ export interface PluginCatalogItem {
   latest: string | null
   size: number | null
   available: boolean
-  /** `no_build`: 저장소에 받을 묶음을 아직 올리지 않았다 */
-  unavailable?: 'app_version' | 'platform' | 'no_build' | null
+  /** `no_build`: 저장소에 받을 묶음을 아직 올리지 않았다. `other_app`: 다른 앱의 플러그인이다 */
+  unavailable?: 'app_version' | 'other_app' | 'platform' | 'no_build' | null
   min_app_version?: string | null
   platforms: string[]
+  /** 되는 앱의 이름. tting-task-manager 가 앞에 온다 */
+  apps?: string[]
   installed: string | null
 }
 /** 등록한 GitHub 저장소 하나 */
@@ -2275,6 +2244,8 @@ export interface SettingsView {
   language_configured: string | null
   languages: string[]
   theme: ThemePref
+  /** 사이드바에서 뺀 화면의 id */
+  screens: { off: string[] }
   tting: { api_url: string; mcp_url: string; cloud_runs: boolean }
   autostart: boolean
   ports: { app: number }

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { contrast, parseHex, type Rgb } from '../src/lib/contrast'
-import { ANSI_TOKENS, COLOR_TOKENS } from '../src/lib/tokens'
+import { ANSI_TOKENS, COLOR_TOKENS, TILE_COLORS } from '../src/lib/tokens'
 
 const css = readFileSync(join(import.meta.dirname, '../src/tokens.css'), 'utf8')
 
@@ -44,6 +44,27 @@ describe('토큰', () => {
         }
       }
     }
+  })
+
+  it('셸의 배경색이 비치는 판(사이드바 75% · heading 45%)에서도 글자가 AA 4.5:1 이상', () => {
+    const over = (top: Rgb, under: Rgb, alpha: number) => top.map((c, i) => Math.round(c * alpha + under[i]! * (1 - alpha))) as unknown as Rgb
+    // heading 뒤에는 진한 색(wall-3 · wall-4)을 두지 않는다 (shell/Wallpaper.tsx)
+    const places = [
+      { alpha: 0.75, walls: [0, 1, 2, 3, 4] },
+      { alpha: 0.45, walls: [0, 1, 2] },
+    ]
+    for (const [name, th] of [['light', light], ['dark', dark]] as const) {
+      for (const { alpha, walls } of places) {
+        for (const n of walls) {
+          const ground = over(parseHex(th.panel!), parseHex(th[`wall-${n}`]!), alpha)
+          for (const fg of ['ink', 'ink2']) expect(contrast(parseHex(th[fg]!), ground), `${name} ${fg} on wall-${n} ${alpha}`).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
+  })
+
+  it('앱 아이콘의 바탕색 이름마다 두 테마의 색이 있다', () => {
+    for (const c of TILE_COLORS) for (const th of [light, dark]) expect(th[`app-${c}`], c).toMatch(/^#[0-9a-f]{6}$/)
   })
 
   it('정해 둔 대비 수치와 맞다', () => {

@@ -1,7 +1,7 @@
 // 카카오톡: 허락과 로그인이 되면 연결하고, 보낼 글은 오늘 화면에서 전체를 보고 눌러야 나간다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const service = (page: Page) => page.locator('[data-service="kakaotalk"]')
 const connection = (page: Page) => page.locator('[data-connection^="kakaotalk"]')
 const turns = (page: Page) => page.frameLocator('[data-screen="today"] iframe').locator('[data-turn="message"]')

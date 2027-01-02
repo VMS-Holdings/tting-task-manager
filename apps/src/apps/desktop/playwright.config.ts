@@ -9,8 +9,8 @@ export default defineConfig({
   use: { ...devices['Desktop Safari'], trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure' },
   projects: [{ name: 'webkit', use: { browserName: 'webkit' } }],
   webServer: [
-    { command: 'vite preview -c e2e/vite.config.ts --host 127.0.0.1 --port 4801 --strictPort --bypass-lock', url: 'http://127.0.0.1:4801/shell.html', reuseExistingServer: !process.env.CI },
-    { command: 'vite preview -c e2e/vite.config.ts --host 127.0.0.1 --port 4802 --strictPort --bypass-lock', url: 'http://127.0.0.1:4802/plugin.html', reuseExistingServer: !process.env.CI },
-    { command: 'vite preview --host 127.0.0.1 --port 4803 --strictPort --bypass-lock', url: 'http://127.0.0.1:4803/', reuseExistingServer: !process.env.CI },
+    { command: 'vite preview -c e2e/vite.config.ts --host 127.0.0.1 --port 4811 --strictPort --bypass-lock', url: 'http://127.0.0.1:4811/shell.html', reuseExistingServer: !process.env.CI },
+    { command: 'vite preview -c e2e/vite.config.ts --host 127.0.0.1 --port 4812 --strictPort --bypass-lock', url: 'http://127.0.0.1:4812/plugin.html', reuseExistingServer: !process.env.CI },
+    { command: 'vite preview --host 127.0.0.1 --port 4813 --strictPort --bypass-lock', url: 'http://127.0.0.1:4813/', reuseExistingServer: !process.env.CI },
   ],
 })

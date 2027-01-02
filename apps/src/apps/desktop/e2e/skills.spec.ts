@@ -1,7 +1,7 @@
 // 설정 → 스킬: 네 층(역할 · 앱 지침 · 내 디렉토리 · CLI 에서 가져온 것) · 안 쓴 순 · 거르기 · 상세 · 보관함에 저장 · 넣기와 빼기 · 모델 평가 · 다시 읽기 · 사용 기록의 날짜 × 시간 표 · AI 앱에 설치.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const screen = (page: Page) => page.locator('[data-screen="settings"]')
 /** `at` 은 `key=…` · `doc=…` */
 const open = async (page: Page, at = '', query = '') => {
@@ -55,7 +55,7 @@ test('Skills is a Settings menu with four layers: roles first, then the app inst
   await expect(page).toHaveURL(/#\/settings\?tab=skills$/)
   await expect(page.getByTestId('skills-scan')).toHaveText(/^Records read · /)
   expect(await screen(page).locator('[data-layer]').evaluateAll((els) => els.map((e) => e.getAttribute('data-layer')))).toEqual(['roles', 'own', 'mine', 'cli'])
-  await expect(counts(page, 'roles')).toHaveText('12 roles · 24 skills')
+  await expect(counts(page, 'roles')).toHaveText('13 roles · 40 skills')
   await expect(counts(page, 'own')).toHaveText('11 skills')
   await expect(fold(page, 'own')).toHaveAttribute('aria-expanded', 'false')
   await expect(counts(page, 'mine')).toHaveText('5 skills')
@@ -517,7 +517,7 @@ test('the Usage records tab shows days by hours, with the newest day picked and 
   await expect(events(page)).toHaveCount(cell.calls)
   const hour = cell.id.split('T')[1]
   await expect(screen(page).getByRole('heading', { name: `· ${hour}:00 — ${cell.calls} call` })).toBeVisible()
-  await expect(slot(page, cell.id)).toHaveAccessibleName(new RegExp(`^\\w+ \\d+, ${hour}:00 · ${cell.calls} calls?$`))
+  await expect(slot(page, cell.id)).toHaveAccessibleName(new RegExp(`^\\w+ \\d+(, \\d{4})?, ${hour}:00 · ${cell.calls} calls?$`))
   await page.mouse.move(0, 0)
   await slot(page, cell.id).hover()
   await expect(page.getByRole('tooltip')).toHaveText(new RegExp(`, ${hour}:00 · ${cell.calls} calls?$`))

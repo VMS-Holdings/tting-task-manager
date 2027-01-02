@@ -10,9 +10,7 @@ pub struct Config {
     /// `en` | `ja` | `zh-Hans` | `ko` | `es` | `fr` | `pt-BR`. 없으면 OS 언어.
     pub language: Option<String>,
     pub theme: Theme,
-    /// 파일 화면 · 플러그인 · AI 가 다뤄도 된다고 사용자가 고른 이 컴퓨터의 폴더.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub folders: Vec<DiskFolder>,
+    pub screens: ScreenSettings,
     pub tting: TtingSettings,
     pub workspaces: Vec<WorkspaceConfig>,
     pub plugins: PluginSettings,
@@ -292,6 +290,14 @@ impl Models {
 pub struct SkillSettings {
     /// 사용자가 스킬을 모아 둔 폴더들 (폴더마다 `<이름>/SKILL.md`)
     pub dirs: Vec<String>,
+}
+
+/// `screens:` 섹션: 사이드바에서 뺀 화면.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ScreenSettings {
+    /// 꺼 둔 화면의 id. 어떤 화면을 끌 수 있는지는 화면의 등록소(`shell/apps.ts`)가 안다
+    pub off: Vec<String>,
 }
 
 /// `knowledge:` 섹션: 검색 재정렬 · 벡터 · 기간 요약 · 커뮤니티 · 지식을 뽑지 않을 이슈.
@@ -611,13 +617,6 @@ impl Default for TtingSettings {
             cloud_runs: true,
         }
     }
-}
-
-/// 사용자가 공유한 폴더 하나. `path` 는 실제 경로(링크를 푼 것)다.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct DiskFolder {
-    pub path: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

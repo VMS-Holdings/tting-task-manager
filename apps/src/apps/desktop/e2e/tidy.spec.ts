@@ -2,7 +2,7 @@
 // 고정 자료의 `?tidy=ok` · `?tidy=fail` 이 서버의 정리를 흉내 낸다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const input = (page: Page) => page.locator('[data-float] [data-rich-input]')
 const board = (page: Page) => page.frameLocator('[data-screen="tasks"] iframe')
 const room = (page: Page) => page.locator('[data-screen="rooms"]')
@@ -40,11 +40,17 @@ test('the board’s “+ Task”: tidied the same way without a chat', async ({ 
 })
 
 test('Explorer: the file says it is being tidied, then takes the new title', async ({ page }) => {
+  // 정리는 1.5초면 끝난다: 목록이 늦게 그려지면 「정리하는 중」을 못 보므로 시계를 세우고 조금씩 흘린다
+  await page.clock.install({ time: new Date('2026-12-28T10:00:00') })
   await tidy(page, 'ok', 'explorer?key=FP-acme-web')
-  await input(page).fill('tidy the sign-in copy please')
-  await input(page).press('Enter')
   const entries = page.locator('[data-screen="explorer"] [data-entry-type="task"]')
+  await expect(page.locator('[data-screen="explorer"] [data-entry-type]').first()).toBeVisible()
+  await input(page).fill('tidy the sign-in copy please')
+  await page.clock.pauseAt(new Date('2026-12-28T10:01:00'))
+  await input(page).press('Enter')
+  await page.clock.runFor(1000)
   await expect(entries.filter({ hasText: 'tidy the sign-in copy' }).locator('[data-tidy="waiting"]')).toBeVisible()
+  await page.clock.runFor(2000)
   await expect(entries.filter({ hasText: 'Tidied title' })).toBeVisible()
 })
 

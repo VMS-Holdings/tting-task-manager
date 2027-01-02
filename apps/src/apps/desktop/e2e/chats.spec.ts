@@ -1,7 +1,7 @@
 // LINE · WhatsApp · Apple 메시지: 읽기만 한다. 전체 디스크 접근 하나만 묻고, 할 일이나 보내기는 고르지 않는다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const service = (page: Page, id: string) => page.locator(`[data-service="${id}"]`)
 // `line` 이 `linear` 에 걸리지 않게 앱 이름을 끝까지 견준다
 const connection = (page: Page, id: string) => page.locator(`[data-connection="${id}"], [data-connection^="${id}_"]`)

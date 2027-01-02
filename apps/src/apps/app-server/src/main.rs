@@ -19,7 +19,7 @@ use tting_task_manager_server_kit::{
     Rpc, events_route, health_route, internal_route, local_only, rpc_route,
 };
 
-const APP_TOOL_SKILLS: [&str; 14] = [
+const APP_TOOL_SKILLS: [&str; 13] = [
     "app-sessions/app-mcp-tools-accounts",
     "app-sessions/app-mcp-tools-tasks",
     "app-sessions/app-mcp-tools-runs",
@@ -27,7 +27,6 @@ const APP_TOOL_SKILLS: [&str; 14] = [
     "app-sessions/app-mcp-tools-knowledge",
     "app-sessions/app-mcp-tools-outputs",
     "app-sessions/app-mcp-tools-calendar",
-    "app-sessions/app-mcp-tools-files",
     "app-sessions/app-mcp-tools-screen",
     "app-sessions/app-mcp-tools-feedback",
     MESSENGER_TOOL_SKILL,
@@ -81,7 +80,6 @@ async fn main() -> anyhow::Result<()> {
     let rpc = Arc::new(build_rpc(&ctx));
     ctx.set_rpc(&rpc);
     tting_task_manager_plugins::bind_app_rpc(&ctx, &rpc);
-    tting_task_manager_plugins::set_bundled_root(ctx.paths.apps_home.join("bundled"));
     let (app_tools, work_tools) = build_tools(&ctx, &rpc)?;
     let mut memory_tools = ToolRegistry::new("tting-task-manager-memory", &MEMORY_TOOL_SKILLS)
         .read_only()
@@ -182,7 +180,6 @@ fn build_rpc(ctx: &Arc<Ctx>) -> Rpc {
         .merge(tting_task_manager_eval::rpc(ctx.clone()))
         .merge(tting_task_manager_plugins::rpc(ctx.clone()))
         .merge(tting_task_manager_processes::rpc())
-        .merge(tting_task_manager_disk::rpc(ctx.clone()))
         .merge(find::rpc(ctx.clone()))
         .merge(live::rpc(ctx.clone()))
         .merge(today::rpc(ctx.clone()))
@@ -229,7 +226,6 @@ fn build_tools(ctx: &Arc<Ctx>, rpc: &Arc<Rpc>) -> anyhow::Result<(ToolRegistry, 
     tting_task_manager_assistant::tools(ctx.clone(), &mut app)?;
     tting_task_manager_exchange::tools(ctx.clone(), &mut app)?;
     tting_task_manager_skillhub::tools(ctx.clone(), &mut app)?;
-    tting_task_manager_disk::tools(ctx.clone(), &mut app)?;
     tting_task_manager_connect::shared_tools(ctx.clone(), rpc.clone(), &mut app)?;
     app.extend_from(&work)?;
     tracing::info!(

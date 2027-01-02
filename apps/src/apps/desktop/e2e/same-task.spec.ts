@@ -1,7 +1,7 @@
 // 같은 할 일은 화면마다 같은 이름 · 같은 기한 · 같은 색 · 같은 카드로 보인다.
 import { expect, type Locator, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const open = (page: Page, hash: string) => page.goto(`${APP}/#/${hash}`)
 const list = (page: Page, screen: 'chats' | 'rooms') => page.locator(`[data-screen="${screen}"] [data-tour="rooms-list"]`)
 const frame = (page: Page, screen: string) => page.frameLocator(`[data-screen="${screen}"] iframe`)

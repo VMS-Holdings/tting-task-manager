@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "manifestVersion": 1,
   "name": "$t:plugins.builtin.window_name",
-  "category": "productivity",
+  "category": "common",
   "contributes": {
     "views": [
       { "slot": "tasks.view", "id": "board", "label": "$t:tasks.board", "icon": "board", "entry": "ui/index.html", "order": 10 },

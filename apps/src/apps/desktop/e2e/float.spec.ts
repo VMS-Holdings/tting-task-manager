@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { refill } from './rich'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const float = (page: Page) => page.locator('[data-float] [data-float-composer]')
 const input = (page: Page) => float(page).locator('[data-rich-input]')
 /** 글 칸의 블록마다 글 (문단 · 제목 · 목록 항목) */
@@ -343,6 +343,7 @@ test('with no model signed in the input says so, opens the CLI setup and only ma
 
 test('other screens: N brings the same input up, Escape puts it away, sending keeps you there', async ({ page }) => {
   await page.goto(`${APP}/#/mail`)
+  await expect(page.locator('[data-screen="mail"]')).toBeVisible()
   await expect(float(page)).toHaveCount(0)
   await page.keyboard.press('n')
   await expect(input(page)).toBeFocused()
@@ -361,7 +362,7 @@ test('other screens: N brings the same input up, Escape puts it away, sending ke
   // 설정에서는 Esc 가 입력만 닫고, 한 번 더 눌러야 설정에서 나간다
   await page.goto(`${APP}/#/plugins`)
   await page.goto(`${APP}/#/settings?tab=models`)
-  await expect(page.getByRole('button', { name: 'Back to app' })).toBeVisible()
+  await expect(page.locator('[data-screen="settings"]')).toBeVisible()
   await page.keyboard.press('n')
   await expect(input(page)).toBeFocused()
   await page.keyboard.press('Escape')

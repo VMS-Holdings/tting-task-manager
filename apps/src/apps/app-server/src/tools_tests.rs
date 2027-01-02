@@ -326,7 +326,11 @@ const LEFT_OUT: &[(&str, &[&str])] = &[
     ),
     (
         "보내기는 사람이 내용을 보고 화면에서 누른다",
-        &["mail.mark_sent", "outputs.release"],
+        &[
+            "mail.mark_sent",
+            "outputs.release",
+            "outputs.request_plugin",
+        ],
     ),
     (
         "화면의 상태: 아이콘 자리 · 칸 배치 · 읽음 표시 · 처음 켬 안내",
@@ -406,27 +410,6 @@ const LEFT_OUT: &[(&str, &[&str])] = &[
             "work.engine",
             "work.handoff",
             "work.run_control",
-        ],
-    ),
-    (
-        "공유한 폴더의 파일 도구(list_shared_folders · list_files · read_file · write_file)는 앱 안 대화와 Run 에만 싣는다. 바깥 에이전트 서버는 도구 상한에 닿아 있고, 바깥 에이전트는 이 컴퓨터의 파일을 직접 읽는다",
-        &[
-            "disk.create",
-            "disk.list",
-            "disk.read",
-            "disk.roots",
-            "disk.write",
-        ],
-    ),
-    (
-        "폴더를 공유하고 그만두는 일, 옮기기 · 이름 바꾸기 · 휴지통은 사람이 파일 화면에서 한다. AI 는 공유한 폴더 안에서 읽고 쓰기만 한다",
-        &[
-            "disk.grant",
-            "disk.path",
-            "disk.rename",
-            "disk.revoke",
-            "disk.transfer",
-            "disk.trash",
         ],
     ),
 ];

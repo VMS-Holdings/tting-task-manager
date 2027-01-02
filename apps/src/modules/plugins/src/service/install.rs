@@ -1,6 +1,6 @@
 //! 설치 · 업데이트 · 롤백 · 지우기 · 켜고 끄기.
 
-use super::catalog::{needs_app, no_asset};
+use super::catalog::{no_asset, unfit};
 use super::*;
 
 fn stage_key(from: Option<&Outside>, id: &str, ver: &str) -> StageKey {
@@ -81,10 +81,8 @@ impl PluginService {
         if m.id != id || m.version != ver {
             return Err(bad(format!("bundle is {}@{}", m.id, m.version)));
         }
-        if let (Some(min), Some(app)) = (&m.min_app_version, &self.app_version)
-            && registry::newer(min, app)
-        {
-            return Err(needs_app(id, min));
+        if let Some(why) = self.host().lacks(&m.apps, m.min_app_version.as_deref()) {
+            return Err(unfit(id, why));
         }
         if !m.supports(&self.platform) {
             return Err(no_asset(id, &self.platform));
@@ -193,11 +191,7 @@ impl PluginService {
             return Err(AppError::forbidden("built-in plugin")
                 .with_key("server.error.plugin_builtin", vars(&[("id", id)])));
         }
-        if let Some((dir, _)) = state::dev_dir(&self.ctx.paths, id) {
-            if state::is_bundled(&dir) {
-                return Err(AppError::forbidden("built-in plugin")
-                    .with_key("server.error.plugin_builtin", vars(&[("id", id)])));
-            }
+        if state::dev_dir(&self.ctx.paths, id).is_some() {
             return Err(
                 AppError::conflict(format!("{id} runs from a development folder"))
                     .with_key("server.error.plugin_dev", vars(&[("id", id)])),
@@ -422,10 +416,6 @@ impl PluginService {
                 self.start(&dir, true).await?
             } else {
                 self.deactivate(id).await
-            }
-            if state::is_bundled(&dir) {
-                state::set_off(&self.ctx.paths, id, !enabled)?;
-                self.changed();
             }
             return Ok(json!({"id": id, "enabled": enabled, "dev": true}));
         }

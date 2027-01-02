@@ -1,0 +1,6 @@
+repo=https://github.com/mattpocock/skills.git
+commit=558baad362af1352fb24c7998d758ba15ed8d581
+take=LICENSE
+take=skills/productivity/writing-for-agents/SKILL.md references/writing.md
+take=skills/productivity/writing-for-agents/SKILL-MECHANICS.md references/skill-mechanics.md
+take=skills/engineering/retro/SKILL.md references/retro.md

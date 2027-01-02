@@ -89,6 +89,7 @@
   "error.plugin_manifest_invalid": "플러그인 설명(plugin.json)이 올바르지 않아요: {reason}",
   "error.plugin_not_in_registry": "{id} 는 플러그인 목록에 없어요.",
   "error.plugin_no_asset": "{id} 는 이 컴퓨터({platform})용 버전이 없어요.",
+  "error.plugin_other_app": "{id} 는 tting-task-manager 에서 쓸 수 없어요.",
   "error.plugin_needs_app": "{id} 는 tting-task-manager {version} 이상이 필요해요. 앱을 먼저 업데이트하세요.",
   "error.plugin_delisted": "{id} 는 더 이상 배포되지 않아요.",
   "error.agent_account_missing": "이 계정의 보관한 로그인이 없어요. 계정을 다시 더하세요.",
@@ -379,12 +380,5 @@
   "error.no_claude_code": "이 컴퓨터에서 Claude Code 를 찾지 못했어요. 한 번 실행한 뒤 다시 켜 주세요.",
   "error.program_not_opened": "{name}을(를) 열지 못했어요. 설정 → 리모트에서 다시 골라 주세요.",
   "error.not_a_program": "프로그램이 아니라서 넣지 못했어요.",
-  "error.too_many_programs": "프로그램은 {max}개까지 넣을 수 있어요.",
-  "error.disk_not_allowed": "앱에 공유하지 않은 폴더예요: {path}",
-  "error.disk_exists": "같은 이름이 이미 있어요: {name}",
-  "error.disk_into_itself": "{name} 폴더를 그 안으로 옮기거나 복사할 수 없어요.",
-  "error.disk_not_text": "앱에서 열 수 있는 글 파일이 아니에요: {name}",
-  "error.disk_changed": "{name} 파일을 연 뒤에 다른 곳에서 바뀌었어요. 파일을 다시 열고 저장하세요.",
-  "error.disk_name": "쓸 수 없는 이름이에요: {name}",
-  "error.disk_too_big": "1MB 가 넘는 파일은 열거나 저장할 수 없어요: {name}"
+  "error.too_many_programs": "프로그램은 {max}개까지 넣을 수 있어요."
 }

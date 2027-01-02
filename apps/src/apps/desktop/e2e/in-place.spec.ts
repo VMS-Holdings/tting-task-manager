@@ -2,7 +2,7 @@
 // 새 할 일은 셸의 떠 있는 입력으로 적는다 (자리와 모양은 float.spec.ts 가 본다).
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 
 /**
  * `frame`: 제목 줄이 보기 칸 안에 있다. `combine`: 제목 줄에 할 일 합치기가 있다(`self` 는 그 화면이 스스로, `window` 는 셸의 창에서).
@@ -129,7 +129,9 @@ test('Escape closes the combine window or the floating input and leaves the scre
   await expect(page.getByTestId('merge-dialog')).toHaveCount(0)
   await expect(page).toHaveURL(/#\/rooms$/)
 
+  // 화면이 옮겨지기 전에 누르면 앞 화면에서 누른 것이 된다
   await page.goto(`${APP}/#/mail`)
+  await expect(page.locator('[data-screen="mail"]')).toBeVisible()
   await page.keyboard.press('n')
   await expect(text).toBeFocused()
   await page.keyboard.press('Escape')
@@ -139,6 +141,7 @@ test('Escape closes the combine window or the floating input and leaves the scre
 
   // 설정에서는 Esc 가 창만 닫고, 한 번 더 눌러야 설정에서 나간다
   await page.goto(`${APP}/#/settings?tab=models`)
+  await expect(page.locator('[data-screen="settings"]')).toBeVisible()
   await page.keyboard.press('n')
   await expect(text).toBeFocused()
   await page.keyboard.press('Escape')

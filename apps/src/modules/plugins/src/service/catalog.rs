@@ -1,6 +1,7 @@
 //! 레지스트리 받기 · 검증 · 카탈로그.
 
 use super::*;
+use crate::apps::{Host, Lack, OWN};
 use crate::registry::Signed;
 
 impl PluginService {
@@ -152,20 +153,23 @@ impl PluginService {
         p: &'a RegPlugin,
         want: Option<&str>,
     ) -> AppResult<(&'a registry::RegVersion, &'a Asset)> {
-        let app = self.app_version.as_deref();
+        let app = Some(self.host());
         registry::pick(p, &self.platform, app, self.beta(), want).ok_or_else(|| {
-            match self.needs_app(p, want) {
-                Some(min) => needs_app(&p.id, &min),
+            match self.lacks(p, want) {
+                Some(why) => unfit(&p.id, why),
                 None => no_asset(&p.id, &self.platform),
             }
         })
     }
 
-    /// 앱이 낮아서만 못 까는 판이면 그 판의 최소 앱 버전.
-    fn needs_app(&self, p: &RegPlugin, want: Option<&str>) -> Option<String> {
-        self.app_version.as_ref()?;
+    pub(super) fn host(&self) -> Host<'_> {
+        Host(self.app_version.as_deref())
+    }
+
+    /// 앱 때문에만 못 까는 판이면 그 까닭.
+    fn lacks(&self, p: &RegPlugin, want: Option<&str>) -> Option<Lack> {
         let (v, _) = registry::pick(p, &self.platform, None, self.beta(), want)?;
-        v.min_app_version.clone()
+        self.host().lacks(&v.apps, v.min_app_version.as_deref())
     }
 
     /// 공식 저장소와 등록한 저장소의 플러그인 + 설치 상태 (`plugins.catalog`).
@@ -215,29 +219,27 @@ impl PluginService {
             .filter(|p| !crate::superseded(&p.id))
             .filter(|p| p.channel != "beta" || self.beta())
             .map(|p| {
-                let best = registry::pick(
-                    p,
-                    &self.platform,
-                    self.app_version.as_deref(),
-                    self.beta(),
-                    None,
-                );
-                let needs_app = best.is_none().then(|| self.needs_app(p, None)).flatten();
-                let unavailable = best.is_none().then(|| {
-                    if needs_app.is_some() {
-                        "app_version"
-                    } else if p.versions.is_empty() {
-                        "no_build"
-                    } else {
-                        "platform"
-                    }
+                let best = registry::pick(p, &self.platform, Some(self.host()), self.beta(), None);
+                let lack = best.is_none().then(|| self.lacks(p, None)).flatten();
+                let unavailable = best.is_none().then_some(match &lack {
+                    Some(Lack::App) => "other_app",
+                    Some(Lack::Version(_)) => "app_version",
+                    None if p.versions.is_empty() => "no_build",
+                    None => "platform",
                 });
-                let platforms: Vec<&String> = p
+                let needs_app = lack.and_then(|l| match l {
+                    Lack::Version(v) => Some(v),
+                    Lack::App => None,
+                });
+                let newest = p
                     .versions
                     .iter()
-                    .max_by_key(|v| registry::parse_ver(&v.version))
+                    .max_by_key(|v| registry::parse_ver(&v.version));
+                let platforms: Vec<&String> = newest
                     .map(|v| v.assets.keys().collect())
                     .unwrap_or_default();
+                let apps =
+                    newest.map(|v| crate::apps::names(&v.apps, v.min_app_version.as_deref()));
                 let installed = st
                     .get(&p.id)
                     .filter(|s| Outside::same(s.from.as_ref(), from));
@@ -246,7 +248,9 @@ impl PluginService {
                     "from": from,
                     "name": registry::localized(&p.name, &lang, &p.id),
                     "description": registry::localized(&p.description, &lang, ""),
-                    "category": p.category.clone().unwrap_or_else(|| "other".into()),
+                    "category": crate::manifest::known_category(p.shelf.clone()),
+                    "tile": p.tile,
+                    "headline": (!p.headline.is_empty()).then(|| registry::localized(&p.headline, &lang, "")),
                     "publisher": p.publisher,
                     "channel": p.channel,
                     "latest": best.map(|(v, _)| v.version.clone()),
@@ -255,7 +259,9 @@ impl PluginService {
                     "unavailable": unavailable,
                     "min_app_version": needs_app,
                     "platforms": platforms,
+                    "apps": apps.unwrap_or_default(),
                     "about": p.about.is_some(),
+                    "short": p.about.as_ref().is_some_and(|a| !a.shorts.is_empty()),
                     "installed": installed.and_then(|s| s.version.clone()),
                 })
             })
@@ -263,11 +269,15 @@ impl PluginService {
     }
 }
 
-pub(super) fn needs_app(id: &str, min: &str) -> AppError {
-    AppError::not_found(format!("{id} needs app {min}")).with_key(
-        "server.error.plugin_needs_app",
-        vars(&[("id", id), ("version", min)]),
-    )
+pub(super) fn unfit(id: &str, why: Lack) -> AppError {
+    match why {
+        Lack::Version(min) => AppError::not_found(format!("{id} needs app {min}")).with_key(
+            "server.error.plugin_needs_app",
+            vars(&[("id", id), ("version", &min)]),
+        ),
+        Lack::App => AppError::not_found(format!("{id} is not for {OWN}"))
+            .with_key("server.error.plugin_other_app", vars(&[("id", id)])),
+    }
 }
 
 pub(super) fn no_asset(id: &str, platform: &str) -> AppError {

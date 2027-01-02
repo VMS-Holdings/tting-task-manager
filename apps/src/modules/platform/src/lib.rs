@@ -12,7 +12,6 @@ mod controls;
 mod desktop_app;
 mod display;
 mod downloads;
-mod files;
 mod focus;
 mod keys;
 mod local;
@@ -26,13 +25,14 @@ pub mod processes;
 pub mod pty;
 pub mod sandbox;
 mod teams;
+#[cfg(feature = "window-drag")]
+mod window_drag;
 
 pub use claude_desktop::claude_desktop_dirs;
 pub use controls::{Sound, change_sound, is_program, launch_program, lock_screen, pick_program};
 pub use desktop_app::{DesktopApp, has_desktop_app};
 pub use display::prefer_x11_on_wayland;
 pub use downloads::{downloads_dir, mark_from_outside, safe_name, save_new};
-pub use files::{copy_link, is_within, plain_path, rename_new, same_place, valid_file_name};
 pub use focus::{FIXED_WINDOW_RESIZES, activate_app, front_app, is_front};
 #[cfg(target_os = "macos")]
 pub use focus::{set_window_height, window_seen};
@@ -43,9 +43,11 @@ pub use machine::{Machine, computer_name, device_id, machine};
 pub use mic::mic_allowed;
 pub use process::{
     KILL_IS_ABRUPT, describe_exit, kill_tree, pid_alive, prepare_command, prepare_tokio_command,
-    process_mark, shutdown_signal, spawn_detached,
+    process_mark, shutdown_signal, spawn_detached, spawn_fresh,
 };
 pub use teams::{TEAMS_DIR_ENV, open_teams, teams_dir, teams_dir_override};
+#[cfg(feature = "window-drag")]
+pub use window_drag::{DragStep, WindowDrag, Within};
 
 /// 앱 식별자. 키 저장소 service · 자동 시작 항목 · URL 스킴이 이 이름을 쓴다.
 pub const APP_ID: &str = "ai.tting.task-manager";
@@ -175,19 +177,6 @@ pub fn reveal_in_file_manager(p: &Path) -> AppResult<()> {
         p.parent().map(Path::to_path_buf).unwrap_or_default()
     };
     open::that_detached(&target).map_err(AppError::internal)
-}
-
-/// 파일 · 폴더를 OS 의 휴지통으로 옮긴다. 사용자가 휴지통에서 되돌릴 수 있다.
-pub fn move_to_trash(p: &Path) -> AppResult<()> {
-    #[allow(unused_mut)]
-    let mut bin = trash::TrashContext::default();
-    // 기본값은 Finder 에 시키는 것이라, 처음 지울 때 Finder 를 다뤄도 되는지 묻는 창이 뜬다
-    #[cfg(target_os = "macos")]
-    {
-        use trash::macos::{DeleteMethod, TrashContextExtMacos};
-        bin.set_delete_method(DeleteMethod::NsFileManager);
-    }
-    bin.delete(p).map_err(AppError::internal)
 }
 
 /// `.js` 를 기본 앱으로 열면 스크립트가 돈다 (Windows Script Host).

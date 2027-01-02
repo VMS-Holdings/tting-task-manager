@@ -1,7 +1,7 @@
 // CLI 의 로그인이 만료됐을 때: 영어 오류 대신 까닭과 「다시 로그인」을 보이고, 로그인하면 멈춘 대화와 Run 이 이어진다
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const RAW = 'Failed to authenticate'
 const expired = (page: Page, screen: string) => page.locator(`[data-screen="${screen}"]`).getByRole('status').filter({ hasText: 'Your Claude Code sign-in expired' })
 const visit = (page: Page, hash: string) => page.evaluate((h) => void (location.hash = `#/${h}`), hash)
@@ -47,6 +47,8 @@ test('a stopped run says why and signs in from its card, which can be cancelled 
 })
 
 test('settings and the work list say the sign-in expired', async ({ page }) => {
+  // 멈춘 Run 은 몇 시간 전 것이다: 새벽에 돌리면 어제 것이 되어 오늘 목록에서 빠진다
+  await page.clock.setFixedTime(new Date('2026-12-30T15:00:00'))
   await page.goto(`${APP}/?seed=expired#/work`)
   const work = page.locator('[data-screen="work"]')
   await expect(work).toContainText('Your Claude Code sign-in expired')

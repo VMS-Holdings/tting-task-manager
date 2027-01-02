@@ -1,7 +1,7 @@
 // 설정을 열면 side navigation 이 설정 메뉴로 바뀌고, 나가면 앱 메뉴가 돌아온다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const open = (page: Page, hash: string, query = '') => page.goto(`${APP}/${query}#/${hash}`)
 const appNav = (page: Page) => page.getByRole('navigation', { name: 'Main navigation' })
 const settingsNav = (page: Page) => page.getByRole('navigation', { name: 'Settings' })

@@ -1,11 +1,11 @@
 ---
 name: qa-report
-description: Runs a feature on its real screen, compares it with the mockup or the plan and checks changed behavior and regressions, then writes or updates one HTML QA report with reproduction steps, captures and a verdict for each case. Also fills in a given test case sheet row by row. Use it for QA of a PR or feature, for order-sensitive checks whose condition disappears once seen, and for updating the report after a fix. Not for reading code to find defects, writing new test cases or test code, or metric analysis.
+description: Runs a feature on its real screen, compares it with the mockup or the plan and checks changed behavior and regressions, then writes or updates one HTML QA report with reproduction steps, captures and a verdict for each case. Also fills in a given test case sheet row by row, and explores an app or site from its address alone to find what is wrong. Use it for QA of a PR or feature, for order-sensitive checks whose condition disappears once seen, and for updating the report after a fix. Not for reading code to find defects, writing new test cases or test code, or metric analysis.
 ---
 
 # QA report
 
-Run one feature on real screens to the end, then hand over one HTML document in which the reader finds at once what they have to decide. If a person has already written the cases in a test-case sheet, run those rows and write the results into the sheet instead. Not for reviewing code, writing new test cases or test code, or analyzing metrics.
+Run one feature on real screens to the end, then hand over one HTML document in which the reader finds at once what they have to decide. If a person has already written the cases in a test-case sheet, run those rows and write the results into the sheet instead. With no PR and no spec, explore the app and find the cases yourself. Not for reviewing code, writing new test cases or test code, or analyzing metrics.
 
 Write what you produce in the language of the request, Korean by default. Verdict names, document labels and sheet values are fixed literals that a script or a dropdown reads: copy them exactly.
 
@@ -24,6 +24,7 @@ The rules below are what is easy to miss in this kind of work. They do not repla
 |---|---|---|
 | QA a PR or a feature | this file; `references/document.md` to write the document | `scripts/check_report.py` |
 | The same against a design file or a planning document | also `references/spec-sources.md`, before you open the design file | `scripts/check_report.py` |
+| Find what is wrong with an app or a site, with no PR and no spec | `references/explore.md`; `references/document.md` to write the document | `scripts/check_report.py` |
 | Run a test-case sheet and fill in its result column | `references/case-sheet.md` | |
 | Update a QA document after a fix or a new build, build one from a sheet run, publish one | `references/document.md`; to update a spec-compare document, also `references/spec-sources.md` | `scripts/check_report.py` |
 | A swipe is ignored, Korean will not type into a simulator, you need state inside a webview, app logs or push | `references/screen-pitfalls.md` | |
@@ -45,6 +46,7 @@ Fill in what the request and the PR already tell you, and start. Ask once, at th
 |---|---|---|
 | A spec (design file, planning document) that the requester handed over separately | Spec-compare QA | the five in step 5 |
 | No spec | Simple QA | the three in step 5 |
+| Only an address or an app, and the request to find problems | Simple QA as in `references/explore.md`. The two checks below need a PR, so they do not apply | the three in step 5 |
 | A test-case sheet whose rows a person wrote | Sheet run: derive no new cases, follow `references/case-sheet.md` | `Pass`, `Fail`, `Skip`, `Retest` |
 
 Simple QA has no baseline, and you do not invent one. Elements of another screen or bottom sheet, the build before the change, or the PR body read as a spec cost time and give no ground for a verdict. The document does not use the word 「명세」 (spec) either. Check two things:

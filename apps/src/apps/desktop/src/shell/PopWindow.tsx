@@ -13,7 +13,7 @@ import { CliReadyProvider } from './CliReady'
 import { useServerEvent } from './data'
 import { ErrorHelp, type ErrorHelpAsk } from './error-help'
 import { CLI_SETUP, outputRoute, taskRoute } from './nav'
-import { openInApp, type PopTarget } from './pop'
+import { onCallBack, openInApp, type PopTarget } from './pop'
 import { answerScreen, useTellScreen } from './screen-ask'
 import { useTheme } from './theme'
 import { handleZoomKey } from './zoom-app'
@@ -43,6 +43,8 @@ export function PopWindow({ at }: { at: PopTarget }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+  const goBack = React.useCallback(() => void openInApp(home).then(closeWindow), [home])
+  React.useEffect(() => onCallBack(at, goBack), [at, goBack])
   const help = async (ask: ErrorHelpAsk) => {
     await openInApp(home)
     await openInApp({ error_help: ask })
@@ -53,7 +55,7 @@ export function PopWindow({ at }: { at: PopTarget }) {
         <SettingsProvider>
           <CliReadyProvider onSetup={setupInApp}>
             <main data-testid="pop-window" data-screen={home.screen} className="h-screen w-screen overflow-hidden bg-bg text-ink">
-              <Content at={at} onReturn={() => void openInApp(home).then(closeWindow)} />
+              <Content at={at} onReturn={goBack} />
             </main>
           </CliReadyProvider>
         </SettingsProvider>

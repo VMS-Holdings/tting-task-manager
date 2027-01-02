@@ -27,6 +27,9 @@ export const COLOR_TOKENS = [
   { name: 'down', use: '시세 하락 (국내 관례 파랑)', text: true },
 ] as const
 
+export const TILE_COLORS = ['amber', 'coral', 'green', 'blue', 'teal', 'rose', 'slate', 'ink'] as const
+export type TileColor = (typeof TILE_COLORS)[number]
+
 export const GRAPH_TOKENS = ['analysis', 'issue', 'system', 'spec', 'person', 'other'] as const
 export type GraphKind = (typeof GRAPH_TOKENS)[number]
 export const GRAPH_EDGE_TOKENS = ['source', 'contains', 'ref', 'rel'] as const

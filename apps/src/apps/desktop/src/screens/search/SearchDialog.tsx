@@ -2,26 +2,19 @@
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, ErrorLine, KindDot, Kbd, Spinner } from '@tting-task-manager/ui'
 import {
   BookOpen,
-  CalendarCheck,
   CalendarClock,
   CalendarDays,
-  CircleHelp,
   FileText,
   Folder,
   FolderGit2,
   KanbanSquare,
-  ListChecks,
   Mail,
-  Monitor,
-  MessageSquare,
   MessagesSquare,
-  NotebookPen,
   Play,
   Puzzle,
   Repeat,
   Settings,
   StickyNote,
-  Store,
   Users,
   Waypoints,
   Zap,
@@ -30,11 +23,16 @@ import * as React from 'react'
 import type { FoundHit, FoundSection, KnowledgeHit, SearchSection } from '../../api-types'
 import { ago, inAllLanguages, type MsgKey, t, useT } from '../../i18n'
 import { refLabel } from '../../parts/task-source'
+import { turnedOff } from '../../shell/apps'
+import { AppTile, ScreenTile } from '../../shell/AppTile'
 import { useLatest } from '../../shell/data'
 import { useComputers } from '../../shell/computers'
 import { useDebounced } from '../../shell/debounce'
-import { fromTarget, go, type Route } from '../../shell/nav'
+import { fromTarget, go, peekRoute, type Route } from '../../shell/nav'
+import { pluginRoute } from '../../shell/views'
 import { matchEntry, mergeEntries } from '../plugins/model'
+import { categoryName } from '../plugins/PluginShelf'
+import { useSettings } from '../settings/useSettings'
 import { type Jump, JUMPS, matchJumps } from './jumps'
 
 const ESC_KEY = 'Esc'
@@ -59,29 +57,18 @@ const GROUPS: { id: GroupId; label: MsgKey; icon: React.ReactNode }[] = [
   { id: 'pages', label: 'search.group_pages', icon: <FileText /> },
 ]
 
+/** 화면의 아이콘 그대로 두지 않는 것: 한 화면 안의 자리 */
 const ICONS: Record<string, React.ReactNode> = {
-  today: <CalendarCheck />,
-  board: <KanbanSquare />,
-  chatting: <MessagesSquare />,
-  chats: <MessageSquare />,
-  explorer: <Folder />,
-  note: <NotebookPen />,
-  tasks: <ListChecks />,
-  mail: <Mail />,
-  people: <Users />,
-  graph: <Waypoints />,
-  computers: <Monitor />,
-  trigger: <Zap />,
   schedules: <CalendarClock />,
   loops: <Repeat />,
-  market: <Store />,
-  plugins: <Puzzle />,
   docs: <BookOpen />,
-  help: <CircleHelp />,
-  settings: <Settings />,
 }
 
-const iconOf = (j: Jump) => (j.group === 'settings' ? <Settings /> : (ICONS[j.id] ?? <Puzzle />))
+function iconOf(j: Jump) {
+  if (j.group === 'settings') return <Settings />
+  if (j.route.screen === 'plugin') return <AppTile color={j.tile}><Puzzle /></AppTile>
+  return <ScreenTile id={j.route.screen} icon={ICONS[j.id]} />
+}
 
 const AUTOMATION: Partial<Record<NonNullable<FoundHit['kind']>, MsgKey>> = { watch: 'trigger.watches', schedule: 'batch.schedules', job: 'batch.jobs' }
 
@@ -111,7 +98,7 @@ export default function SearchDialog({ open, onOpenChange }: { open: boolean; on
           ...app.data?.sections,
           ...found.data?.sections,
           plugins: mergeEntries(plugins ?? [], catalog)
-            .filter((e) => matchEntry(e, query))
+            .filter((e) => matchEntry(e, query, categoryName(e)))
             .map((e) => ({ ref: e.key, title: e.name, snippet: e.description, route: { screen: 'plugins', key: e.key } })),
           knowledgeHits: kn.data?.items ?? [],
         }
@@ -124,16 +111,18 @@ export default function SearchDialog({ open, onOpenChange }: { open: boolean; on
   const open_ = (r: Route | null) => {
     if (!r) return
     onOpenChange(false)
-    go(r)
+    go(r.screen === 'plugin' && r.key && !r.at ? pluginRoute(r.key, peekRoute()) : r)
   }
 
   const others = useComputers().items.length > 0
+  const off = turnedOff(useSettings().data?.screens.off).join(' ')
   const jumps = React.useMemo(() => {
     const own = (plugins ?? [])
       .filter((p) => p.enabled && p.ui && p.menu)
-      .map((p): Jump => ({ id: `plugin:${p.id}`, route: { screen: 'plugin', key: p.id }, text: p.menu?.label ?? p.name, group: 'screen' }))
-    return matchJumps([...JUMPS.filter((j) => others || j.id !== 'computers'), ...own], q, inAllLanguages)
-  }, [plugins, others, q])
+      .map((p): Jump => ({ id: `plugin:${p.id}`, route: { screen: 'plugin', key: p.id }, text: p.menu?.label ?? p.name, tile: p.tile, group: 'screen' }))
+    const shown = (j: Jump) => !off.split(' ').includes(j.route.screen) && (others || j.id !== 'computers')
+    return matchJumps([...JUMPS.filter(shown), ...own], q, inAllLanguages)
+  }, [plugins, others, off, q])
 
   const total = res ? res.knowledgeHits.length + GROUPS.reduce((n, g) => n + (g.id === 'knowledge' ? 0 : (res[g.id]?.length ?? 0)), 0) : 0
 

@@ -1,7 +1,7 @@
 // 설정 → 비서 세팅: 켠 것이 자동화 · 설정에 그대로 남고, 오늘 화면의 안내가 여기로 이끈다.
 import { expect, type Page, test } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const page_ = (page: Page) => page.locator('[data-screen="settings"]')
 const row = (page: Page, id: string) => page_(page).locator(`[data-starter="${id}"]`)
 const progress = (page: Page) => page_(page).getByTestId('starter-progress')

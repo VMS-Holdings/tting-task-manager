@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const STUDIO = '0190b000-0000-7000-8000-000000000001'
 const computers = (page: Page) => page.getByTestId('computer-row')
 const typed = (page: Page) => page.getByTestId('away-composer').locator('[data-rich-input]')

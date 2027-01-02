@@ -55,7 +55,7 @@ export function CommandItem({
     <Cmdk.Item
       className={cn(
         'flex min-h-9 cursor-default items-center gap-2.5 rounded-md px-2 py-1.5 text-sub text-ink outline-none select-none',
-        'data-[selected=true]:bg-hover data-[disabled=true]:opacity-50 [&_svg]:size-4 [&_svg]:text-ink2',
+        'data-[selected=true]:bg-hover data-[disabled=true]:opacity-50 [&>svg]:size-4 [&>svg]:text-ink2',
         className,
       )}
       {...p}

@@ -32,6 +32,16 @@ function split(text) {
   const m = /^---\n([\s\S]*?)\n---\n?/.exec(text)
   return { head: m?.[1] ?? '', body: m ? text.slice(m[0].length) : text }
 }
+// 묶음의 `skills <분야> <스킬>` 명령은 앱에 없으니 스킬 이름만 남긴다
+const plain = (text) => text.replace(/`skills ([a-z-]+) ([a-z0-9-]+)`/g, (whole, category, name) => (existsSync(join(source, 'catalog', category, name, 'SKILL.md')) ? `\`${name}\`` : whole))
+const plainAll = (dir) => {
+  for (const file of readdirSync(dir, { recursive: true })) {
+    if (!file.endsWith('.md')) continue
+    const path = join(dir, file)
+    const text = readFileSync(path, 'utf8')
+    if (plain(text) !== text) writeFileSync(path, plain(text))
+  }
+}
 const description = (file) =>
   existsSync(file) ? /^description:\s*(.+)$/m.exec(split(readFileSync(file, 'utf8')).head)?.[1] : undefined
 
@@ -42,7 +52,8 @@ for (const [name, dir] of found) {
   const kept = description(join(dest, 'SKILL.md'))
   rmSync(dest, { recursive: true, force: true })
   copy(dir, dest)
-  const { body } = split(readFileSync(join(dir, 'SKILL.md'), 'utf8'))
+  plainAll(dest)
+  const { body } = split(readFileSync(join(dest, 'SKILL.md'), 'utf8'))
   writeFileSync(join(dest, 'SKILL.md'), `---\nname: ${name}\ndescription: ${kept ?? 'TODO'}\n---\n${body}`)
   if (!kept) missing.push(name)
 }

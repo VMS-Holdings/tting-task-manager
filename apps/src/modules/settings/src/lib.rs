@@ -17,6 +17,7 @@ use tting_task_manager_server_kit::{NoArgs, Rpc, require_screen};
 pub const EDITABLE: &[Editable] = &[
     Editable::new("language", Kind::Language, false),
     Editable::new("theme", Kind::OneOf(&["system", "light", "dark"]), false),
+    Editable::new("screens.off", Kind::Words, false),
     Editable::new("autostart", Kind::Bool, false),
     Editable::new("tting.cloud_runs", Kind::Bool, false),
     Editable::new("tting.api_url", Kind::Url, false),
@@ -167,7 +168,7 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
         |c, a: LanguageArgs| async move { set(&c, "language", Value::String(a.language), None) },
     );
     r.handle(&ctx, "settings.save_raw", |c, a: RawArgs| async move {
-        check_by_person(&c, &a.raw)?;
+        check_remote(&c, &a.raw)?;
         let rev = tting_task_manager_config::replace_config_file(
             &c.paths,
             a.revision.as_deref(),
@@ -202,14 +203,11 @@ pub fn rpc(ctx: Arc<Ctx>) -> Rpc {
     r
 }
 
-/// 폰의 버튼이 여는 프로그램 · 터미널 승인 · 앱에 공유한 폴더는 사람이 화면에서만 바꾼다.
-fn check_by_person(ctx: &Ctx, raw: &str) -> AppResult<()> {
-    let next = tting_task_manager_config::parse(raw)?;
-    let now = ctx.config();
-    if next.remote.terminal_approvals != now.remote.terminal_approvals
-        || next.remote.buttons.apps != now.remote.buttons.apps
-        || next.folders != now.folders
-    {
+/// 폰의 버튼이 여는 프로그램과 터미널 승인은 사람이 화면에서만 바꾼다.
+fn check_remote(ctx: &Ctx, raw: &str) -> AppResult<()> {
+    let next = tting_task_manager_config::parse(raw)?.remote;
+    let now = &ctx.config().remote;
+    if next.terminal_approvals != now.terminal_approvals || next.buttons.apps != now.buttons.apps {
         require_screen()?;
     }
     Ok(())
@@ -227,6 +225,7 @@ async fn get(ctx: &Ctx) -> AppResult<Value> {
         "language_configured": c.language(),
         "languages": tting_task_manager_i18n::supported(),
         "theme": c.theme,
+        "screens": { "off": c.screens.off },
         "autostart": c.autostart(),
         "ports": c.ports,
         "plugins": { "repo": c.plugins.repo, "channel": c.plugins.channel, "auto_update": c.plugins.auto_update },
@@ -490,19 +489,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn raw_save_cannot_open_the_computer_from_outside_the_screen() {
+    async fn raw_save_cannot_add_a_phone_button_from_outside_the_screen() {
         let (_d, c) = ctx();
         let r = rpc(c.clone());
-        for part in [
-            "remote: { terminal_approvals: true }",
-            "remote: { buttons: { apps: [{ id: x, name: Figma, path: /tmp/x }] } }",
-            "folders: [{ path: /tmp/x }]",
+        for remote in [
+            "{ terminal_approvals: true }",
+            "{ buttons: { apps: [{ id: x, name: Figma, path: /tmp/x }] } }",
         ] {
-            let raw = json!({ "raw": format!("{part}\n") });
+            let raw = json!({ "raw": format!("remote: {remote}\n") });
             let e = r.call("settings.save_raw", raw.clone()).await.unwrap_err();
-            assert_eq!(e.key(), Some("server.error.screen_only"), "{part}");
+            assert_eq!(e.key(), Some("server.error.screen_only"), "{remote}");
             as_screen(r.call("settings.save_raw", raw)).await.unwrap();
-            let same = json!({ "raw": format!("language: fr\n{part}\n") });
+            let same = json!({ "raw": format!("language: fr\nremote: {remote}\n") });
             r.call("settings.save_raw", same).await.unwrap();
         }
     }
@@ -667,6 +665,23 @@ mod tests {
         ] {
             assert!(r.call("settings.set", set(bad)).await.is_err());
         }
+    }
+
+    #[tokio::test]
+    async fn screens_turned_off() {
+        let (_d, c) = ctx();
+        let r = rpc(c.clone());
+        let set = |v: Value| json!({ "path": "screens.off", "value": v });
+        let v = r.call("settings.get", json!({})).await.unwrap();
+        assert_eq!(v["screens"]["off"], json!([]));
+        r.call("settings.set", set(json!(["people", "graph", "people"])))
+            .await
+            .unwrap();
+        let v = r.call("settings.get", json!({})).await.unwrap();
+        assert_eq!(v["screens"]["off"], json!(["people", "graph"]));
+        assert!(r.call("settings.set", set(json!("people"))).await.is_err());
+        r.call("settings.set", set(json!([]))).await.unwrap();
+        assert!(c.config().screens.off.is_empty());
     }
 
     #[tokio::test]

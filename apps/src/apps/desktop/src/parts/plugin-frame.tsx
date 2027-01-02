@@ -21,6 +21,7 @@ import { keepPane, openPane } from '../shell/screen-pane'
 import { openErrorHelp } from '../shell/error-help'
 import { fromTarget, go, taskRoute } from '../shell/nav'
 import { useTheme } from '../shell/theme'
+import { movePlugin, type PlaceMove } from '../shell/views'
 import { setFrameTourRect, tourTarget, useTourStep } from '../shell/tour'
 
 const LEVELS = ['info', 'ok', 'warn', 'error'] as const
@@ -44,6 +45,10 @@ const clip = (v: unknown, n = LABEL_MAX) => String(v ?? '').slice(0, n)
 const MAX_DROP_FILES = 20
 /** 칸이 `ready` 를 알린 뒤 `init` 을 받아 첫 화면을 그릴 틈. 그동안은 덮개를 그대로 둔다 */
 const COVER_LINGER_MS = 200
+
+/** 플러그인이 알리는 제 안의 자리의 길이. 넘으면 받지 않는다 (자르면 다른 자리가 된다) */
+const PLACE_MAX = 500
+const placeMove = (v: unknown): PlaceMove => (v === 'replace' || v === 'back' ? v : 'push')
 
 /** 명령을 받는 내장 window 보기 */
 const COMMAND_VIEWS: Record<ScreenCommand, readonly string[]> = { merge: ['list', 'board'] }
@@ -72,6 +77,7 @@ export function PluginFrame({
   slotViews,
   cover,
   onOpenTask,
+  places = false,
 }: {
   info: PluginFrameInfo
   active: boolean
@@ -87,6 +93,8 @@ export function PluginFrame({
   /** 칸 문서가 떠서 첫 화면을 그리기 전까지 칸 자리에 보일 것 (불러오는 중 표시). 없으면 빈 칸이 그대로 보인다 */
   cover?: React.ReactNode
   onOpenTask?: (ref: string) => void
+  /** 플러그인 화면: 플러그인이 `place` 로 알린 제 안의 자리가 앱의 뒤로 · 앞으로 기록에 쌓인다 */
+  places?: boolean
 }) {
   const ref = React.useRef<HTMLIFrameElement>(null)
   const { theme } = useTheme()
@@ -113,6 +121,8 @@ export function PluginFrame({
   const pane = React.useMemo(() => openPane(() => ref.current), [])
   React.useEffect(() => (info.builtin ? undefined : keepPane(pane)), [pane, info.builtin])
   const ready = React.useRef(false)
+  /** 플러그인이 방금 알린 자리 */
+  const told = React.useRef<string | null>(null)
   const [covered, setCovered] = React.useState(true)
   const lifting = React.useRef<ReturnType<typeof setTimeout>>(undefined)
   React.useEffect(() => () => clearTimeout(lifting.current), [])
@@ -129,6 +139,7 @@ export function PluginFrame({
         lang: info.lang,
         dir: info.dir,
         route,
+        places,
         view: info.view ?? null,
         active: activeRef.current,
         theme,
@@ -136,7 +147,7 @@ export function PluginFrame({
         locale_messages: info.locale_messages,
         context: ctxRef.current ?? null,
       }),
-    [post, info, theme, route],
+    [post, info, theme, route, places],
   )
 
   const hostCall = React.useCallback(
@@ -184,13 +195,16 @@ export function PluginFrame({
   const afterAsking = React.useCallback(
     (asks: boolean, m: Record<string, unknown>, method: string, run: () => void) => {
       if (info.builtin || !asks || pane.driven === null) return run()
-      setConfirm({
-        seq: m.seq,
-        title: t('plugins.view.assistant_title'),
-        body: t('plugins.view.assistant_body', { name: info.name, label: pane.driven || method, method }),
-        confirm: t('plugins.grant.allow'),
-        danger: true,
-        then: run,
+      void pane.driver().then((label) => {
+        if (label === null) return run()
+        setConfirm({
+          seq: m.seq,
+          title: t('plugins.view.assistant_title'),
+          body: t('plugins.view.assistant_body', { name: info.name, label: label || method, method }),
+          confirm: t('plugins.grant.allow'),
+          danger: true,
+          then: run,
+        })
       })
     },
     [info.builtin, info.name, pane, setConfirm, t],
@@ -275,6 +289,9 @@ export function PluginFrame({
         case 'confirm':
           setConfirm({ seq: m.seq, title: clip(m.title), body: m.body ? clip(m.body, 600) : undefined, confirm: clip(m.confirm) || t('plugins.view.confirm'), danger: !!m.danger })
           break
+        case 'place':
+          if (places && typeof m.at === 'string' && m.at.length <= PLACE_MAX && movePlugin(info.id, m.at, placeMove(m.move))) told.current = m.at
+          break
         case 'open_task':
           if (typeof m.ref === 'string') openTask.current ? openTask.current(m.ref) : go(taskRoute(m.ref))
           break
@@ -354,7 +371,7 @@ export function PluginFrame({
     const onMessage = (ev: MessageEvent) => link.fromWindow(ev)
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [link, info.id, info.builtin, info.asks, init, post, hostCall, hostCallOnce, afterAsking, setConfirm, importFiles, saveFile, t])
+  }, [link, info.id, info.builtin, info.asks, places, init, post, hostCall, hostCallOnce, afterAsking, setConfirm, importFiles, saveFile, t])
 
   // 끌기가 칸 밖으로 나가면 셸이 미리보기를 그린다.
   React.useEffect(() => {
@@ -406,7 +423,10 @@ export function PluginFrame({
 
   const routeKey = JSON.stringify(route ?? null)
   React.useEffect(() => {
-    if (ready.current) post({ kind: 'route', route })
+    // 플러그인이 스스로 옮긴 자리는 되돌려 보내지 않는다: 빠르게 두 번 옮기면 앞 자리로 돌아간다
+    const own = told.current !== null && told.current === ((route as { at?: string } | null)?.at ?? '')
+    told.current = null
+    if (ready.current && !own) post({ kind: 'route', route })
   }, [routeKey])
 
   // 튜토리얼이 비출 대상이 칸 안에 있을 수 있어 보이는 칸에 알린다

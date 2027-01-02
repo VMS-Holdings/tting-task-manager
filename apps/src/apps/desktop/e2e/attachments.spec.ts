@@ -1,7 +1,7 @@
 // 떠 있는 입력에 파일 붙이기: 고르기 · 끌어 놓기 · 붙여넣기, 보낸 뒤 메시지와 할 일에서 보기 · 지우기.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const float = (page: Page) => page.locator('[data-float] [data-float-composer]')
 const input = (page: Page) => float(page).locator('[data-rich-input]')
 const chips = (page: Page) => float(page).locator('[data-file-chip]')

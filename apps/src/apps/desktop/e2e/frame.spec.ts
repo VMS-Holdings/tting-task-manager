@@ -1,7 +1,7 @@
 // 화면 틀: 제목 줄의 자리와 높이, 본문이 시작하는 자리가 모든 화면에서 같고, 공통 단추는 할 일을 보는 화면에만 같은 자리에 있다.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const FRAMED = new Set(['today', 'note', 'people', 'trigger', 'graph'])
 const GROUPS = {
   // 할 일을 보는 화면. 공통 단추(검색 · 할 일 합치기)가 있고 입력이 늘 떠 있다

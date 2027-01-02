@@ -1,6 +1,6 @@
-// 플러그인 · 마켓플레이스가 같이 쓰는 소개 부품: 그림 · 목록 칸 · 화면 갤러리 · 좋은 점 · 사용 방법 · 작동 흐름
+// 플러그인 · 마켓플레이스가 같이 쓰는 소개 부품: 그림 · 목록 칸 · 소개 영상 · 화면 갤러리 · 크게 보기 · 사용 방법 · 작동 흐름
 import { Badge, Button, Card, Dialog, DialogContent, IconButton, cn } from '@tting-task-manager/ui'
-import { ArrowDown, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Play } from 'lucide-react'
 import * as React from 'react'
 import { call } from '../api'
 import type { AboutStep } from '../api-types'
@@ -29,10 +29,14 @@ function loadPluginPicture(lang: string, id: string, name: string): Promise<stri
   return found
 }
 
+/** 앱의 테마와 다른 바탕에 놓는 그림: 그 바탕의 테마로 찍은 것을 쓴다 */
+export const PictureTheme = React.createContext<'light' | 'dark' | null>(null)
+
 /** 아직 받는 중이면 undefined, 받지 못했으면 null */
 function usePictureUrl(p: Picture): string | null | undefined {
   const lang = useLang()
-  const { theme } = useTheme()
+  const app = useTheme().theme
+  const theme = React.useContext(PictureTheme) ?? app
   const direct = 'url' in p ? p.url : null
   const [id, name] = 'plugin' in p ? [p.plugin, `${p.name}-${theme}`] : [null, '']
   const [url, setUrl] = React.useState<string | null>()
@@ -104,23 +108,86 @@ export function StoreSection({ title, children }: { title: string; children: Rea
   )
 }
 
+const SHORTS_AT_ONCE = 2
+let shortsNow = 0
+const shortsWaiting: (() => void)[] = []
+
+/** 영상 하나가 2MB 안팎이라 한 번에 둘씩만 받는다. 차례가 오기 전에 칸이 사라졌으면 받지 않는다 */
+async function loadShort(id: string, gone: () => boolean): Promise<{ type: string; data: string } | null> {
+  if (shortsNow >= SHORTS_AT_ONCE) await new Promise<void>((go) => shortsWaiting.push(go))
+  if (gone()) {
+    shortsWaiting.shift()?.()
+    return null
+  }
+  shortsNow += 1
+  try {
+    return await call('plugins.about_short', { id })
+  } finally {
+    shortsNow -= 1
+    shortsWaiting.shift()?.()
+  }
+}
+
+/** 영상 주소. 받는 중이면 undefined, 없거나 받지 못했으면 null. CSP 가 data: 영상을 막아 blob 으로 만든다 */
+export function useShortUrl(plugin: string | null): string | null | undefined {
+  const lang = useLang()
+  const [url, setUrl] = React.useState<string | null | undefined>(plugin ? undefined : null)
+  React.useEffect(() => {
+    if (!plugin) return setUrl(null)
+    let made: string | null = null
+    let live = true
+    setUrl(undefined)
+    loadShort(plugin, () => !live).then(
+      (short) => {
+        if (!live || !short) return
+        made = URL.createObjectURL(new Blob([Uint8Array.from(atob(short.data), (c) => c.charCodeAt(0))], { type: short.type }))
+        setUrl(made)
+      },
+      () => live && setUrl(null),
+    )
+    return () => {
+      live = false
+      // 화면에서 떼기 전에 거두면 영상이 읽다가 오류를 낸다
+      const old = made
+      if (old) setTimeout(() => URL.revokeObjectURL(old), 1000)
+    }
+  }, [lang, plugin])
+  return url
+}
+
+/** 소리 없이 저절로 되풀이되고 누르면 멈춘다. 움직임을 줄이라고 한 컴퓨터에서는 눌러야 돈다 */
+export function ShortVideo({ url, onBroken }: { url: string; onBroken: () => void }) {
+  const t = useT()
+  const video = React.useRef<HTMLVideoElement>(null)
+  const [playing, setPlaying] = React.useState(false)
+  const [still] = React.useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const toggle = () => {
+    const v = video.current
+    if (v) void (v.paused ? v.play().catch(() => {}) : v.pause())
+  }
+  return (
+    <button type="button" onClick={toggle} aria-label={t(playing ? 'store.pause' : 'store.play')} className="relative block size-full">
+      <video ref={video} src={url} muted loop playsInline autoPlay={!still} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={onBroken} className="size-full object-cover" />
+      {playing ? null : (
+        <span aria-hidden className="absolute inset-0 m-auto flex size-12 items-center justify-center rounded-full border border-line bg-panel text-ink shadow-card [&_svg]:size-5">
+          <Play />
+        </span>
+      )}
+    </button>
+  )
+}
+
 const ARROW = 'absolute top-1/2 -translate-y-1/2 rounded-full border border-line bg-panel opacity-0 shadow-card transition-opacity group-hover/shot:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100'
 
-/** 큰 그림 하나와 고르는 줄. 그림을 누르면 창 크기로 커진다. 세로로 긴 그림(`tall`)은 한 줄에 나란히 놓는다 */
-export function Gallery({ items, label, ratio = 'aspect-[16/10]', tall }: { items: { picture: Picture; title?: string; body?: string }[]; label: string; ratio?: string; tall?: boolean }) {
+export interface Shot {
+  picture: Picture
+  title?: string
+  body?: string
+}
+
+function Arrows({ move }: { move: (by: number) => void }) {
   const t = useT()
-  const [at, setAt] = React.useState(0)
-  const [zoom, setZoom] = React.useState(false)
-  const now = items[Math.min(at, items.length - 1)]
-  if (!now) return null
-  const many = items.length > 1
-  const move = (by: number) => setAt((i) => (i + by + items.length) % items.length)
-  const onKey = (e: React.KeyboardEvent) => {
-    if (!many || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
-    e.preventDefault()
-    move(e.key === 'ArrowLeft' ? -1 : 1)
-  }
-  const arrows = many ? (
+  return (
     <>
       <IconButton label={t('store.prev')} onClick={() => move(-1)} className={cn(ARROW, 'left-3')}>
         <ChevronLeft />
@@ -129,13 +196,53 @@ export function Gallery({ items, label, ratio = 'aspect-[16/10]', tall }: { item
         <ChevronRight />
       </IconButton>
     </>
-  ) : null
+  )
+}
+
+const arrowKeys = (move: (by: number) => void) => (e: React.KeyboardEvent) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+  e.preventDefault()
+  e.stopPropagation()
+  move(e.key === 'ArrowLeft' ? -1 : 1)
+}
+
+/** 그림 하나를 창 크기로 본다. `at` 이 null 이면 닫혀 있다 */
+export function Lightbox({ items, label, at, onAt }: { items: Shot[]; label: string; at: number | null; onAt: (at: number | null) => void }) {
+  const t = useT()
+  const now = at === null ? undefined : items[at]
+  const many = items.length > 1
+  const move = (by: number) => onAt(((at ?? 0) + by + items.length) % items.length)
+  return (
+    <Dialog open={!!now} onOpenChange={(o) => o || onAt(null)}>
+      {now ? (
+        <DialogContent title={now.title ?? label} description={now.body} closeLabel={t('common.close')} className="max-w-picture" onKeyDown={many ? arrowKeys(move) : undefined}>
+          <div className="group/shot relative">
+            <div className="flex max-h-picture-tall justify-center overflow-hidden rounded-lg border border-line bg-muted">
+              <StorePicture of={now.picture} alt={now.title} className="h-auto max-h-picture-tall w-auto max-w-full object-contain" />
+            </div>
+            {many ? <Arrows move={move} /> : null}
+          </div>
+        </DialogContent>
+      ) : null}
+    </Dialog>
+  )
+}
+
+/** 큰 그림 하나와 고르는 줄. 그림을 누르면 창 크기로 커진다. 세로로 긴 그림(`tall`)은 한 줄에 나란히 놓는다 */
+export function Gallery({ items, label, ratio = 'aspect-[16/10]', tall }: { items: Shot[]; label: string; ratio?: string; tall?: boolean }) {
+  const t = useT()
+  const [at, setAt] = React.useState(0)
+  const [large, setLarge] = React.useState(false)
+  const now = items[Math.min(at, items.length - 1)]
+  if (!now) return null
+  const many = items.length > 1
+  const move = (by: number) => setAt((i) => (i + by + items.length) % items.length)
   const enlarge = (i: number) => {
     setAt(i)
-    setZoom(true)
+    setLarge(true)
   }
   return (
-    <div role="group" aria-label={label} onKeyDown={onKey} className="flex min-w-0 flex-col gap-3">
+    <div role="group" aria-label={label} onKeyDown={many ? arrowKeys(move) : undefined} className="flex min-w-0 flex-col gap-3">
       {tall ? (
         <div className="grid grid-cols-3 gap-3">
           {items.map((it, i) => (
@@ -149,7 +256,7 @@ export function Gallery({ items, label, ratio = 'aspect-[16/10]', tall }: { item
           <button type="button" aria-label={t('store.zoom')} onClick={() => enlarge(at)} className={cn('block w-full cursor-zoom-in overflow-hidden rounded-xl border border-line bg-muted', ratio)}>
             <StorePicture of={now.picture} alt={now.title} />
           </button>
-          {arrows}
+          {many ? <Arrows move={move} /> : null}
         </div>
       )}
       {now.title && !tall ? (
@@ -174,35 +281,7 @@ export function Gallery({ items, label, ratio = 'aspect-[16/10]', tall }: { item
           ))}
         </div>
       ) : null}
-      <Dialog open={zoom} onOpenChange={setZoom}>
-        <DialogContent title={now.title ?? label} description={now.body} closeLabel={t('common.close')} className="max-w-picture">
-          <div className="group/shot relative">
-            <div className="flex max-h-picture-tall justify-center overflow-hidden rounded-lg border border-line bg-muted">
-              <StorePicture of={now.picture} alt={now.title} className="h-auto max-h-picture-tall w-auto max-w-full object-contain" />
-            </div>
-            {arrows}
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
-  )
-}
-
-/** 좋은 점: 그림 하나에 까닭 하나 */
-export function GoodCards({ items }: { items: PictureCard[] }) {
-  return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-      {items.map((g) => (
-        <div key={g.title} className="flex min-w-0 flex-col gap-3">
-          <Frame>
-            <StorePicture of={g.picture} />
-          </Frame>
-          <div>
-            <h4 className="text-body font-semibold text-ink">{g.title}</h4>
-            <p className="mt-0.5 text-sub text-ink2">{g.body}</p>
-          </div>
-        </div>
-      ))}
+      <Lightbox items={items} label={label} at={large ? at : null} onAt={(i) => (i === null ? setLarge(false) : setAt(i))} />
     </div>
   )
 }
@@ -254,7 +333,7 @@ function FlowSide({ label, items }: { label: string; items: AboutStep[] }) {
 }
 
 const FLOW_ARROW = (
-  <div aria-hidden className="flex items-center justify-center text-ink2 max-md:rotate-90 [&_svg]:size-5">
+  <div aria-hidden className="flex items-center justify-center text-ink2 max-@2xl:rotate-90 [&_svg]:size-5">
     <ArrowRight />
   </div>
 )
@@ -262,34 +341,36 @@ const FLOW_ARROW = (
 /** 작동 흐름: 넣는 것 → 하는 일(위에서 아래로) → 받는 것. 넣는 것과 받는 것은 없을 수 있다 */
 export function Flow({ from, work, to = [], gives, where }: { from: AboutStep[]; work: AboutStep[]; to?: AboutStep[]; gives: string; where: string }) {
   const t = useT()
-  const cols = from.length && to.length ? 'md:grid-cols-[minmax(0,4fr)_auto_minmax(0,5fr)_auto_minmax(0,4fr)]' : from.length ? 'md:grid-cols-[minmax(0,4fr)_auto_minmax(0,6fr)]' : ''
+  const cols = from.length && to.length ? '@2xl:grid-cols-[minmax(0,4fr)_auto_minmax(0,5fr)_auto_minmax(0,4fr)]' : from.length ? '@2xl:grid-cols-[minmax(0,4fr)_auto_minmax(0,6fr)]' : ''
   return (
-    <div className={cn('grid grid-cols-1 items-stretch gap-3', cols)}>
-      {from.length ? (
-        <>
-          <FlowSide label={gives} items={from} />
-          {FLOW_ARROW}
-        </>
-      ) : null}
-      <div className="flex min-w-0 flex-col justify-center rounded-xl border border-dashed border-input p-4">
-        <div className="mb-3 text-meta font-medium text-ink2">{where}</div>
-        {work.map((n, i) => (
-          <React.Fragment key={i}>
-            {i ? (
-              <div aria-hidden className="flex justify-center py-1 text-ink2 [&_svg]:size-4">
-                <ArrowDown />
-              </div>
-            ) : null}
-            <FlowNode n={n} />
-          </React.Fragment>
-        ))}
+    <div className="@container">
+      <div className={cn('grid grid-cols-1 items-stretch gap-3', cols)}>
+        {from.length ? (
+          <>
+            <FlowSide label={gives} items={from} />
+            {FLOW_ARROW}
+          </>
+        ) : null}
+        <div className="flex min-w-0 flex-col justify-center rounded-xl border border-dashed border-input p-4">
+          <div className="mb-3 text-meta font-medium text-ink2">{where}</div>
+          {work.map((n, i) => (
+            <React.Fragment key={i}>
+              {i ? (
+                <div aria-hidden className="flex justify-center py-1 text-ink2 [&_svg]:size-4">
+                  <ArrowDown />
+                </div>
+              ) : null}
+              <FlowNode n={n} />
+            </React.Fragment>
+          ))}
+        </div>
+        {to.length ? (
+          <>
+            {FLOW_ARROW}
+            <FlowSide label={t('store.flow_out')} items={to} />
+          </>
+        ) : null}
       </div>
-      {to.length ? (
-        <>
-          {FLOW_ARROW}
-          <FlowSide label={t('store.flow_out')} items={to} />
-        </>
-      ) : null}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 // 할 일 방의 칸: Run 과 결과물을 나란히 두고, 할 일마다 배치를 기억한다 (TNG-5553)
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const pane = (page: Page, id: string) => page.locator(`[data-pane="${id}"]`)
 const panes = (page: Page) => page.locator('[data-pane]')
 

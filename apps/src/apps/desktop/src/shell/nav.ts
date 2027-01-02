@@ -1,25 +1,8 @@
 // 화면 이동 상태 (작은 저장소). go() 는 기록을 쌓고 back() (⌘[) · forward() (⌘]) 로 오간다.
 import * as React from 'react'
+import { isScreen, type ScreenId } from './apps'
 
-export type ScreenId =
-  | 'today'
-  | 'work'
-  | 'tasks'
-  | 'explorer'
-  | 'note'
-  | 'disk'
-  | 'rooms'
-  | 'chats'
-  | 'graph'
-  | 'trigger'
-  | 'people'
-  | 'mail'
-  | 'computers'
-  | 'help'
-  | 'plugins'
-  | 'plugin'
-  | 'market'
-  | 'settings'
+export type { ScreenId }
 
 export interface Route {
   screen: ScreenId
@@ -31,13 +14,15 @@ export interface Route {
   /** note: 받은 메모에서 강조할 ref */
   ref?: string
   date?: string
-  /** today: 보내기 전에 확인할 카카오톡 글 · tasks: 보기 · plugin: 플러그인 id · explorer: 폴더 id · disk: 공유한 폴더의 경로 · computers: 컴퓨터 id · 설정의 스킬: 연 스킬 · MCP 서버 */
+  /** today: 보내기 전에 확인할 카카오톡 글 · tasks: 보기 · plugin: 플러그인 id · explorer: 폴더 id · computers: 컴퓨터 id · 설정의 스킬: 연 스킬 · MCP 서버 */
   key?: string
-  /** help: 문서 id · disk: 공유한 폴더 아래 자리 · plugin: 연 파일 (`tab` 은 그 파일이 든 공유한 폴더) · 설정의 스킬: `usage` 면 사용 기록, `setup` 이면 「AI 앱에 설치」 창 */
+  /** help: 문서 id · 설정의 스킬: `usage` 면 사용 기록, `setup` 이면 「AI 앱에 설치」 창 */
   doc?: string
   tab?: string
   /** rooms: 오른쪽 칸에 연 결과물 id (`preview.list` 의 id) */
   out?: string
+  /** plugin: 플러그인 안의 자리. 플러그인이 `place` 로 알린 글이고, 뜻은 그 플러그인만 안다. 없으면 첫 화면 */
+  at?: string
 }
 
 export interface ScreenProps {
@@ -105,13 +90,26 @@ export function forward(): void {
   emit()
 }
 
+/** 앞서 있던 `to` 로 되감는다. 그 사이에 `through` 가 아닌 자리가 있으면 그대로 두고 false */
+export function rewind(to: Route, through: (r: Route) => boolean): boolean {
+  const want = JSON.stringify(to)
+  const n = history.findLastIndex((r) => JSON.stringify(r) === want || !through(r))
+  if (n < 0 || JSON.stringify(history[n]) !== want) return false
+  const [, ...passed] = history.splice(n)
+  future.push(route, ...passed.reverse())
+  route = to
+  syncHash()
+  emit()
+  return true
+}
+
 /** 뒤로 · 앞으로 갈 곳이 있는가 (heading 단추) */
 export function useCanMove(): { back: boolean; forward: boolean } {
   useRoute()
   return { back: history.length > 0, forward: future.length > 0 }
 }
 
-const ROUTE_KEYS = ['task', 'run', 'session', 'seq', 'ref', 'date', 'key', 'doc', 'tab', 'out'] as const
+const ROUTE_KEYS = ['task', 'run', 'session', 'seq', 'ref', 'date', 'key', 'doc', 'tab', 'out', 'at'] as const
 
 export function toHash(r: Route): string {
   const q = new URLSearchParams()
@@ -179,7 +177,7 @@ export function fromTarget(t: unknown): Route | null {
   const o = t as Record<string, unknown>
   const r = baseOf(typeof o.screen === 'string' ? o.screen : '')
   if (!r) return null
-  for (const k of ['task', 'run', 'session', 'ref', 'date', 'key', 'doc', 'tab', 'out'] as const) {
+  for (const k of ['task', 'run', 'session', 'ref', 'date', 'key', 'doc', 'tab', 'out', 'at'] as const) {
     // 다른 화면 안으로 들어간 화면은 그 자리의 tab 이 이긴다
     if (typeof o[k] === 'string' && !(k === 'tab' && r.tab)) r[k] = o[k] as string
   }
@@ -199,7 +197,6 @@ const movedChat = (r: Route): Route => (r.screen === 'rooms' && r.session && !r.
 
 const moved = (r: Route): Route => (r.screen === 'settings' && r.tab && MOVED_SETTINGS[r.tab] ? { ...MOVED_SETTINGS[r.tab]! } : movedChat(r))
 
-const SCREENS: ScreenId[] = ['today', 'work', 'tasks', 'explorer', 'note', 'disk', 'rooms', 'chats', 'graph', 'trigger', 'people', 'mail', 'computers', 'help', 'plugins', 'plugin', 'market', 'settings']
 /** 이름이 바뀌거나 다른 화면 안으로 들어간 화면 (예전 알림 · 해시) */
 const MOVED: Record<string, Route> = {
   members: { screen: 'people' },
@@ -207,5 +204,4 @@ const MOVED: Record<string, Route> = {
   docs: { screen: 'help', tab: 'docs' },
   skills: { screen: 'settings', tab: 'skills' },
 }
-const isScreen = (s: string): s is ScreenId => (SCREENS as string[]).includes(s)
 const baseOf = (s: string): Route | null => (MOVED[s] ? { ...MOVED[s] } : isScreen(s) ? { screen: s } : null)

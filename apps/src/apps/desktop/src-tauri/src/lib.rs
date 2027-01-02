@@ -1,5 +1,6 @@
 //! tting-task-manager 데스크톱 메인 (Tauri v2). 렌더러는 `tting_task_manager_call` · `tting_task_manager_batch` 로만 서버를 부른다.
 
+mod app_menu;
 mod cli;
 mod desk;
 mod events;
@@ -146,38 +147,6 @@ async fn open_local_path<R: tauri::Runtime>(app: AppHandle<R>, path: String) -> 
     })
 }
 
-/// 파일 화면의 파일 · 폴더를 OS 의 기본 앱으로 연다. 실행되는 것은 열지 않고, `reveal` 이면 늘 파일 관리자에서 골라 보여 준다.
-/// 화면은 공유한 폴더와 그 아래 자리만 주고, 실제 경로와 권한은 서버가 확인한다.
-#[tauri::command]
-async fn open_disk<R: tauri::Runtime>(
-    app: AppHandle<R>,
-    api: State<'_, Api>,
-    root: String,
-    path: String,
-    reveal: bool,
-) -> Result<Value, ()> {
-    let env = api
-        .call(
-            "disk.path",
-            serde_json::json!({ "root": root, "path": path }),
-        )
-        .await;
-    let Some(real) = env["value"]["path"].as_str() else {
-        return Ok(env);
-    };
-    if !reveal {
-        return open_local_path(app, real.to_string()).await;
-    }
-    Ok(match app.opener().reveal_item_in_dir(real) {
-        Ok(()) => {
-            serde_json::json!({ "ok": true, "value": { "action": "revealed", "path": real } })
-        }
-        Err(e) => {
-            serde_json::json!({ "ok": false, "error": { "code": "internal", "message": e.to_string() } })
-        }
-    })
-}
-
 /// 결과물 파일을 OS 의 기본 앱으로 연다.
 #[tauri::command]
 async fn open_preview(app: AppHandle, api: State<'_, Api>, id: String) -> Result<Value, ()> {
@@ -288,13 +257,10 @@ fn apply_language(app: &AppHandle, lang: &str) {
     refresh_tray(app);
 }
 
-fn sync_quit_menu(app: &AppHandle, lang: &str) {
+fn sync_app_menu(app: &AppHandle, lang: &str) {
     let none = tting_task_manager_i18n::Vars::new();
-    let label = app
-        .state::<Shell>()
-        .catalog
-        .t(lang, "shell.tray.quit", &none);
-    if let Err(e) = quit::sync_menu(app, &label) {
+    let catalog = app.state::<Shell>().catalog.clone();
+    if let Err(e) = app_menu::sync(app, |k| catalog.t(lang, k, &none)) {
         tracing::warn!(error = %e, "app menu not changed");
     }
 }
@@ -320,7 +286,7 @@ fn tray_menu(app: &AppHandle, lang: &str) -> tauri::Result<Menu<tauri::Wry>> {
 
 pub(crate) fn refresh_tray(app: &AppHandle) {
     let lang = app.state::<Api>().lang();
-    sync_quit_menu(app, &lang);
+    sync_app_menu(app, &lang);
     if let Some(tray) = app.tray_by_id(TRAY_ID)
         && let Ok(menu) = tray_menu(app, &lang)
     {
@@ -344,6 +310,7 @@ fn build_tray(app: &AppHandle, lang: &str) -> tauri::Result<()> {
         .on_menu_event(|app, ev| match ev.id.as_ref() {
             "open" => show_main(app),
             quit::MENU_ID => quit::ask(app),
+            app_menu::HELP_ID => app_menu::open_help(app),
             updater::MENU_CHECK => updater::check_now(app),
             updater::MENU_RESTART => {
                 updater::restart(app);
@@ -399,6 +366,7 @@ pub fn run() {
         .manage(shell)
         .manage(updater::Updates::default())
         .manage(desk::Desk::default())
+        .manage(pop::Dragging::default())
         .manage(cli::Runs::default())
         .manage(term::Term::default())
         .manage(voice::engine())
@@ -406,6 +374,7 @@ pub fn run() {
         .register_asynchronous_uri_scheme_protocol(page_scheme::SCHEME, page_scheme::handle)
         .on_window_event(|w, ev| {
             desk::on_window_event(w, ev);
+            pop::on_window_event(w, ev);
             // 창을 닫아도 트레이에 남아 서버가 돈다.
             if let WindowEvent::CloseRequested { api, .. } = ev {
                 if w.label() != "main" {
@@ -428,7 +397,6 @@ pub fn run() {
             reveal_path,
             open_file,
             open_preview,
-            open_disk,
             open_local_path,
             open_chat_file,
             quit::quit_answer,
@@ -478,7 +446,7 @@ pub fn run() {
             events::spawn(handle.clone());
             updater::spawn(handle.clone());
             exit_on_signal(handle.clone());
-            sync_quit_menu(&handle, &lang);
+            sync_app_menu(&handle, &lang);
             if let Err(e) = build_tray(&handle, &lang) {
                 tracing::warn!(error = %e, "tray failed");
             }

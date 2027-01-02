@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 
 test('the bell counts unread notices; opening one goes to its screen and reads it', async ({ page }) => {
   await page.goto(`${APP}/#/today`)

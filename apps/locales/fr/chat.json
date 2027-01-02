@@ -311,6 +311,7 @@
   "pane_pop": "Ouvrir dans une nouvelle fenêtre",
   "pane_pop_drop": "Relâchez pour ouvrir dans une nouvelle fenêtre",
   "pop_return": "Remettre dans la fenêtre de l’app",
+  "pop_drop": "Relâchez pour le remettre dans la fenêtre de l’app",
   "pop_gone": "Cet élément n’existe plus",
   "view_only": "Lecture seule. Écrivez dans la discussion d’origine",
   "write_here": "Écrire ici",

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const open = (page: Page, hash: string) => page.goto(`${APP}/#/${hash}`)
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Main navigation' })
 const tabs = (page: Page) => page.getByRole('radiogroup', { name: 'Views' }).getByRole('radio')
@@ -20,7 +20,7 @@ test('the side navigation and the heading stay on every screen but Settings, whi
   expect(box?.height).toBe(page.viewportSize()!.height)
   // 맨 앞은 글이 없는 접기 단추
   await expect(sidebar(page).getByTestId('nav-rail')).toHaveAccessibleName('Collapse sidebar')
-  await expect(sidebar(page).getByRole('button')).toHaveText([/^$/, /^Today/, /^Explorer/, /^Task/, /^Free chats/, /^Note/, /^Files/, /^Mail/, /^People/, /^Automations/, /^Graph/, /^Plugins/, /^Hello/, /^Calculator/, /acme/, /^Help/, /^Settings/, /^Tting/, /Alex Morgan$/])
+  await expect(sidebar(page).getByRole('button')).toHaveText([/^$/, /^Today/, /^Explorer/, /^Task/, /^Free chats/, /^Note/, /^Mail/, /^People/, /^Automations/, /^Graph/, /^Plugins/, /^Hello/, /acme/, /^Help/, /^Settings/, /^Tting/, /Alex Morgan$/])
   await open(page, 'settings')
   await expect(page.getByRole('navigation', { name: 'Settings' })).toBeVisible()
   await expect(page.getByTestId('nav-back')).toBeVisible()

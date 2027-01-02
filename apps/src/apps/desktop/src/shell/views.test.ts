@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { peekRoute, type ScreenId } from './nav'
-import { forgetChat, goPlace, goView, PLACES, remember, SIDE_EXPLORER, SIDE_EXTENSIONS, sideRoute, viewOf, VIEWS, viewsOn } from './views'
+import { back, forward, go, peekRoute, type ScreenId } from './nav'
+import { forgetChat, goPlace, goView, movePlugin, PLACES, pluginRoute, remember, SIDE_EXPLORER, SIDE_EXTENSIONS, sideRoute, viewOf, VIEWS, viewsOn } from './views'
 
 const stubWindow = () => vi.stubGlobal('window', { location: { hash: '' }, history: { state: null, replaceState: () => {} } })
 
@@ -23,11 +23,11 @@ describe('heading 탭', () => {
   })
   it('탭은 할 일의 세 화면에서만 보이고 다른 메뉴에는 없다', () => {
     for (const s of ['tasks', 'rooms', 'explorer'] as const) expect(viewsOn(s).map((v) => v.id), s).toEqual(['tasks', 'chatting', 'explorer'])
-    const none: ScreenId[] = ['today', 'chats', 'note', 'disk', 'mail', 'people', 'trigger', 'graph', 'computers', 'plugins', 'market', 'plugin', 'settings', 'help']
+    const none: ScreenId[] = ['today', 'chats', 'note', 'mail', 'people', 'trigger', 'graph', 'computers', 'plugins', 'market', 'plugin', 'settings', 'help']
     for (const s of none) expect([viewOf(s), viewsOn(s)], s).toEqual([null, []])
   })
   it('사이드바 묶음: Explorer 는 할 일부터 내 컴퓨터까지(일반 대화는 할 일 바로 아래), Extensions 는 플러그인', () => {
-    expect(SIDE_EXPLORER).toEqual(['tasks', 'chats', 'note', 'disk', 'mail', 'people', 'trigger', 'graph', 'computers'])
+    expect(SIDE_EXPLORER).toEqual(['tasks', 'chats', 'note', 'mail', 'people', 'trigger', 'graph', 'computers'])
     expect(SIDE_EXTENSIONS).toEqual(['plugins'])
   })
   it('사이드바의 일반 대화는 고른 대화를 다시 열고, 그 대화가 할 일 방으로 옮겨 갔으면 목록을 연다', () => {
@@ -36,9 +36,6 @@ describe('heading 탭', () => {
     remember({ screen: 'note' })
     expect(sideRoute('chats')).toEqual({ screen: 'chats', session: 'S1' })
     expect(sideRoute('note')).toEqual({ screen: 'note' })
-    const folder = { screen: 'disk' as const, key: '/work', doc: 'docs' }
-    remember(folder)
-    expect(sideRoute('disk')).toEqual(folder)
     forgetChat()
     expect(sideRoute('chats')).toEqual({ screen: 'chats' })
   })
@@ -78,6 +75,94 @@ describe('heading 탭', () => {
     expect(peekRoute()).toEqual({ screen: 'today' })
     goPlace('tasks', 'today')
     expect(peekRoute()).toEqual({ screen: 'tasks' })
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('플러그인 안의 자리', () => {
+  const shop = (at?: string) => ({ screen: 'plugin' as const, key: 'shop', ...(at ? { at } : {}) })
+  /** 셸처럼 연 화면을 기억한다 */
+  const open = (r: Parameters<typeof go>[0]) => (go(r), remember(peekRoute()))
+  it('목록 → 상세 → 뒤로는 목록, 앞으로는 상세', () => {
+    stubWindow()
+    open({ screen: 'today' })
+    open(shop())
+    expect(movePlugin('shop', 'order/12', 'push')).toBe(true)
+    expect(peekRoute()).toEqual(shop('order/12'))
+    back()
+    expect(peekRoute()).toEqual(shop())
+    forward()
+    expect(peekRoute()).toEqual(shop('order/12'))
+    vi.unstubAllGlobals()
+  })
+  it('플러그인 안의 뒤로 단추는 앱의 뒤로와 같다: 앞 자리가 목록이면 기록을 되감고, 아니면 목록으로 새로 간다', () => {
+    stubWindow()
+    open({ screen: 'today' })
+    open(shop())
+    movePlugin('shop', 'order/12', 'push')
+    movePlugin('shop', '', 'back')
+    expect(peekRoute()).toEqual(shop())
+    back()
+    expect(peekRoute()).toEqual({ screen: 'today' })
+    open(shop('order/12'))
+    movePlugin('shop', '', 'back')
+    expect(peekRoute()).toEqual(shop())
+    back()
+    expect(peekRoute()).toEqual(shop('order/12'))
+    vi.unstubAllGlobals()
+  })
+  it('자리만 바꾸거나 같은 자리를 다시 알리면 기록이 늘지 않는다', () => {
+    stubWindow()
+    open({ screen: 'today' })
+    open(shop())
+    expect(movePlugin('shop', 'list?month=2026-12', 'replace')).toBe(true)
+    expect(movePlugin('shop', 'list?month=2026-12', 'push')).toBe(false)
+    back()
+    expect(peekRoute()).toEqual({ screen: 'today' })
+    vi.unstubAllGlobals()
+  })
+  it('바꿔 넣을 자리가 바로 앞 자리와 같으면 되감는다', () => {
+    stubWindow()
+    open({ screen: 'today' })
+    open(shop('order/12'))
+    movePlugin('shop', 'edit/12', 'push')
+    movePlugin('shop', 'order/12', 'replace')
+    expect(peekRoute()).toEqual(shop('order/12'))
+    back()
+    expect(peekRoute()).toEqual({ screen: 'today' })
+    vi.unstubAllGlobals()
+  })
+  it('여러 겹을 한 번에 닫으면 그 겹들을 지나 되감는다. 사이에 다른 자리가 있으면 새로 간다', () => {
+    stubWindow()
+    open({ screen: 'today' })
+    open(shop('list'))
+    movePlugin('shop', 'list/import', 'push')
+    movePlugin('shop', 'list/import/2', 'push')
+    movePlugin('shop', 'list', 'back')
+    expect(peekRoute()).toEqual(shop('list'))
+    back()
+    expect(peekRoute()).toEqual({ screen: 'today' })
+    open(shop('list'))
+    movePlugin('shop', 'stock', 'push')
+    movePlugin('shop', 'list/12', 'push')
+    movePlugin('shop', 'list', 'back')
+    back()
+    expect(peekRoute()).toEqual(shop('list/12'))
+    vi.unstubAllGlobals()
+  })
+  it('안 보이는 동안 옮긴 자리는 앱을 옮기지 않고, 메뉴를 누르면 그 자리로 간다. 그 플러그인에서 다시 누르면 첫 화면', () => {
+    stubWindow()
+    open(shop())
+    movePlugin('shop', 'order/12', 'push')
+    remember(peekRoute())
+    open({ screen: 'today' })
+    expect(pluginRoute('shop', peekRoute())).toEqual(shop('order/12'))
+    expect(movePlugin('shop', 'order/13', 'push')).toBe(false)
+    expect(peekRoute()).toEqual({ screen: 'today' })
+    open(pluginRoute('shop', peekRoute()))
+    expect(peekRoute()).toEqual(shop('order/13'))
+    expect(pluginRoute('shop', peekRoute())).toEqual(shop())
+    expect(pluginRoute('other', peekRoute())).toEqual({ screen: 'plugin', key: 'other' })
     vi.unstubAllGlobals()
   })
 })

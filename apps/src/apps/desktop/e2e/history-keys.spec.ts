@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803/'
+const APP = 'http://127.0.0.1:4813/'
 const KEYS = readFileSync(new URL('../src/parts/send-keys.js', import.meta.url), 'utf8').trim()
 const CSP = (JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8')) as { app: { security: { csp: string } } }).app.security.csp
 
@@ -48,7 +48,7 @@ async function openPlugin(page: Page) {
   await page.addInitScript(() => {
     if (window !== window.top) return
     const info = { id: 'shop', name: 'Shop', entry: 'index.html', version: '0.1.0', dev: false, lang: 'en', dir: 'ltr', locale_messages: {}, header: 'own' }
-    const settings = { platform: 'windows-x64', telemetry: { usage: false }, assistant: { call: { enabled: true }, voice: { enabled: false } } }
+    const settings = { platform: 'windows-x64', telemetry: { usage: false }, screens: { off: [] }, assistant: { call: { enabled: true }, voice: { enabled: false } } }
     const answer: Record<string, unknown> = { 'plugins.frame': info, 'settings.get': settings }
     const invoke = async (cmd: string, a: { method: string }) => {
       if (cmd === 'watchdog_state') return 'healthy'

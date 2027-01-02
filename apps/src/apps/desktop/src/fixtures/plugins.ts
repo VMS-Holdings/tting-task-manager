@@ -23,7 +23,7 @@ const hello = (): PluginItem => ({
   id: 'hello',
   name: 'Hello',
   description: 'The smallest tting-task-manager plugin: a greeting command, a screen and an MCP tool.',
-  category: 'developer',
+  category: 'common',
   publisher: 'tting official',
   version: '0.1.1',
   installed: true,
@@ -35,6 +35,7 @@ const hello = (): PluginItem => ({
   error: null,
   delisted: null,
   menu: { section: 'tools', label: 'Hello' },
+  tile: 'amber',
   slots: [],
   ui: 'ui/index.html',
   settings: [
@@ -64,7 +65,7 @@ const daily = (version: string | null): PluginItem => ({
   id: 'daily_article',
   name: 'Daily Article',
   description: 'Turns new posts from the blogs you follow into a short read and a one-minute vertical video in your language.',
-  category: 'productivity',
+  category: 'leisure',
   version,
   menu: { section: 'tools', label: 'Daily Article' },
   permissions: DAILY,
@@ -74,35 +75,7 @@ const daily = (version: string | null): PluginItem => ({
   values: {},
 })
 
-/** 앱과 함께 나오는 플러그인. 실제 매니페스트와 문구를 읽고, 이름은 목록을 낼 때의 앱 언어를 따른다 */
-type BundledManifest = { id: string; version: string; publisher: string; app: { icon: string; tile: string; dock: boolean; files?: string[] }; permissions: { app: string[] } }
-const MANIFESTS = import.meta.glob<BundledManifest>(['../../../../../bundled/{calculator,notepad,tsv}/plugin.json', '../../../bundled/*/plugin.json'], { eager: true, import: 'default' })
-const TEXTS = import.meta.glob<Record<string, string>>(['../../../../../bundled/{calculator,notepad,tsv}/locales/*.json', '../../../bundled/*/locales/*.json'], { eager: true, import: 'default' })
-const bundledText = (id: string, key: string) => {
-  const of = (lang: string) => Object.entries(TEXTS).find(([path]) => path.endsWith(`/${id}/locales/${lang}.json`))?.[1]
-  return of(getLang())?.[key] ?? of('en')?.[key] ?? key
-}
-const BUNDLED = Object.values(MANIFESTS).sort((a, b) => a.id.localeCompare(b.id))
-const named = (p: PluginItem): PluginItem => (p.bundled ? { ...p, name: bundledText(p.id, 'name'), description: bundledText(p.id, 'description'), menu: { section: 'tools', label: bundledText(p.id, 'name') } } : p)
-const bundled = (): PluginItem[] =>
-  BUNDLED.map((m) => ({
-    ...hello(),
-    id: m.id,
-    description: null,
-    category: 'other',
-    publisher: m.publisher,
-    version: m.version,
-    app: { icon: m.app.icon, tile: m.app.tile, dock: m.app.dock, width: null, height: null, files: m.app.files ?? [] },
-    bundled: true,
-    permissions: { ...NONE, app: m.permissions.app },
-    settings: [],
-    values: {},
-    methods: [],
-    skills: [],
-    mcp: null,
-  }))
-
-const installed = new Map<string, PluginItem>([['hello', hello()], ...bundled().map((p): [string, PluginItem] => [p.id, p])])
+const installed = new Map<string, PluginItem>([['hello', hello()]])
 if (PLUGIN_UPDATE) installed.set('daily_article', { ...daily('0.2.2'), update: '0.3.2' })
 
 const NOTES: Record<string, [version: string, released_at: string, notes: string | null, needs_app?: string][]> = {
@@ -152,13 +125,29 @@ const grants = new Map<string, PluginGrantState>()
 const grantOf = (id: string, scope: string): PluginGrantState =>
   grants.get(`${id}/${scope}`) ?? (ACTION_SCOPES.includes(scope) ? 'screen' : scope.startsWith('memory:') ? 'ask' : 'allow')
 
+/** 소개와 영상이 없는 플러그인 */
+const plain = (id: string, name: string, description: string, category: string, apps: string[]): PluginCatalogItem => ({
+  id,
+  name,
+  description,
+  category,
+  publisher: 'tting official',
+  channel: 'stable',
+  latest: '0.1.0',
+  size: 120_000,
+  available: true,
+  platforms: PLATFORMS,
+  apps,
+  installed: null,
+})
+
 const CATALOG: PluginCatalog = {
   items: [
     {
       id: 'daily_article',
       name: 'Daily Article',
       description: 'Turns new posts from the blogs you follow into a short read and a one-minute vertical video in your language.',
-      category: 'productivity',
+      category: 'leisure',
       publisher: 'tting official',
       channel: 'stable',
       latest: PLUGIN_UPDATE ? '0.3.2' : '0.1.1',
@@ -166,13 +155,17 @@ const CATALOG: PluginCatalog = {
       size: 3653749,
       available: true,
       platforms: PLATFORMS,
+      apps: ['tting-task-manager'],
+      short: true,
+      tile: 'amber',
+      headline: 'The blogs you follow, read in a minute',
       installed: null,
     },
     {
       id: 'hello',
       name: 'Hello',
       description: 'The smallest tting-task-manager plugin: a greeting command, a screen and an MCP tool.',
-      category: 'developer',
+      category: 'common',
       publisher: 'tting official',
       channel: 'stable',
       latest: '0.1.1',
@@ -180,8 +173,11 @@ const CATALOG: PluginCatalog = {
       size: 211423,
       available: true,
       platforms: PLATFORMS,
+      apps: ['tting-task-manager', 'tting-os'],
       installed: '0.1.1',
     },
+    plain('trip_planner', 'Trip Planner', 'Puts the places you save into a day-by-day plan.', 'leisure', ['tting-os', 'tting-task-manager']),
+    plain('grocery_list', 'Grocery List', 'Sorts what you write down by aisle.', 'home', ['tting-os', 'tting-task-manager']),
   ],
   delisted: [],
   registry: { repo: 'VMS-Holdings/tting-task-manager-plugin', serial: 5, generated_at: '2026-12-13T18:38:27Z', fetched_at: '2026-12-14T00:00:00Z', platform: 'macos-arm64', stale: null },
@@ -220,6 +216,9 @@ const install = (id: string, name: string, description: string, version: string,
 export const samplePicture = (label: string, hue: number): string =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600"><rect width="960" height="600" fill="hsl(${hue} 45% 62%)"/><text x="480" y="320" font-family="sans-serif" font-size="56" fill="white" text-anchor="middle">${label}</text></svg>`)}`
 
+/** 파란 화면 2초, 54 × 96 */
+const SHORT = 'GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAALiEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggLM7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjIuMy4xMDBXQYxMYXZmNjIuMy4xMDBEiYhAn0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WI9w5UJic3u9ucgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QL68IA4JCwgTa6gWCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYyLjMuMTAwc3PWY8CLY8WI9w5UJic3u9tnyKFFo4dFTkNPREVSRIeUTGF2YzYyLjExLjEwMCBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAyLjAwMDAwMDAwMAAfQ7Z1QSPngQCjxoEAAIAwBACdASo2AGAAAEcIhYWIhYSIAgICdaoD+AP6AgbybNPqHDhw4cOHDhkA/uns//7sKe6cZ//uwv/8jfx86N/5DICjloEAyADRAQABEBAAGAAYWC/0AAiP8ACjloEBkADRAQABEBAAGAAYWC/0AAiP8ACjloECWADRAQABEBAAGAAYWC/0AAiP8ACjloEDIADRAQABEBAAGAAYWC/0AAiP8ACjloED6ADRAQABEBAAGAAYWC/0AAiP8ACjloEEsADRAQABEBAAGAAYWC/0AAiP8ACjloEFeADRAQABEBAUYABhYL/QACI/wACjloEGQADRAQABEBAAGAAYWC/0AAiP8ACjloEHCADRAQABEBAAGAAYWC/0AAiP8AAcU7trkbuPs4EAt4r3gQHxggGj8IED'
+
 const ABOUT: Record<string, PluginAbout> = {
   hello: {
     icon: 'hand',
@@ -254,7 +253,7 @@ const ABOUT: Record<string, PluginAbout> = {
 }
 
 export default {
-  'plugins.list': () => ({ items: [...installed.values()].map((p) => ({ ...named(p), update_plan: planOf(p) })), dev: false }),
+  'plugins.list': () => ({ items: [...installed.values()].map((p) => ({ ...p, update_plan: planOf(p) })), dev: false }),
   'plugins.catalog': () => ({
     ...CATALOG,
     items: [...CATALOG.items, ...(sources.length ? TEAM_ITEMS : [])].map((i) => ({ ...i, installed: installed.get(i.id)?.version ?? null })),
@@ -287,6 +286,7 @@ export default {
     return install(p.id, p.name, p.description, p.version, { file }, NONE, consent)
   },
   'plugins.about': ({ id }) => ABOUT[id] ?? null,
+  'plugins.about_short': () => ({ type: 'video/webm', data: SHORT }),
   'plugins.about_image': ({ id, name }) => ({ url: samplePicture(`${id} · ${name}`, name.endsWith('dark') ? 260 : 20) }),
   'plugins.install': ({ id, repo, consent }) => {
     const c = (repo ? TEAM_ITEMS : CATALOG.items).find((i) => i.id === id)

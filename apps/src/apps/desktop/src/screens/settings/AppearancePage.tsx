@@ -1,6 +1,8 @@
-import { Select } from '@tting-task-manager/ui'
+import { Select, Switch } from '@tting-task-manager/ui'
 import { LANG_NAMES, type Lang } from '@tting-task-manager/i18n'
 import { setLang, useT } from '../../i18n'
+import { appOf, OPTIONAL, turnedOff } from '../../shell/apps'
+import { ScreenTile } from '../../shell/AppTile'
 import { setTheme } from '../../shell/theme'
 import { ZOOM_STEPS, zoomPct } from '../../shell/zoom'
 import { setZoom, useZoom } from '../../shell/zoom-app'
@@ -9,9 +11,10 @@ import { useSetter } from './useSettings'
 
 export function AppearancePage() {
   const t = useT()
-  const { data, set } = useSetter()
+  const { data, busy, set } = useSetter()
   const zoom = useZoom()
   if (!data) return null
+  const off = turnedOff(data.screens.off)
   return (
     <SettingsPage title={t('settings.menu.appearance')} description={t('settings.appearance.description')}>
       <SettingsSection>
@@ -48,6 +51,19 @@ export function AppearancePage() {
             options={[...new Set<number>([...ZOOM_STEPS, zoom])].sort((a, b) => a - b).map((z) => ({ value: String(z), label: `${zoomPct(z)}%` }))}
           />
         </SettingsRow>
+      </SettingsSection>
+      <SettingsSection title={t('settings.appearance.sidebar')} description={t('settings.appearance.sidebar_hint')}>
+        {OPTIONAL.map((id) => (
+          <SettingsRow key={id} leading={<ScreenTile id={id} />} label={t(appOf(id).label)}>
+            <Switch
+              checked={!off.includes(id)}
+              disabled={busy}
+              onCheckedChange={(on) => void set('screens.off', on ? off.filter((x) => x !== id) : [...off, id])}
+              aria-label={t(appOf(id).label)}
+              data-testid={`screen-${id}`}
+            />
+          </SettingsRow>
+        ))}
       </SettingsSection>
     </SettingsPage>
   )

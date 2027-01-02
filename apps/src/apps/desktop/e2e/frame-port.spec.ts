@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const SHELL = 'http://127.0.0.1:4801/shell.html?plugin=4802'
+const SHELL = 'http://127.0.0.1:4811/shell.html?plugin=4812'
 
 test('ES module frames (cross- and same-origin) reach the shell over their own port', async ({ page }) => {
   await page.goto(SHELL)

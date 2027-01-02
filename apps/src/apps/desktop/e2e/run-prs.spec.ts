@@ -1,8 +1,8 @@
 // Run 카드의 PR 상태와 「Done」 묶음 안 순서: 할 일을 열면 PR 상태를 읽고, 머지되지 않은 PR 이 있는 Run 이 머지된 것보다 위에 온다 (#344)
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803/?seed=prs'
-const ASK = 'http://127.0.0.1:4803/?seed=pr-ask#/rooms?task=%23T1004'
+const APP = 'http://127.0.0.1:4813/?seed=prs'
+const ASK = 'http://127.0.0.1:4813/?seed=pr-ask#/rooms?task=%23T1004'
 const cards = (page: Page) => page.getByTestId('run-card')
 const badges = (page: Page, title: string) => cards(page).filter({ hasText: title }).getByTestId('pr-badge')
 

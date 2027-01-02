@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 
 test('picking a task fills the watch address with its source link, and a typed address is kept', async ({ page }) => {
   await page.goto(`${APP}/#/trigger`)

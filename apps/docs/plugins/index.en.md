@@ -9,13 +9,23 @@ order: 4
 
 Plugins add new screens and features to the app, such as Calendar, Household budget, Resume, Quotes and Invoices or Shop.
 
-1. Open **Plugins** in the side navigation and press one to see its screens and how it is used.
+1. Open **Plugins** in the side navigation. Each plugin has a short video. Search for what you want to do, or narrow the list by personal or business, category, app, and whether it is installed. Press a plugin to see its video, its screens, what it is good for and how it is used.
 2. Press **Install**. The app lists the internet addresses, files, programs and app data the plugin wants to use. Check them and press **Allow and install**.
 3. After it is installed, **Onboarding** opens and explains how to use it, and a menu appears under Extensions in the side navigation.
 
 ![The permissions shown before installing](shots/plugins.en.png)
 
 You can allow or deny access to app data and internet addresses later, one by one, in the plugin's **Settings**. **Remove** deletes the plugin and its saved secrets and keeps its data folder.
+
+## When there is no plugin for it
+
+If nothing matches your search, a request form opens right there with your search already written. Add what you want to do and press **Send request**, and it goes to the tting team. **Request a plugin** at the bottom of the list opens the same form.
+
+What you write is sent with the app version and the operating system. Anything that looks like a password or a key is hidden.
+
+## Move around inside a plugin
+
+In official plugins, the back and forward buttons in the heading (`⌘[` `⌘]`) also go through the tabs and details you open. When you come back from another screen by pressing the plugin in the side navigation, it opens where you left it. Press it once more to open its first screen.
 
 ## Install from somewhere else
 

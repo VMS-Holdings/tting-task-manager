@@ -92,8 +92,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # tauri::generate_context! 가 frontendDist(../dist) 를 요구한다
       - run: pnpm --filter @tting-task-manager/desktop build
-      # 앱과 함께 나가는 플러그인(doc · sheet · slide)도 세 OS 에서 묶이는지 본다
-      - run: pnpm --filter @tting-task-manager/bundled build
       - if: runner.os == 'Linux'
         run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings

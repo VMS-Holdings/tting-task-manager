@@ -17,7 +17,7 @@ Reference of the task to hand off (`#<id>`).
 Full self-contained work spec. Write all of: goal (exactly one) · scope (what to do / not do) · done state (deliverable and how to verify) · constraints·references (repo, file paths, links, confirmed decisions, things to avoid).
 
 ## run_request.args.role
-Role whose skills the Run gets: `developer` (code, PRs, QA, incidents) · `designer` (screens, images) · `planner` (research, plans, scenario demos) · `manager` (metrics, recurring reports, wikis) · `ai` (agents, prompts, evaluation) · `marketing` (promotional copy) · `sales` (customer inquiries, proposals) · `hr` (handover, reviews) · `learning` (reports, writing, study) · `legal` (personal data, contracts) · `life` (personal matters), or the name of a role the user made in Settings → Skills (only when the user said that name). A role that is turned off is refused, and the error lists the ones you can choose. Leave empty if unclear.
+Role whose skills the Run gets: `developer` (code, PRs, bugs, security, QA, incidents) · `designer` (screens, websites, motion, images) · `planner` (research, plans, tickets, scenario demos) · `manager` (metrics, recurring reports, wikis) · `ai` (agents, prompts, evaluation) · `marketing` (promotional copy, blogs that earn) · `video` (new videos, shorts, video editing) · `sales` (customer inquiries, proposals) · `hr` (handover, reviews) · `learning` (reports, writing, study) · `legal` (personal data, contracts) · `life` (personal matters), or the name of a role the user made in Settings → Skills (only when the user said that name). A role that is turned off is refused, and the error lists the ones you can choose. Leave empty if unclear.
 
 ## run_request.args.model
 Model for this Run only (e.g. `claude-sonnet-5-5`, `agy:gemini-4-neon-high`). Empty means the system Run model. Effort goes at the end: `claude-opus-5-5-low` · `-medium` · `-high` · `-xhigh` · `-max`; without it, the default effort is used.
@@ -98,7 +98,7 @@ Absolute path of the design preview HTML (`.html`, an actual file). Design Runs 
 Absolute paths of the files a person should look at (document `.md`/`.txt`, `.html`, `.pdf`, image, office file), each an actual file. They appear in the app's output preview, where the user leaves comments. An `.html` output is a finished page that opens on its own, made by the [Pages and visuals] rules, never a body fragment.
 
 ## run_draft.args.questions
-Only questions a person must decide, `[{question, why, assumed}]`. `why` at least 40 characters (otherwise rejected); `assumed` is the value assumed if there is no answer.
+Only questions a person must decide, `[{question, why, assumed}]`. `why` at least 40 characters (otherwise rejected); `assumed` is the value assumed if there is no answer. The person sees only this card, not the Run: `question` says in plain words what is to be decided, and `why` says how it is now, what each choice gives and costs, and why you assumed what you did.
 
 ## run_pr
 Finishes code work with a GitHub PR. If another Run of the same task is live, the result is held (pending_result); if it is the last Run, the task goes to In Review + 「Finish this task?」. Calling it again with the same PR when nothing new was made since the last result changes nothing. A Run that hands in another PR later keeps the earlier ones too. Pass `pr_url` when you opened the PR yourself. When your own `gh` cannot open one, push the branch and pass `title` and `body` instead: the app opens the PR with a connected GitHub account that may, and when there is none the user gets a button to open it. An already open PR of the branch is used as it is. When the user tells you the address of a PR they opened for this Run, pass it as `pr_url`.
@@ -122,7 +122,7 @@ Branch the PR merges into, with `title`. Empty means the default branch.
 What you changed and how you verified it (checks actually run and their results).
 
 ## run_pr.args.questions
-Questions a person must decide `[{question, why (at least 40 characters), assumed}]`.
+Questions a person must decide `[{question, why (at least 40 characters), assumed}]`. The person sees only this card, not the Run: `question` says in plain words what is to be decided, and `why` says how it is now, what each choice gives and costs, and why you assumed what you did.
 
 ## run_done
 Finishes with a result that is not a PR · draft (research results, etc.). On normal completion, applies the same hold/In Review handling as run_pr.
@@ -143,7 +143,7 @@ If true, the conclusion is that the task itself is unnecessary: the task is canc
 Absolute paths of the files a person should look at (document, HTML, PDF, image, office file), each an actual file. They appear in the app's output preview. An `.html` output is a finished page that opens on its own, made by the [Pages and visuals] rules, never a body fragment.
 
 ## run_done.args.questions
-Questions a person must decide `[{question, why (at least 40 characters), assumed}]`.
+Questions a person must decide `[{question, why (at least 40 characters), assumed}]`. The person sees only this card, not the Run: `question` says in plain words what is to be decided, and `why` says how it is now, what each choice gives and costs, and why you assumed what you did.
 
 ## preview_add
 Adds a file you made to the task's outputs so the user can preview it and leave comments (document `.md`/`.txt`, `.html`, `.pdf`, image, office file). Call it once per file right after writing it. Calling again with the same path only refreshes it. An `.html` file is a finished page that opens on its own, made by the [Pages and visuals] rules, never a body fragment. With `action: remove` it takes an output off the list instead (the file stays on disk).

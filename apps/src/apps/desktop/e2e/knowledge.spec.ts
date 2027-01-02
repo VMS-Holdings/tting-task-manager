@@ -1,7 +1,7 @@
 // 작업이 쌓여 만들어진 지식: 그래프의 지식 한 건 · 엔티티 한 건과 끝난 Run 이 만드는 지식 (TNG-5644 · TNG-5647)
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const graph = (page: Page) => page.frameLocator('[data-screen="graph"] iframe')
 const inspector = (page: Page) => graph(page).getByTestId('inspector')
 const card = (page: Page) => page.getByTestId('run-knowledge')

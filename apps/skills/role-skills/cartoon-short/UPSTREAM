@@ -1,0 +1,12 @@
+repo=https://github.com/mromidev/claude-animated-shorts.git
+commit=e3b817b6afc6cd413466d43f11ba31209e034bbf
+take=LICENSE
+take=SKILL.md references/guide.md
+take=references/reports/characters.md
+take=references/reports/depth.md
+take=references/reports/grade.md
+take=references/reports/lighting.md
+take=references/reports/motion.md
+take=references/reports/outlines.md
+take=references/reports/textures.md
+take=templates

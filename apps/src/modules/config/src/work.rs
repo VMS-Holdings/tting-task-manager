@@ -9,13 +9,14 @@ pub use tting_task_manager_base::chat_models::EFFORTS;
 use crate::Config;
 
 /// 번들 지침(`skills/roles/role-<이름>`)이 있는 Run 역할.
-pub const BUILTIN_ROLES: [&str; 11] = [
+pub const BUILTIN_ROLES: [&str; 12] = [
     "developer",
     "designer",
     "planner",
     "manager",
     "ai",
     "marketing",
+    "video",
     "sales",
     "hr",
     "learning",

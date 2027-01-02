@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const SCREEN_JS = readFileSync(fileURLToPath(new URL('../src/parts/read-screen.js', import.meta.url)), 'utf8')
 
 interface View {
@@ -53,7 +53,7 @@ async function boot(page: Page, hash: string) {
     let next = 1
     const calls: { method: string; args: Record<string, unknown> }[] = []
     const info = { id: 'shop', name: 'Shop', entry: 'index.html', version: '0.1.0', dev: false, lang: 'en', dir: 'ltr', locale_messages: {}, header: 'app', asks: ['orders.send'] }
-    const settings = { platform: 'windows-x64', telemetry: { usage: false }, assistant: { call: false } }
+    const settings = { platform: 'windows-x64', telemetry: { usage: false }, screens: { off: [] }, assistant: { call: false } }
     const answer = (method: string, args: Record<string, unknown>) => {
       if (method === 'plugins.frame') return { ok: true, value: info }
       if (method === 'settings.get') return { ok: true, value: settings }
@@ -154,6 +154,26 @@ test('what the plugin marked waits for the person, and a press by the person doe
   const yes = await answerOf(page, allowed)
   expect(yes.value!.asked).toBe('allowed')
   expect(yes.value!.text).toContain('done orders.send')
+
+  await frame.getByRole('button', { name: 'Send order' }).click()
+  await expect.poll(() => ran(page)).toEqual(['orders.send', 'orders.send'])
+  await expect(dialog).toHaveCount(0)
+})
+
+// 요청은 창으로, 사람이 만졌다는 소식은 비서의 포트로 간다. 바쁠 때는 소식이 요청보다 늦다
+test('a press by the person is not asked about even when the news of it comes late', async ({ page }) => {
+  const frame = await open(page)
+  await frame.locator('body').evaluate(() => {
+    const post = MessagePort.prototype.postMessage
+    MessagePort.prototype.postMessage = function (this: MessagePort, m: unknown) {
+      setTimeout(() => post.call(this, m), 100)
+    }
+  })
+  const { text } = await read(page)
+  const dialog = page.getByRole('alertdialog')
+  const allowed = await ask(page, { op: 'use', ref: refOf(text, 'Send order'), action: 'press' })
+  await dialog.getByRole('button', { name: 'Allow' }).click()
+  expect((await answerOf(page, allowed)).value).toMatchObject({ asked: 'allowed' })
 
   await frame.getByRole('button', { name: 'Send order' }).click()
   await expect.poll(() => ran(page)).toEqual(['orders.send', 'orders.send'])

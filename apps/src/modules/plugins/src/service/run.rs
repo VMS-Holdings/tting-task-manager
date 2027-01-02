@@ -117,7 +117,7 @@ impl PluginService {
             ),
         };
         let activity: Arc<Activity> = Default::default();
-        let proc = Proc::spawn(&m.id, spec, self.reverse(m.clone()), activity.clone())?;
+        let proc = Proc::spawn(&m.id, spec, self.reverse(m.clone()), activity.clone()).await?;
         let host = self.host_object(&m, dir);
         let r = match proc
             .request("activate", json!({"host": host}), ACTIVATE_TIMEOUT)
@@ -186,18 +186,11 @@ impl PluginService {
         self.instances.write().await.insert(id, inst);
     }
 
-    /// 서버 기동 시: 개발 폴더 + 앱과 함께 나가는 것 + 켜진 설치본.
+    /// 서버 기동 시: 개발 폴더 + 켜진 설치본.
     pub async fn load_all(&self) {
         let _ = std::fs::remove_dir_all(self.ctx.paths.plugins_dir().join(".staging"));
         let mut dev_ids = Vec::new();
         for d in state::dev_dirs(&self.ctx.paths) {
-            if state::is_bundled(&d)
-                && let Ok(m) = state::read_manifest(&d)
-                && state::is_off(&self.ctx.paths, &m.id)
-            {
-                dev_ids.push(m.id);
-                continue;
-            }
             match self.start(&d, true).await {
                 Ok(()) => {
                     if let Ok(m) = state::read_manifest(&d) {

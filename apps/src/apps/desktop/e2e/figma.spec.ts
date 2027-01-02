@@ -1,7 +1,7 @@
 // Figma: 사용자가 만든 토큰으로 연결하고, 댓글은 오늘 화면에서 확인해야 올라간다.
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const service = (page: Page) => page.locator('[data-service="figma"]')
 
 test('the Figma window lists what to choose and takes the token', async ({ page }) => {

@@ -1,7 +1,7 @@
 // 고정 자료: 메일. 보내기는 잠깐 뒤 보낸 것으로 바뀐다.
 import type { MailAddr, MailRow } from '../api-types'
 import { mailSenders } from './accounts'
-import { EMPTY } from './data'
+import { EMPTY, REPORT_OFF } from './data'
 import { recordSent } from './mailbox'
 import { heldReports, isMessage, isReport, sendMessage, sendReport, takeMessage } from './messenger'
 import { FixtureError, type Handlers } from './types'
@@ -120,6 +120,11 @@ export default {
     if (!isMessage(id)) throw new FixtureError('not_found', `output ${id}`)
     takeMessage(id)
     return null
+  },
+  'outputs.request_plugin': async () => {
+    await new Promise((r) => setTimeout(r, 300))
+    if (REPORT_OFF) throw new FixtureError('unavailable', 'the team is not taking more reports today', 'server.error.feedback_limit')
+    return { accepted: true }
   },
   'outputs.release': ({ id, revision, images }) => {
     if (isReport(id)) return sendReport(images)

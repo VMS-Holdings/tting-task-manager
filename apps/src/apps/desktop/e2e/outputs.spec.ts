@@ -1,7 +1,7 @@
 // 결과물 미리 보기: Run 작업대의 「Outputs」, 할 일의 결과물 칸, 종류별 코멘트(HTML 요소 · 문서 줄 · PDF 영역 · 그림 글 넣기), 모아 보내기와 입력칸 칩 (TNG-5484)
 import { expect, test, type Page } from '@playwright/test'
 
-const APP = 'http://127.0.0.1:4803'
+const APP = 'http://127.0.0.1:4813'
 const rooms = (page: Page) => page.locator('[data-screen="rooms"]')
 const comments = (page: Page) => page.getByTestId('output-comments')
 const item = (page: Page, n: number) => comments(page).locator(`[data-comment="${n}"]`)

@@ -1,36 +1,22 @@
 // side navigation: 창 전체 높이. 맨 위 창 단추 자리(macOS) → 오늘 → Explorer 묶음 → Extensions 묶음 → workspace · 도움말 · 설정 → 맨 아래 AI 비서 · 내 프로필.
 import { cn, ErrorLine, IconButton, Menu, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger, SidebarItem, SidebarRail, SidebarSection, Tooltip } from '@tting-task-manager/ui'
-import { ChevronsUpDown, CircleHelp, Folder, ListChecks, Mail, MessageSquare, Monitor, NotebookPen, PanelLeft, Plus, Puzzle, Settings, Sun, Users, Waypoints, Zap } from 'lucide-react'
+import { ChevronsUpDown, PanelLeft, Plus, Puzzle, Settings } from 'lucide-react'
 import * as React from 'react'
 import { useT } from '../i18n'
 import type { SideLive } from '../parts/live'
 import { useSettings } from '../screens/settings/useSettings'
 import { shellAction } from './actions'
 import { assistantName } from './Assistant'
+import { appOf, turnedOff } from './apps'
+import { AppTile, ScreenTile } from './AppTile'
 import { AssistantLook } from './AssistantLook'
 import { useComputers } from './computers'
 import { useLatest } from './data'
 import { keyText } from './hotkey'
 import { go, type Route, type ScreenId } from './nav'
 import { setRail, useRail } from './rail'
-import { EXPLORER_HOME, SIDE_EXPLORER, SIDE_EXTENSIONS, sideRoute } from './views'
+import { EXPLORER_HOME, pluginRoute, SIDE_EXPLORER, SIDE_EXTENSIONS, sideRoute } from './views'
 import { setWorkspace, setWorkspaces, useWorkspace, useWorkspaces } from './workspace'
-
-type Item = 'today' | (typeof SIDE_EXPLORER)[number] | (typeof SIDE_EXTENSIONS)[number]
-
-const ICONS: Record<Item, React.ReactNode> = {
-  today: <Sun />,
-  tasks: <ListChecks />,
-  chats: <MessageSquare />,
-  note: <NotebookPen />,
-  disk: <Folder />,
-  mail: <Mail />,
-  people: <Users />,
-  trigger: <Zap />,
-  graph: <Waypoints />,
-  computers: <Monitor />,
-  plugins: <Puzzle />,
-}
 
 /** 할 일 항목은 세 보기에서, 플러그인 항목은 플러그인 목록과 Marketplace 에서 켜진다 */
 const SAME_ITEM: Partial<Record<ScreenId, ScreenId>> = { rooms: 'tasks', explorer: 'tasks', market: 'plugins' }
@@ -38,7 +24,7 @@ const SAME_ITEM: Partial<Record<ScreenId, ScreenId>> = { rooms: 'tasks', explore
 /** side navigation 의 틀. 앱 메뉴와, 설정이 열려 있는 동안 그 자리를 대신하는 설정 메뉴가 같이 쓴다 */
 export function NavFrame({ label, windowButtons, rail, corner, children, ...p }: React.ComponentProps<'nav'> & { label: string; windowButtons: boolean; rail?: boolean; /** 창 단추 옆자리 */ corner?: React.ReactNode }) {
   return (
-    <nav aria-label={label} data-rail={rail || undefined} className={cn('flex h-full shrink-0 flex-col border-r border-line bg-sidebar', rail ? 'w-nav-rail' : 'w-nav')} {...p}>
+    <nav aria-label={label} data-rail={rail || undefined} className={cn('flex h-full shrink-0 flex-col border-r border-line bg-panel/75', rail ? 'w-nav-rail' : 'w-nav')} {...p}>
       <div data-tauri-drag-region data-window-buttons={windowButtons || undefined} className={cn('app-drag flex shrink-0 items-center justify-end px-2', windowButtons || corner ? 'h-heading' : 'h-2')}>
         {corner}
       </div>
@@ -61,26 +47,29 @@ export function Sidebar({ route, counts, live, windowButtons, hidden }: SidebarP
   const t = useT()
   const rail = useRail()
   const others = useComputers().items.length > 0
-  // 파일을 연 플러그인은 파일 메뉴에 든 것으로 본다
-  const at = route.screen === 'plugin' && route.tab ? 'disk' : (SAME_ITEM[route.screen] ?? route.screen)
+  const at = SAME_ITEM[route.screen] ?? route.screen
+  const off = turnedOff(useSettings().data?.screens.off)
+  /** 꺼 둔 화면도 알림이나 링크로 연 동안에는 보인다 */
+  const visible = (s: ScreenId) => at === s || !(off.includes(s) || (s === 'computers' && !others))
   const toggle = (
     <IconButton size="md" className="no-drag" label={t(rail ? 'shell.nav_unfold' : 'shell.nav_fold')} aria-expanded={!rail} onClick={() => setRail(!rail)} data-testid="nav-rail">
       <PanelLeft />
     </IconButton>
   )
-  const item = (s: Item) => {
-    const name = t(`shell.nav_${s}`)
+  const item = (s: ScreenId) => {
+    const name = t(appOf(s).label)
+    const icon = <ScreenTile id={s} />
     const l = live[s as keyof typeof live] as SideLive | undefined
     if (!l?.n)
       return (
-        <SidebarItem key={s} icon={ICONS[s]} active={at === s} count={counts[s]} onClick={() => go(sideRoute(s))} data-testid={`nav-${s}`}>
+        <SidebarItem key={s} icon={icon} active={at === s} count={counts[s]} onClick={() => go(sideRoute(s))} data-testid={`nav-${s}`}>
           {name}
         </SidebarItem>
       )
     return (
       <SidebarItem
         key={s}
-        icon={ICONS[s]}
+        icon={icon}
         active={at === s}
         count={l.n}
         quiet={!l.mine}
@@ -111,7 +100,7 @@ export function Sidebar({ route, counts, live, windowButtons, hidden }: SidebarP
             </button>
           }
         >
-          {SIDE_EXPLORER.filter((s) => s !== 'computers' || others || at === s).map(item)}
+          {SIDE_EXPLORER.filter(visible).map(item)}
         </SidebarSection>
         <SidebarSection title={<span data-testid="nav-extensions">{t('shell.nav_extensions')}</span>}>
           {SIDE_EXTENSIONS.map(item)}
@@ -121,13 +110,13 @@ export function Sidebar({ route, counts, live, windowButtons, hidden }: SidebarP
       <div className="shrink-0 border-t border-line px-2 py-1.5">
         <WorkspacePicker rail={rail} />
         <div data-tour="help" className="flex flex-col">
-          <SidebarItem icon={<CircleHelp />} active={at === 'help'} shortcut={keyText('⌘/')} onClick={() => go({ screen: 'help' })}>
-            {t('shell.nav_help')}
+          <SidebarItem icon={<ScreenTile id="help" />} active={at === 'help'} shortcut={keyText('⌘/')} onClick={() => go({ screen: 'help' })}>
+            {t(appOf('help').label)}
           </SidebarItem>
         </div>
         <div data-tour="settings" className="flex flex-col">
-          <SidebarItem icon={<Settings />} shortcut={keyText('⌘,')} onClick={() => go({ screen: 'settings' })}>
-            {t('shell.nav_settings')}
+          <SidebarItem icon={<ScreenTile id="settings" />} shortcut={keyText('⌘,')} onClick={() => go({ screen: 'settings' })}>
+            {t(appOf('settings').label)}
           </SidebarItem>
         </div>
       </div>
@@ -192,13 +181,13 @@ function ProfileItem({ rail }: { rail: boolean }) {
   )
 }
 
-/** 켜진 플러그인 중 메뉴가 있는 것. 앱에 든 플러그인 가운데 파일을 여는 것은 파일 화면에서 열려 빠진다 */
+/** 켜진 플러그인 중 메뉴가 있는 것 */
 function PluginMenus({ route }: { route: Route }) {
   const list = useLatest('plugins.list', {}, { scopes: ['plugins'] }).data?.items ?? []
   return list
-    .filter((p) => p.enabled && p.ui && p.menu && !(p.bundled && p.app?.files.length))
+    .filter((p) => p.enabled && p.ui && p.menu)
     .map((p) => (
-      <SidebarItem key={p.id} icon={<Puzzle />} active={route.screen === 'plugin' && route.key === p.id} onClick={() => go({ screen: 'plugin', key: p.id })}>
+      <SidebarItem key={p.id} icon={<AppTile color={p.tile}><Puzzle /></AppTile>} active={route.screen === 'plugin' && route.key === p.id} onClick={() => go(pluginRoute(p.id, route))}>
         {p.menu?.label ?? p.name}
       </SidebarItem>
     ))
