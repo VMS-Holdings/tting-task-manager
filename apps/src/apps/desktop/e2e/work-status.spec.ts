@@ -41,7 +41,7 @@ test('my turn holds everything Today asks, and each row is settled in its own wa
   await expect(finish).toHaveCount(0)
   const unclear = mine.filter({ has: page.getByRole('button', { name: 'Not a task' }) }).first()
   await unclear.getByRole('button', { name: 'Not a task' }).click()
-  await mine.filter({ hasText: 'Mail draft' }).first().getByRole('button', { name: 'Open' }).click()
+  await mine.filter({ hasText: 'Mail draft' }).first().getByRole('button', { name: 'See draft' }).click()
   await expect(page).toHaveURL(/#\/mail\?tab=drafts$/)
 })
 

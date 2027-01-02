@@ -22,7 +22,8 @@ order: 1
 
 ![Task: filters, views and the board](shots/tasks.en.png)
 
-- In the title row, filter by status, topic, assignee, due date or project, and search. Choose Board or List, or a view that a plugin adds. In a narrow window, assignee, due date and project sit behind one **Filter** button.
+- Click a card or a row to open that task beside the view. Read it, change it and answer its chat there. `Esc` or the close button puts it away, and **Open room** takes you to its room in Chatting.
+- **Filter** in the title row narrows the view by status, topic, assignee, due date or project, and search is next to it. Each filter you set shows next to the button; press `×` on it to remove it. Choose Board or List, or a view that a plugin adds.
 - Set the assignee, due date and project with the buttons in the input or from a card's `⋯` menu. Type `@name` in the title and, if that person is in People, the app offers them as the assignee.
 - Drag a card to change its status. **+ Task** under a column adds one there.
 - While there are no tasks at all, the board gives way to the services your tasks can come from. Press **Connect** to connect one right there.

@@ -12,7 +12,7 @@ order: 4
 - **Side navigation** (left) stays on every screen except Settings. The button at the top shrinks it to icons.
 - **Heading** (top) has back and forward, work in progress, AI usage and notifications. When you open Task, its three tabs (Task, Chatting, Explorer) appear here too.
 - **Title row** holds the buttons of that screen. Today and the three tabs also have Search and Combine tasks at the right end.
-- **Input** floats at the bottom of Today and the three tabs. Write new tasks here. When you open a task room it hides, because the task chat and each Run have their own input.
+- **Input** floats at the bottom of Today and the three tabs as one line. Click it or press `N` to unfold it. Write new tasks here. When you open a task it hides, because the task chat and each Run have their own input.
 
 ## Side navigation
 

@@ -1506,7 +1506,12 @@
       "plugins.domain_label",
       "plugins.domain.all",
       "plugins.domain.personal",
-      "plugins.domain.business"
+      "plugins.domain.business",
+      "tasks.peek_room",
+      "tasks.filter_off",
+      "today.turn_draft",
+      "today.turn_sign_in",
+      "today.turn_same"
     ],
     "zh-Hans": [
       "server.error.skillhub_exists",
@@ -3011,7 +3016,12 @@
       "plugins.domain_label",
       "plugins.domain.all",
       "plugins.domain.personal",
-      "plugins.domain.business"
+      "plugins.domain.business",
+      "tasks.peek_room",
+      "tasks.filter_off",
+      "today.turn_draft",
+      "today.turn_sign_in",
+      "today.turn_same"
     ],
     "es": [
       "server.error.skillhub_exists",
@@ -4507,7 +4517,12 @@
       "plugins.domain_label",
       "plugins.domain.all",
       "plugins.domain.personal",
-      "plugins.domain.business"
+      "plugins.domain.business",
+      "tasks.peek_room",
+      "tasks.filter_off",
+      "today.turn_draft",
+      "today.turn_sign_in",
+      "today.turn_same"
     ],
     "fr": [
       "server.error.skillhub_exists",
@@ -6004,7 +6019,12 @@
       "plugins.domain_label",
       "plugins.domain.all",
       "plugins.domain.personal",
-      "plugins.domain.business"
+      "plugins.domain.business",
+      "tasks.peek_room",
+      "tasks.filter_off",
+      "today.turn_draft",
+      "today.turn_sign_in",
+      "today.turn_same"
     ],
     "pt-BR": [
       "server.error.skillhub_exists",
@@ -7501,7 +7521,12 @@
       "plugins.domain_label",
       "plugins.domain.all",
       "plugins.domain.personal",
-      "plugins.domain.business"
+      "plugins.domain.business",
+      "tasks.peek_room",
+      "tasks.filter_off",
+      "today.turn_draft",
+      "today.turn_sign_in",
+      "today.turn_same"
     ]
   }
 }

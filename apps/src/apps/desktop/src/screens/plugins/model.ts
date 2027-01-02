@@ -287,5 +287,5 @@ export function eventScope(kind: string, scope: string | undefined): string | nu
 export function isShellKey(m: Record<string, unknown>): boolean {
   const key = String(m.key ?? '')
   if (m.metaKey || m.ctrlKey) return ['k', 'K', ',', '/', '[', ']', '=', '+', '-', '_', '0'].includes(key)
-  return !m.altKey && (/^[1-9]$/.test(key) || key === 'z' || key === 'n')
+  return !m.altKey && (/^[1-9]$/.test(key) || ['z', 'n', 'Escape'].includes(key))
 }

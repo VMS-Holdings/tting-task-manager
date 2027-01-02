@@ -73,6 +73,7 @@ export const useFloat = (): State => React.useSyncExternalStore(subscribe, () =>
 export function startNewTask(): void {
   const at = peekRoute()
   if (at.screen === 'rooms' && at.task) go({ screen: 'rooms' })
+  if (at.screen === 'tasks' && at.task) go({ ...at, task: undefined })
   set({ summoned: !FLOAT_SCREENS.includes(at.screen), focus: 'new' })
 }
 

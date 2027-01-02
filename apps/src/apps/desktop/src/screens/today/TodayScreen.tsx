@@ -74,7 +74,7 @@ export default function TodayScreen({ active }: ScreenProps) {
       }
     >
       <ScrollArea className="flex-1">
-        <div className="flex flex-col gap-5 px-screen-x pt-4 pb-float-clear">
+        <div className="flex flex-col gap-5 px-screen-x pt-4 pb-float-rest">
           {today.error || turn.error ? <ErrorLine onRetry={reload} retryLabel={t('common.retry')}>{t('common.load_failed')}</ErrorLine> : null}
           {starting ? <GettingStarted state={starting} onClose={() => void closeSetup()} /> : null}
           {setup.data && !starting && starter.data?.show ? <StarterCard state={starter.data} onClose={() => void closeStarter()} /> : null}

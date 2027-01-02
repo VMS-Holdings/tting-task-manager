@@ -45,7 +45,7 @@ test('a Slack message goes out only after its whole text is shown and confirmed'
   await page.frameLocator('[data-screen="today"] iframe').getByTestId('my-turn-more').click()
   await expect(turns).toHaveCount(1)
   await expect(turns).toContainText('Slack message · To: #ads-billing · written by AI')
-  await turns.getByRole('button', { name: 'Open' }).click()
+  await turns.getByRole('button', { name: 'See draft' }).click()
   const dialog = page.getByTestId('waiting-message')
   await expect(dialog).toContainText('Send this message on Slack?')
   await expect(dialog).toContainText('Please check the report again.')

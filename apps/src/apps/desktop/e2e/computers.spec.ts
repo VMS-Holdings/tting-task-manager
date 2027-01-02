@@ -49,6 +49,7 @@ test('searching finds tasks on that computer', async ({ page }) => {
 test('a new task can be made on the other computer', async ({ page }) => {
   await page.goto(`${APP}/?seed=computers#/tasks`)
   const run = page.getByTestId('run-on')
+  await page.locator('[data-tour="float-composer"]').click()
   await expect(run).toHaveText('This computer')
   await run.click()
   await expect(page.getByRole('menuitemradio', { name: /Home PC/ })).toBeDisabled()

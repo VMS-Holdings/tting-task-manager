@@ -76,6 +76,7 @@ export function PluginFrame({
   ownDrops = false,
   slotViews,
   cover,
+  onOpenTask,
   places = false,
 }: {
   info: PluginFrameInfo
@@ -91,6 +92,7 @@ export function PluginFrame({
   slotViews?: SlotViewsApi | null
   /** 칸 문서가 떠서 첫 화면을 그리기 전까지 칸 자리에 보일 것 (불러오는 중 표시). 없으면 빈 칸이 그대로 보인다 */
   cover?: React.ReactNode
+  onOpenTask?: (ref: string) => void
   /** 플러그인 화면: 플러그인이 `place` 로 알린 제 안의 자리가 앱의 뒤로 · 앞으로 기록에 쌓인다 */
   places?: boolean
 }) {
@@ -114,6 +116,8 @@ export function PluginFrame({
   activeRef.current = active
   const slotRef = React.useRef(slotViews)
   slotRef.current = slotViews
+  const openTask = React.useRef(onOpenTask)
+  openTask.current = onOpenTask
   const pane = React.useMemo(() => openPane(() => ref.current), [])
   React.useEffect(() => (info.builtin ? undefined : keepPane(pane)), [pane, info.builtin])
   const ready = React.useRef(false)
@@ -289,7 +293,7 @@ export function PluginFrame({
           if (places && typeof m.at === 'string' && m.at.length <= PLACE_MAX && movePlugin(info.id, m.at, placeMove(m.move))) told.current = m.at
           break
         case 'open_task':
-          if (typeof m.ref === 'string') go(taskRoute(m.ref))
+          if (typeof m.ref === 'string') openTask.current ? openTask.current(m.ref) : go(taskRoute(m.ref))
           break
         case 'drag_start': {
           const label = clip(m.label)

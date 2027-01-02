@@ -9,7 +9,7 @@ order: 1
 
 ![The task room: assignee, due date, project and an approval card](shots/room.en.png)
 
-Click a card to open its room in Chatting.
+On the Task screen, click a card and press **Open room** to open its room in Chatting.
 
 - Click the **title** to edit it in place. `Enter` saves and `Esc` puts the old title back.
 - Click the **assignee, due date or project** to change it. A task with no assignee is yours.

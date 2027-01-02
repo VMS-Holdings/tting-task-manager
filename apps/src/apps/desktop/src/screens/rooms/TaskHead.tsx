@@ -54,6 +54,7 @@ export function TaskHead({
   error,
   reload,
   compact,
+  headed,
   outputs,
   fill,
   onItem,
@@ -66,6 +67,8 @@ export function TaskHead({
   error: string | null
   reload: () => void
   compact?: boolean
+  /** 둘러싼 칸 머리가 번호를 적는다 */
+  headed?: boolean
   /** 이 할 일의 결과물 수와 여는 곳 */
   outputs?: { n: number; open: () => void }
   /** 대화를 숨겼다: 설명이 남은 높이를 다 쓴다 */
@@ -139,7 +142,7 @@ export function TaskHead({
                   {isLocalSource(item.source) ? t('tasks.open_web') : sourceName(item.source)}
                 </button>
               ) : null}
-              <TaskRef value={ref} />
+              {headed ? null : <TaskRef value={ref} />}
             </div>
             <WorkPlaceLine task={ref} className="mt-1" />
           </div>

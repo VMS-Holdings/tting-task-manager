@@ -14,13 +14,16 @@ import {
   MenuSubContent,
   MenuSubTrigger,
   MenuTrigger,
+  ResizeHandle,
   Segmented,
   SkeletonList,
+  Split,
+  SplitPanel,
   cn,
   toast,
   usePaneDrop,
 } from '@tting-task-manager/ui'
-import { ChevronDown, Folder, KanbanSquare, ListChecks, ListFilter, Puzzle, Search } from 'lucide-react'
+import { Folder, KanbanSquare, ListChecks, ListFilter, Puzzle, Search, X } from 'lucide-react'
 import * as React from 'react'
 import { fixtureMode } from '../../api'
 import { type Item, TASK_STATUSES, type PluginView, type TaskStatus } from '../../api-types'
@@ -42,6 +45,7 @@ import { useShownTab } from '../../shell/usage'
 import { useWorkspace } from '../../shell/workspace'
 import { slotTabs } from '../plugins/model'
 import { TaskGuide } from './TaskGuide'
+import { TaskPeek } from './TaskPeek'
 import { DUE_FILTERS, dueFilterOf, dueMatches, type DueFilter, inTab, matchTasks, REQUESTS, tabOf, visibleTasks, type TaskTab } from './filter'
 
 const SLOT = 'tasks.view'
@@ -50,6 +54,9 @@ const LIST = 'window.list'
 const BOARD = BOARD_VIEW
 const ALL = 'all'
 const TOPIC_MAX = 12
+const PEEK_WIDTH = 460
+const PEEK_MIN = 360
+const PEEK_MAX = 760
 
 function storedView(): string {
   try {
@@ -132,7 +139,23 @@ export default function TasksScreen({ route, active }: ScreenProps) {
   }, [all])
 
   const any = { value: ALL, label: t('tasks.all') }
-  const more: Filter[] = [
+  const needle = q.trim().toLowerCase()
+  const base = matchTasks(all, { q, topic, assignee, me, due, project })
+  const countOf = (s: TaskStatus) => inTab(base, s, waits).length
+  const filters: Filter[] = [
+    {
+      id: 'status',
+      label: t('tasks.status'),
+      value: tab,
+      onChange: (v) => setTab(tabOf(v)),
+      options: [
+        { value: ALL, label: t('tasks.all'), count: base.length },
+        ...TASK_STATUSES.map((s) => ({ value: s as string, label: <StatusName status={s} />, text: statusLabel(s), count: countOf(s) })),
+      ],
+    },
+    ...(topics.length
+      ? [{ id: 'topic', label: t('tasks.topics'), value: topic ?? ALL, onChange: (v: string) => setTopic(v === ALL ? null : v), options: [any, ...topics.slice(0, TOPIC_MAX).map(([tp, n]) => ({ value: tp, label: tp, count: n }))] }]
+      : []),
     ...(owners.length > 1
       ? [{ id: 'assignee', label: t('tasks.assignee'), value: assignee ?? ALL, onChange: (v: string) => setAssignee(v === ALL ? null : v), options: [any, ...owners.map((p) => ({ value: p.handle, label: p.me ? t('tasks.assignee_me') : p.name, count: p.n }))] }]
       : []),
@@ -144,16 +167,15 @@ export default function TasksScreen({ route, active }: ScreenProps) {
       : []),
   ]
 
-  const needle = q.trim().toLowerCase()
-  const base = matchTasks(all, { q, topic, assignee, me, due, project })
-  const countOf = (s: TaskStatus) => inTab(base, s, waits).length
   useShownTab('tasks', view.key.startsWith('window.') ? view.key.slice('window.'.length) : 'plugin')
   const shownCount = tab === ALL ? base.length : countOf(tab)
   const filtered = !!topic || !!assignee || !!due || !!project || !!needle || requests || tab !== ALL
+  const peek = route.task ?? null
   const context = React.useMemo(
-    () => ({ workspace, q: needle, status: tab, topic, requests, assignee, me, due, project }),
-    [workspace, needle, tab, topic, requests, assignee, me, due, project],
+    () => ({ workspace, q: needle, status: tab, topic, requests, assignee, me, due, project, open: peek }),
+    [workspace, needle, tab, topic, requests, assignee, me, due, project, peek],
   )
+  const openTask = (task: string | undefined) => go({ ...route, task })
   const showAll = () => go({ screen: 'tasks' })
   const clear = () => (setTab(ALL), setTopic(null), setAssignee(null), setDue(null), setProject(null), setQ(''))
   React.useEffect(() => {
@@ -182,36 +204,11 @@ export default function TasksScreen({ route, active }: ScreenProps) {
             ))}
           </div>
         ) : (
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
-            <FilterMenu
-              label={t('tasks.status')}
-              value={tab}
-              onChange={(v) => setTab(tabOf(v))}
-              options={[
-                { value: ALL, label: t('tasks.all'), count: base.length },
-                ...TASK_STATUSES.map((s) => ({ value: s as string, label: <StatusName status={s} />, text: statusLabel(s), count: countOf(s) })),
-              ]}
-            />
-            {topics.length ? (
-              <FilterMenu
-                label={t('tasks.topics')}
-                value={topic ?? ALL}
-                onChange={(v) => setTopic(v === ALL ? null : v)}
-                options={[{ value: ALL, label: t('tasks.all') }, ...topics.slice(0, TOPIC_MAX).map(([tp, n]) => ({ value: tp, label: tp, count: n }))]}
-              />
-            ) : null}
-            {more.length ? (
-              <>
-                <span className="hidden shrink-0 items-center gap-1.5 @7xl/head:flex">
-                  {more.map((f) => (
-                    <FilterMenu key={f.id} label={f.label} value={f.value} onChange={f.onChange} options={f.options} />
-                  ))}
-                </span>
-                <span className="shrink-0 @7xl/head:hidden">
-                  <MoreFilters label={t('tasks.filters')} filters={more} />
-                </span>
-              </>
-            ) : null}
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden p-1">
+            <FiltersMenu label={t('tasks.filters')} filters={filters} />
+            {filters.map((f) => (
+              <FilterOn key={f.id} filter={f} clear={t('tasks.filter_off', { name: f.label })} />
+            ))}
             <div className="max-w-field-sm min-w-28 flex-1 basis-28">
               <Input
                 size="sm"
@@ -252,7 +249,19 @@ export default function TasksScreen({ route, active }: ScreenProps) {
           </ErrorLine>
         </div>
       ) : null}
-      {tasks.data && !all.length && !requests ? <TaskGuide active={active} /> : <PluginViewFrame view={view} active={active} context={context} />}
+      {tasks.data && !all.length && !requests ? (
+        <TaskGuide active={active} />
+      ) : (
+        <Split orientation="horizontal" className="flex-1" storageKey="tasks-peek">
+          <SplitPanel id="view" minSize={320}>
+            <PluginViewFrame view={view} active={active} context={context} onOpenTask={openTask} />
+          </SplitPanel>
+          <ResizeHandle label={t('chat.resize')} hidden={!peek} />
+          <SplitPanel id="peek" hidden={!peek} defaultSize={PEEK_WIDTH} minSize={PEEK_MIN} maxSize={PEEK_MAX} groupResizeBehavior="preserve-pixel-size">
+            {peek ? <TaskPeek task={peek} active={active} onClose={() => openTask(undefined)} /> : null}
+          </SplitPanel>
+        </Split>
+      )}
     </TaskScreen>
   )
 }
@@ -286,34 +295,13 @@ function FilterItems({ value, onChange, options }: Pick<Filter, 'value' | 'onCha
   )
 }
 
-/** 거르기 하나: 단추에 지금 고른 값, 누르면 고르는 메뉴 */
-function FilterMenu({ label, value, onChange, options }: Omit<Filter, 'id'>) {
-  const on = options.find((o) => o.value === value && o.value !== ALL)
+function FiltersMenu({ label, filters }: { label: string; filters: Filter[] }) {
   return (
     <Menu>
       <MenuTrigger asChild>
-        <Button size="sm" variant="ghost" aria-label={label} data-filter-on={on ? on.value : undefined} className={cn('shrink-0', on && 'bg-selected text-ink')}>
-          {on ? (on.text ?? on.label) : label}
-          <ChevronDown />
-        </Button>
-      </MenuTrigger>
-      <MenuContent align="start">
-        <FilterItems value={value} onChange={onChange} options={options} />
-      </MenuContent>
-    </Menu>
-  )
-}
-
-/** 줄이 좁을 때: 담당자 · 기한 · 프로젝트를 단추 하나에 모은다 */
-function MoreFilters({ label, filters }: { label: string; filters: Filter[] }) {
-  const on = filters.filter((f) => f.value !== ALL).length
-  return (
-    <Menu>
-      <MenuTrigger asChild>
-        <Button size="sm" variant="ghost" aria-label={label} data-testid="more-filters" className={cn('shrink-0', on > 0 && 'bg-selected text-ink')}>
+        <Button size="sm" variant="ghost" className="shrink-0" data-testid="task-filters">
           <ListFilter />
           {label}
-          {on > 0 ? <span className="tabular-nums">{on}</span> : null}
         </Button>
       </MenuTrigger>
       <MenuContent align="start">
@@ -327,6 +315,29 @@ function MoreFilters({ label, filters }: { label: string; filters: Filter[] }) {
         ))}
       </MenuContent>
     </Menu>
+  )
+}
+
+function FilterOn({ filter: f, clear }: { filter: Filter; clear: string }) {
+  const on = f.options.find((o) => o.value === f.value && o.value !== ALL)
+  if (!on) return null
+  return (
+    <span data-filter-on={on.value} className="inline-flex h-7 min-w-0 shrink items-center rounded-sm border border-line bg-panel text-meta">
+      <Menu>
+        <MenuTrigger asChild>
+          <button type="button" className="inline-flex h-full min-w-0 cursor-default items-center gap-1 rounded-sm pl-2 text-ink2 hover:text-ink">
+            <span className="shrink-0">{f.label}</span>
+            <span className="truncate font-medium text-ink">{on.text ?? on.label}</span>
+          </button>
+        </MenuTrigger>
+        <MenuContent align="start">
+          <FilterItems value={f.value} onChange={f.onChange} options={f.options} />
+        </MenuContent>
+      </Menu>
+      <button type="button" aria-label={clear} onClick={() => f.onChange(ALL)} className="tap-target inline-flex size-6 shrink-0 cursor-default items-center justify-center text-ink2 hover:text-ink">
+        <X className="size-3" />
+      </button>
+    </span>
   )
 }
 
@@ -377,7 +388,7 @@ const FALLBACK_TABS = (t: ReturnType<typeof useT>): PluginView[] => [
 ]
 
 /** 플러그인이 그리는 보기 칸 */
-function PluginViewFrame({ view, active, context }: { view: PluginView; active: boolean; context: Record<string, unknown> }) {
+function PluginViewFrame({ view, active, context, onOpenTask }: { view: PluginView; active: boolean; context: Record<string, unknown>; onOpenTask: (ref: string) => void }) {
   const t = useT()
   const frame = useLatest('plugins.frame', { id: view.plugin, view: view.id }, { active, scopes: ['plugins', 'settings'] })
   const route = React.useMemo(() => ({ screen: 'tasks', view: view.key }), [view.key])
@@ -392,8 +403,8 @@ function PluginViewFrame({ view, active, context }: { view: PluginView; active: 
   if (!frame.data) return <SkeletonList className="px-screen-x py-4" rows={6} />
   if (fixtureMode && !frame.data.builtin) return <EmptyState icon={<Puzzle />} title={view.label} description={t('plugins.frame_fixture')} />
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-plugin-view={view.key}>
-      <PluginFrame key={frame.data.id} info={frame.data} active={active} route={route} context={context} />
+    <div className="flex h-full min-h-0 flex-1 flex-col" data-plugin-view={view.key}>
+      <PluginFrame key={frame.data.id} info={frame.data} active={active} route={route} context={context} onOpenTask={onOpenTask} />
     </div>
   )
 }

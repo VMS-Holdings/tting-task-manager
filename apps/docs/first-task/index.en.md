@@ -9,7 +9,7 @@ order: 3
 
 ![The new task input: attach, model, effort, assignee, due date and project](shots/input.en.png)
 
-Write what needs doing in the input at the bottom, pick a model and how much effort it puts in, and press `Enter`. The task appears right away, and what you wrote goes to that model as the first message of the task's chat. You stay where you were; click the notice to open the room.
+Click the input at the bottom to unfold it. Write what needs doing, pick a model and how much effort it puts in, and press `Enter`. The task appears right away, and what you wrote goes to that model as the first message of the task's chat. You stay where you were; click the notice to open the room.
 
 The task is marked “Tidying up” while AI writes a short title and a description with reference links. What you wrote stays at the end of the description. If you see “Not tidied”, press **Tidy again**.
 

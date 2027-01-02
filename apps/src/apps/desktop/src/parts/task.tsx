@@ -1,5 +1,6 @@
 // 할 일을 그리는 부품: 한 줄(TaskRow) · 카드(TaskCard) · 붙은 정보 · 표시 · 번호 · ⋯ 메뉴. 할 일은 어느 화면에서든 이것으로만 그린다
 import {
+  Avatar,
   Badge,
   Checkbox,
   IconButton,
@@ -118,8 +119,11 @@ function PriorityIcon({ priority, className }: { priority: Priority | null | und
 
 export { sourceName }
 
+/** 보통 · 낮음은 적지 않는다: 어디에나 붙으면 급한 것이 묻힌다 */
+const urgentOrHigh = (p: Priority | null | undefined) => p === 'urgent' || p === 'high'
+
 export function PriorityName({ priority }: { priority: Priority | null | undefined }) {
-  if (priority !== 'urgent' && priority !== 'high') return null
+  if (!urgentOrHigh(priority)) return null
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
       <PriorityIcon priority={priority} />
@@ -129,30 +133,60 @@ export function PriorityName({ priority }: { priority: Priority | null | undefin
 }
 
 /** 할 일 번호 (읽을 수 없는 긴 id 는 적지 않는다) */
-export function TaskRef({ value }: { value: string | null | undefined }) {
+export function TaskRef({ value, className }: { value: string | null | undefined; className?: string }) {
   const label = refLabel(value)
-  return label ? <span className="shrink-0 font-mono text-min text-ink2">{label}</span> : null
+  return label ? <span className={cn('shrink-0 font-mono text-min text-ink2', className)}>{label}</span> : null
+}
+
+function useOther(item: Item): { handle: string; name: string } | null {
+  const people = usePeople()
+  const handle = assigneeOf(item)
+  const who = handle ? findPerson(people, handle) : undefined
+  return handle && !who?.me ? { handle, name: who?.name ?? handle } : null
+}
+
+const DueName = ({ item }: { item: Item }) =>
+  item.due ? (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      {isOverdue(item) ? <Dot tone="danger" label={t('common.overdue')} /> : null}
+      {dueText(item.due)}
+    </span>
+  ) : null
+
+const remoteName = (item: Item) => (item.source !== 'app' && item.source !== 'manual' ? sourceName(item.source) : null)
+
+/** 카드의 정보 한 줄. 자리가 정해져 있다: 왼쪽에 우선순위 · 기한 · 소속(없으면 출처), 오른쪽 끝에 번호 · 담당자. 좁으면 소속만 줄인다 */
+function CardMeta({ item }: { item: Item }) {
+  const other = useOther(item)
+  const level = item.priority_level
+  return (
+    <>
+      {urgentOrHigh(level) ? <PriorityIcon priority={level} /> : null}
+      <DueName item={item} />
+      <span className="min-w-0 flex-1 truncate">{belongsIn(item) ?? remoteName(item)}</span>
+      <TaskRef value={item.ref} className="hidden @card/card:inline" />
+      {other ? (
+        <span data-assignee={other.handle} title={other.name} className="inline-flex shrink-0">
+          <Avatar name={other.name} size="sm" />
+          <span className="sr-only">{other.name}</span>
+        </span>
+      ) : null}
+    </>
+  )
 }
 
 /** 할 일에 붙은 정보. 차례는 모든 화면이 같다: 우선순위 · 담당자(내가 아닐 때) · 기한 · 소속 · 출처 */
 export function TaskMeta({ item }: { item: Item }) {
-  const people = usePeople()
-  const handle = assigneeOf(item)
-  const who = handle ? findPerson(people, handle) : undefined
-  const other = handle && !who?.me ? (who?.name ?? handle) : null
+  const other = useOther(item)
   const where = belongsIn(item)
+  const remote = remoteName(item)
   return (
     <>
       <PriorityName priority={item.priority_level} />
-      {other ? <span data-assignee={handle}>{other}</span> : null}
-      {item.due ? (
-        <span className="inline-flex shrink-0 items-center gap-1">
-          {isOverdue(item) ? <Dot tone="danger" label={t('common.overdue')} /> : null}
-          {dueText(item.due)}
-        </span>
-      ) : null}
+      {other ? <span data-assignee={other.handle}>{other.name}</span> : null}
+      <DueName item={item} />
       {where ? <span className="truncate">{where}</span> : null}
-      {item.source !== 'app' && item.source !== 'manual' ? <span>{sourceName(item.source)}</span> : null}
+      {remote ? <span>{remote}</span> : null}
     </>
   )
 }
@@ -302,12 +336,14 @@ export function TaskCard({
   live,
   waits,
   merge,
+  selected,
   ops = shellTaskOps,
 }: {
   item: Item
   live?: LiveKind
   waits?: boolean
   merge?: MergeCard
+  selected?: boolean
   ops?: TaskOps
 }) {
   return (
@@ -315,8 +351,9 @@ export function TaskCard({
       data-task-card
       dragRef={merge ? undefined : item.ref}
       title={titleNode(item)}
-      selected={merge?.keep}
-      meta={<TaskMeta item={item} />}
+      selected={merge ? merge.keep : selected}
+      quiet={shownStatus(item.status, !!waits) === 'done'}
+      meta={<CardMeta item={item} />}
       menu={merge ? undefined : <TaskMenu item={item} waits={waits} ops={ops} />}
       leading={merge ? <MergeCheck merge={merge} item={item} /> : undefined}
       onClick={() => (merge ? merge.onToggle() : ops.open(item))}

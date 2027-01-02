@@ -426,7 +426,7 @@ export default function ExplorerScreen({ route, active }: ScreenProps) {
           <MergeBar m={merge} items={m.tasks.filter(isOpen)} onDone={reload} />
         </div>
       ) : null}
-      <div ref={body} tabIndex={-1} className="min-h-0 flex-1 overflow-auto pb-float-clear outline-none" data-tour="explorer" onContextMenu={(e) => (merge.on ? e.preventDefault() : openMenu(e, null))} onKeyDown={(e) => onKeys(e, shared)}>
+      <div ref={body} tabIndex={-1} className="min-h-0 flex-1 overflow-auto pb-float-rest outline-none" data-tour="explorer" onContextMenu={(e) => (merge.on ? e.preventDefault() : openMenu(e, null))} onKeyDown={(e) => onKeys(e, shared)}>
         {entries.length === 0 ? (
           <EmptyState
             icon={<FolderOpen />}

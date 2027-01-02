@@ -11,7 +11,7 @@ async function open(page: Page, seed = 'report') {
   await today.getByTestId('my-turn-more').click()
   const turns = today.locator('[data-turn="message"]')
   await expect(turns).toHaveCount(1)
-  await turns.getByRole('button', { name: 'Open' }).click()
+  await turns.getByRole('button', { name: 'See draft' }).click()
   const dialog = page.getByTestId('waiting-report')
   await expect(dialog.getByTestId('report-picture')).toHaveCount(3)
   return { turns, dialog }

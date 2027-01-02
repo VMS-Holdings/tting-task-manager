@@ -40,8 +40,8 @@ test('the heading counts what Today counts, and closing the finish question lowe
 test('an approval is not answered on Today: the row only opens its room', async ({ page }) => {
   await open(page, 'today')
   const row = today(page).locator('[data-turn="approval"]')
-  await expect(row.getByRole('button')).toHaveText(['Open'])
-  await row.getByRole('button', { name: 'Open' }).click()
+  await expect(row.getByRole('button')).toHaveText(['Read it'])
+  await row.getByRole('button', { name: 'Read it' }).click()
   await expect(page).toHaveURL(/#\/rooms\?task=%23T1001/)
 })
 

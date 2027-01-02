@@ -62,6 +62,7 @@ export function TaskChat({
   active,
   seen,
   compact,
+  headed,
   onOutput,
   outputDrag,
   tools,
@@ -77,6 +78,7 @@ export function TaskChat({
   /** 대화가 화면에 보인다 (보는 답은 읽은 것이다) */
   seen: boolean
   compact?: boolean
+  headed?: boolean
   onOutput: (id: string) => void
   /** 결과물 카드를 끌어 칸에 놓으면 거기에 열린다 */
   outputDrag?: (p: Preview) => PaneDragProps
@@ -162,6 +164,7 @@ export function TaskChat({
             error={detail.error}
             reload={detail.reload}
             compact={compact}
+            headed={headed}
             outputs={outputs.length ? { n: outputs.length, open: () => onOutput(outputs[0]!.id) } : undefined}
             fill={!shown}
             onItem={(item) => {

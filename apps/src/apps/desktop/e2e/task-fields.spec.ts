@@ -3,6 +3,11 @@ import { refill } from './rich'
 
 const APP = 'http://127.0.0.1:4813'
 const bar = (page: Page) => page.locator('[data-tasks-bar] [data-screen-head]')
+const pick = async (page: Page, by: string, value: RegExp) => {
+  await bar(page).getByTestId('task-filters').click()
+  await page.getByRole('menuitem', { name: by }).click()
+  await page.getByRole('menuitemradio', { name: value }).click()
+}
 const board = (page: Page) => page.frameLocator('[data-screen="tasks"] iframe')
 
 test('the task room head changes the assignee, due date and project in place', async ({ page }) => {
@@ -78,8 +83,7 @@ test('the task screen filters by assignee, due date and project in both views', 
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.goto(`${APP}/#/tasks`)
   await expect(page.getByTestId('tasks-count')).toHaveText('16 tasks')
-  await bar(page).getByRole('button', { name: 'Assignee' }).click()
-  await page.getByRole('menuitemradio', { name: /Sam Carter/ }).click()
+  await pick(page, 'Assignee', /Sam Carter/)
   await expect(page.getByTestId('tasks-count')).toHaveText('3 tasks')
   await expect(board(page).getByRole('button', { name: /Share agency API key rotation schedule/ })).toBeVisible()
   await expect(board(page).getByRole('button', { name: /Measure Neo4j index rebuild time/ })).toHaveCount(0)
@@ -89,27 +93,35 @@ test('the task screen filters by assignee, due date and project in both views', 
   await bar(page).getByRole('button', { name: 'Clear filters' }).click()
   await expect(page.getByTestId('tasks-count')).toHaveText('16 tasks')
 
-  await bar(page).getByRole('button', { name: 'Due date' }).click()
-  await page.getByRole('menuitemradio', { name: /^Today/ }).click()
+  await pick(page, 'Due date', /^Today/)
   await expect(page.getByTestId('tasks-count')).toHaveText('1 task')
   await expect(board(page).locator('[data-pane-drag]')).toHaveText(/Scope down Slack alert bot/)
   await bar(page).getByRole('button', { name: 'Clear filters' }).click()
 
-  await bar(page).getByRole('button', { name: 'Project' }).click()
-  await page.getByRole('menuitemradio', { name: /ads-billing/ }).click()
+  await pick(page, 'Project', /ads-billing/)
   await expect(page.getByTestId('tasks-count')).toHaveText('3 tasks')
+
+  // 고른 것은 옆에 나온다: 값을 누르면 바꾸고 × 로 그것만 푼다
+  const on = bar(page).locator('[data-filter-on]')
+  await expect(on).toHaveText('Projectads-billing')
+  await on.getByRole('button', { name: /ads-billing/ }).click()
+  await page.getByRole('menuitemradio', { name: /^web/ }).click()
+  await expect(on).toHaveAttribute('data-filter-on', 'web')
+  await pick(page, 'Status', /^Done/)
+  await expect(on).toHaveCount(2)
+  await on.filter({ hasText: 'web' }).getByRole('button', { name: 'Remove filter: Project' }).click()
+  await expect(on).toHaveCount(1)
+  await expect(on).toHaveText('StatusDone')
 })
 
-test('a narrow window folds the three filters into one button and keeps the bar on one line', async ({ page }) => {
+test('a narrow window keeps the filter button and the bar on one line', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 720 })
   await page.goto(`${APP}/#/tasks`)
-  await expect(page.getByTestId('more-filters')).toBeVisible()
-  await expect(bar(page).getByRole('button', { name: 'Assignee' })).toBeHidden()
+  await expect(page.getByTestId('task-filters')).toBeVisible()
   expect((await bar(page).boundingBox())!.height).toBeLessThan(60)
-  await page.getByTestId('more-filters').click()
-  await page.getByRole('menuitem', { name: 'Assignee' }).click()
-  await page.getByRole('menuitemradio', { name: /Mike Jensen/ }).click()
+  await pick(page, 'Assignee', /Mike Jensen/)
   await expect(page.getByTestId('tasks-count')).toHaveText('2 tasks')
+  expect((await bar(page).boundingBox())!.height).toBeLessThan(60)
 })
 
 test('the ⋯ menu of a card changes the assignee and the due date', async ({ page }) => {

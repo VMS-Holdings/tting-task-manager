@@ -1,6 +1,6 @@
 // 「내 차례」 한 줄의 글과 단추. 오늘 · heading · 작업 현황이 같이 쓴다. 도구 승인은 여기서 답하지 않고 그 방을 연다.
 import { Button, IconButton } from '@tting-task-manager/ui'
-import { X } from 'lucide-react'
+import { CircleCheckBig, FileCheck2, Inbox, KeyRound, type LucideIcon, Mail, MessageCircleQuestion, MessageSquare, ShieldQuestion, X } from 'lucide-react'
 import * as React from 'react'
 import type { TurnItem, TurnKind } from '../api-types'
 import { ago, type MsgKey, t, tKey } from '../i18n'
@@ -33,6 +33,32 @@ const UNTITLED: Record<Exclude<TurnKind, 'message'>, MsgKey> = {
   reauth: 'today.turn_reauth',
   request: 'tasks.untitled',
   intake: 'tasks.untitled',
+}
+
+const ICON: Record<TurnKind, LucideIcon> = {
+  approval: ShieldQuestion,
+  question: MessageCircleQuestion,
+  result: FileCheck2,
+  finish: CircleCheckBig,
+  mail: Mail,
+  message: MessageSquare,
+  reauth: KeyRound,
+  request: Inbox,
+  intake: Inbox,
+}
+
+export function TurnIcon({ kind }: { kind: TurnKind }) {
+  const Icon = ICON[kind]
+  return <Icon aria-hidden className="size-4 text-ink2" />
+}
+
+const OPEN: Partial<Record<TurnKind, MsgKey>> = {
+  approval: 'shell.work_read',
+  question: 'shell.work_answer',
+  result: 'shell.work_result',
+  mail: 'today.turn_draft',
+  message: 'today.turn_draft',
+  reauth: 'today.turn_sign_in',
 }
 
 const receivedId = (i: TurnItem) => i.subject.slice('intake:'.length)
@@ -101,7 +127,8 @@ export function useOpenTurn(onDecided: () => void): { open: (i: TurnItem) => voi
   }
 }
 
-export function TurnActions({ item: i, onOpen, onDone }: { item: TurnItem; onOpen: () => void; onDone: () => void }) {
+/** `first`: 목록의 맨 위 줄. 단추 하나만 진하게 칠해 어디부터 할지 말한다 */
+export function TurnActions({ item: i, first, onOpen, onDone }: { item: TurnItem; first?: boolean; onOpen: () => void; onDone: () => void }) {
   const finish = async () => {
     if (!i.task || (await act('app.finish', { ref: i.task })) === undefined) return
     pushUndoRef(t('today.finished'), i.task)
@@ -111,12 +138,12 @@ export function TurnActions({ item: i, onOpen, onDone }: { item: TurnItem; onOpe
   return (
     <>
       {i.kind === 'finish' ? (
-        <Button size="sm" variant="primary" onClick={() => void finish()}>
+        <Button size="sm" variant={first ? 'primary' : 'secondary'} onClick={() => void finish()}>
           {t('common.done')}
         </Button>
       ) : null}
-      <Button size="sm" onClick={onOpen}>
-        {t('common.open')}
+      <Button size="sm" variant={i.kind === 'finish' ? 'ghost' : first ? 'primary' : 'secondary'} onClick={onOpen}>
+        {t(OPEN[i.kind] ?? 'common.open')}
       </Button>
       {i.kind === 'finish' ? (
         <IconButton size="sm" label={t('common.close')} onClick={() => closeTurn(turnKey(i))}>
