@@ -36,6 +36,7 @@ jobs:
       - run: pnpm i18n:check
       - run: pnpm settings:check
       - run: bash scripts/check-cfg.sh
+      - run: node --test scripts/publish-release.test.mjs
       - run: pnpm -r typecheck
       - name: 플러그인 레포 언어 목록과 같은가
         run: |
